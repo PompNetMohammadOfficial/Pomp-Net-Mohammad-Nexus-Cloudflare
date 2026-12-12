@@ -8,7 +8,7 @@
 </p>
 
 <p align="center">
-  <a href="https://deploy.workers.cloudflare.com/?url=https%3A%2F%2Fgithub.com%2Fuxurx7rh7e7xr73uue73e8">
+  <a href="https://deploy.workers.cloudflare.com/?url=https%3A%2F%2Fgithub.com%2Fuxurx7rh7e7xr73uue73e8%2FPomp-Net-Mohammad-Nexus-Cloudflare">
     <img src="https://deploy.workers.cloudflare.com/button" alt="Deploy to Cloudflare Workers" />
   </a>
 </p>
@@ -24,7 +24,7 @@
   <a href="https://t.me/NovaTunneli">
     <img src="https://img.shields.io/badge/Admin%20Support-%40NovaTunneli-FF234B?style=for-the-badge&logo=telegram&logoColor=white" alt="Telegram Support" />
   </a>
-  <a href="https://github.com/uxurx7rh7e7xr73uue73e8/">
+  <a href="https://github.com/uxurx7rh7e7xr73uue73e8/Pomp-Net-Mohammad-Nexus-Cloudflare">
     <img src="https://img.shields.io/badge/GitHub-Source%20Code-140A26?style=for-the-badge&logo=github&logoColor=D8B4FE" alt="GitHub Repository" />
   </a>
 </p>
@@ -104,8 +104,8 @@
 ### Option 3 · Automated CLI Deploy (`wrangler`)
 
 ```bash
-git clone https://github.com/uxurx7rh7e7xr73uue73e8/
-cd pomp-net-mohammad
+git clone https://github.com/uxurx7rh7e7xr73uue73e8/Pomp-Net-Mohammad-Nexus-Cloudflare
+cd Pomp-Net-Mohammad-Nexus-Cloudflare
 npm install
 npx wrangler login
 bash deploy-cloudflare.sh
@@ -114,8 +114,8 @@ bash deploy-cloudflare.sh
 ### Option 4 · Self-Host on Railway / VPS (Node.js + Express)
 
 ```bash
-git clone https://github.com/uxurx7rh7e7xr73uue73e8/
-cd pomp-net-mohammad
+git clone https://github.com/uxurx7rh7e7xr73uue73e8/Pomp-Net-Mohammad-Nexus-Cloudflare
+cd Pomp-Net-Mohammad-Nexus-Cloudflare
 npm install
 npm run build
 npm start
@@ -170,7 +170,7 @@ Send `/start` to your personal bot after saving your token in the **Telegram Bot
 | **Telegram Channel** | [@pompnet](https://t.me/pompnet) | Clean IPs, releases & panel updates |
 | **Telegram Group** | [@pompnett](https://t.me/pompnett) | Community support & speed reports |
 | **Admin Support** | [@NovaTunneli](https://t.me/NovaTunneli) | Direct contact with **Pomp Net Mohammad** |
-| **GitHub** | [uxurx7rh7e7xr73uue73e8](https://github.com/uxurx7rh7e7xr73uue73e8/) | Official source repository |
+| **GitHub** | [Pomp-Net-Mohammad-Nexus-Cloudflare](https://github.com/uxurx7rh7e7xr73uue73e8/Pomp-Net-Mohammad-Nexus-Cloudflare) | Official source repository |
 
 <br />
 

@@ -55,7 +55,7 @@ const INITIAL_BRAND: PublicBrandInfo = {
   telegramChannel: '@pompnet',
   telegramGroup: '@pompnett',
   telegramSupport: '@NovaTunneli',
-  githubUrl: 'https://github.com/uxurx7rh7e7xr73uue73e8/',
+  githubUrl: 'https://github.com/uxurx7rh7e7xr73uue73e8/Pomp-Net-Mohammad-Nexus-Cloudflare',
   xrayVersion: '1.8.24',
 };
 
@@ -93,6 +93,15 @@ export default function App() {
       .catch(() => {
         // Fallback
       });
+
+    const params = new URLSearchParams(window.location.search);
+    const p = params.get('p');
+    if (p) {
+      const clean = p.replace(/^\//, '') as ActiveTab;
+      if (['overview', 'clients', 'nodes', 'tuning', 'bot', 'cloudflare', 'settings', 'readme'].includes(clean)) {
+        setActiveTab(clean);
+      }
+    }
   }, []);
 
   const fetchBootstrap = useCallback(async (token: string) => {

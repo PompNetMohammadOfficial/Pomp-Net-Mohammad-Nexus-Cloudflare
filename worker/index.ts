@@ -360,7 +360,7 @@ async function createInitialDb(hostname: string, env: Env): Promise<PanelDatabas
       telegramChannel: '@pompnet',
       telegramGroup: '@pompnett',
       telegramSupport: '@NovaTunneli',
-      githubUrl: 'https://github.com/uxurx7rh7e7xr73uue73e8/',
+      githubUrl: 'https://github.com/uxurx7rh7e7xr73uue73e8/Pomp-Net-Mohammad-Nexus-Cloudflare',
       telegramBot: {
         enabled: Boolean(envBotToken),
         botTokenSet: Boolean(envBotToken),

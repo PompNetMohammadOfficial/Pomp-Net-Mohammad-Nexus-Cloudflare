@@ -261,6 +261,97 @@ npx wrangler deploy`;
 
   return (
     <div className="space-y-6">
+      {/* NovaInstall Pro Web Wizard */}
+      <div className="neon-panel-surface rounded-2xl p-6 space-y-4 border border-purple-500/30 bg-gradient-to-br from-[#120822] via-[#090512] to-[#160628]">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-purple-500/20 pb-4">
+          <div className="space-y-1">
+            <div className="flex items-center gap-2.5">
+              <Globe className="w-5 h-5 text-purple-400 animate-pulse" />
+              <h2 className="text-base font-bold text-white">NovaInstall Pro Wizard (Official Installer)</h2>
+            </div>
+            <p className="text-xs text-purple-200/80 leading-relaxed">
+              راهنمای تعاملی و ابزار خودکار نصب مشابه NovaInstall برای مخزن گیت‌هاب شما روی Cloudflare Workers
+            </p>
+          </div>
+          <a
+            href="https://github.com/uxurx7rh7e7xr73uue73e8/Pomp-Net-Mohammad-Nexus-Cloudflare"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-purple-600/20 hover:bg-purple-600/40 border border-purple-500/30 text-purple-100 text-xs font-semibold transition-colors"
+          >
+            <Github className="w-4 h-4 text-purple-300" />
+            <span>گیت‌هاب رسمی پنل</span>
+            <ExternalLink className="w-3.5 h-3.5 text-purple-400" />
+          </a>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-3 text-xs">
+          <div className="rounded-xl bg-[#090512] border border-purple-500/20 p-3.5 space-y-2">
+            <div className="flex items-center justify-between font-bold text-purple-300">
+              <span>گام ۱: دریافت مخزن</span>
+              <span className="w-5 h-5 rounded-full bg-purple-600/30 text-purple-200 flex items-center justify-center text-[10px]">1</span>
+            </div>
+            <p className="text-purple-200/70 text-[11px] leading-relaxed">کلون مخزن پمپ نت محمد از گیت‌هاب شخصی شما</p>
+            <button
+              type="button"
+              onClick={() => handleCopy('step1', 'git clone https://github.com/uxurx7rh7e7xr73uue73e8/Pomp-Net-Mohammad-Nexus-Cloudflare')}
+              className="w-full py-1.5 rounded-lg bg-purple-600/20 hover:bg-purple-600/40 text-purple-200 font-mono text-[11px] flex items-center justify-center gap-1.5"
+            >
+              <Copy className="w-3 h-3" />
+              {copiedKey === 'step1' ? 'کپی شد!' : 'کپی دستور Clone'}
+            </button>
+          </div>
+
+          <div className="rounded-xl bg-[#090512] border border-purple-500/20 p-3.5 space-y-2">
+            <div className="flex items-center justify-between font-bold text-purple-300">
+              <span>گام ۲: ساخت KV</span>
+              <span className="w-5 h-5 rounded-full bg-purple-600/30 text-purple-200 flex items-center justify-center text-[10px]">2</span>
+            </div>
+            <p className="text-purple-200/70 text-[11px] leading-relaxed">ایجاد دیتابیس ابری KV برای ذخیره کاربران</p>
+            <button
+              type="button"
+              onClick={() => handleCopy('step2', 'npx wrangler kv namespace create POMPNET_KV')}
+              className="w-full py-1.5 rounded-lg bg-purple-600/20 hover:bg-purple-600/40 text-purple-200 font-mono text-[11px] flex items-center justify-center gap-1.5"
+            >
+              <Copy className="w-3 h-3" />
+              {copiedKey === 'step2' ? 'کپی شد!' : 'دستور ساخت KV'}
+            </button>
+          </div>
+
+          <div className="rounded-xl bg-[#090512] border border-purple-500/20 p-3.5 space-y-2">
+            <div className="flex items-center justify-between font-bold text-purple-300">
+              <span>گام ۳: تنظیم Wrangler</span>
+              <span className="w-5 h-5 rounded-full bg-purple-600/30 text-purple-200 flex items-center justify-center text-[10px]">3</span>
+            </div>
+            <p className="text-purple-200/70 text-[11px] leading-relaxed">تنظیم نام ورکر و شناسه KV در wrangler.toml</p>
+            <button
+              type="button"
+              onClick={() => handleCopy('step3', generatedWrangler)}
+              className="w-full py-1.5 rounded-lg bg-purple-600/20 hover:bg-purple-600/40 text-purple-200 font-mono text-[11px] flex items-center justify-center gap-1.5"
+            >
+              <Copy className="w-3 h-3" />
+              {copiedKey === 'step3' ? 'کپی شد!' : 'کپی wrangler.toml'}
+            </button>
+          </div>
+
+          <div className="rounded-xl bg-[#090512] border border-purple-500/20 p-3.5 space-y-2">
+            <div className="flex items-center justify-between font-bold text-purple-300">
+              <span>گام ۴: دیپلوی نهایی</span>
+              <span className="w-5 h-5 rounded-full bg-purple-600/30 text-purple-200 flex items-center justify-center text-[10px]">4</span>
+            </div>
+            <p className="text-purple-200/70 text-[11px] leading-relaxed">کامپایل و انتشار مستقیم روی کلودفلر ورکرز</p>
+            <button
+              type="button"
+              onClick={() => handleCopy('step4', 'npm install && npm run build && npx wrangler deploy')}
+              className="w-full py-1.5 rounded-lg bg-gradient-to-r from-purple-600 to-[#ff234b] text-white font-mono text-[11px] flex items-center justify-center gap-1.5"
+            >
+              <Copy className="w-3 h-3" />
+              {copiedKey === 'step4' ? 'کپی شد!' : 'دستورات دیپلوی'}
+            </button>
+          </div>
+        </div>
+      </div>
+
       {/* Live Token Auto-Deployer (Cloudflare & GitHub) */}
       <div className="neon-panel-surface neon-panel-glow rounded-2xl p-6 space-y-5 border border-purple-500/35">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-purple-500/20 pb-4">
