@@ -192,43 +192,57 @@ function getD1Binding(env: Env): D1Database | undefined {
 
 // D1 + KV Hybrid State Storage (supports POMPNET_KV/KV & POMPNET_DB/DB + isolate fallback)
 async function readRawState(env: Env, key: string): Promise<string | null> {
-  const d1 = getD1Binding(env);
-  if (d1) {
-    await d1.exec(
-      'CREATE TABLE IF NOT EXISTS pompnet_state (id TEXT PRIMARY KEY, payload TEXT NOT NULL, updated_at TEXT NOT NULL);',
-    );
-    const row = await d1.prepare('SELECT payload FROM pompnet_state WHERE id = ?1')
-      .bind(key)
-      .first<{payload: string}>();
-    if (row?.payload) return row.payload;
+  try {
+    const d1 = getD1Binding(env);
+    if (d1) {
+      await d1.exec(
+        'CREATE TABLE IF NOT EXISTS pompnet_state (id TEXT PRIMARY KEY, payload TEXT NOT NULL, updated_at TEXT NOT NULL);',
+      );
+      const row = await d1.prepare('SELECT payload FROM pompnet_state WHERE id = ?1')
+        .bind(key)
+        .first<{payload: string}>();
+      if (row?.payload) return row.payload;
+    }
+  } catch {
+    // D1 optional fallback
   }
-  const kv = getKvBinding(env);
-  if (kv) {
-    return kv.get(key);
+  try {
+    const kv = getKvBinding(env);
+    if (kv) {
+      return await kv.get(key);
+    }
+  } catch {
+    // KV optional fallback
   }
   return MEMORY_KV_FALLBACK.get(key) ?? null;
 }
 
 async function writeRawState(env: Env, key: string, value: string): Promise<void> {
   const now = new Date().toISOString();
-  const d1 = getD1Binding(env);
-  if (d1) {
-    await d1.exec(
-      'CREATE TABLE IF NOT EXISTS pompnet_state (id TEXT PRIMARY KEY, payload TEXT NOT NULL, updated_at TEXT NOT NULL);',
-    );
-    await d1.prepare(
-      'INSERT OR REPLACE INTO pompnet_state (id, payload, updated_at) VALUES (?1, ?2, ?3)',
-    )
-      .bind(key, value, now)
-      .run();
+  try {
+    const d1 = getD1Binding(env);
+    if (d1) {
+      await d1.exec(
+        'CREATE TABLE IF NOT EXISTS pompnet_state (id TEXT PRIMARY KEY, payload TEXT NOT NULL, updated_at TEXT NOT NULL);',
+      );
+      await d1.prepare(
+        'INSERT OR REPLACE INTO pompnet_state (id, payload, updated_at) VALUES (?1, ?2, ?3)',
+      )
+        .bind(key, value, now)
+        .run();
+    }
+  } catch {
+    // D1 optional fallback
   }
-  const kv = getKvBinding(env);
-  if (kv) {
-    await kv.put(key, value);
+  try {
+    const kv = getKvBinding(env);
+    if (kv) {
+      await kv.put(key, value);
+    }
+  } catch {
+    // KV optional fallback
   }
-  if (!d1 && !kv) {
-    MEMORY_KV_FALLBACK.set(key, value);
-  }
+  MEMORY_KV_FALLBACK.set(key, value);
 }
 
 async function getSessionSecret(env: Env): Promise<string> {
