@@ -1,0 +1,6 @@
+{
+  "name": "Pomp Net Mohammad",
+  "description": "Pomp Net Mohammad — VLESS & Xray-core subscription panel with Cloudflare node generator and live quota enforcement.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

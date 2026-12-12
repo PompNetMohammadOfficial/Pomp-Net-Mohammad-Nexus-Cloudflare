@@ -1,0 +1,1705 @@
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import dotenv from 'dotenv';
+import express from 'express';
+import type {Request, Response, NextFunction} from 'express';
+import {
+  buildSingleWorkerBundle,
+  deployToCloudflareLive,
+  deployToGitHubLive,
+  publishGitHubSubMirror,
+} from './deployEngine.ts';
+import type {
+  ActivityLogEntry,
+  NodeTag,
+  NodeTransport,
+  PanelSettings,
+  ProxyNode,
+  ProxyProtocol,
+  SystemMetrics,
+  TlsFingerprint,
+  VpnClient,
+} from './src/types/panel.ts';
+
+dotenv.config();
+
+const PORT = Number(process.env.PORT || 3000);
+const DATA_DIR = path.resolve(process.cwd(), 'data');
+const DB_PATH = path.join(DATA_DIR, 'panel-db.json');
+const SESSION_SECRET = process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex');
+const SERVER_START_TIME = Date.now();
+let runtimeTelegramBotToken = (process.env.TELEGRAM_BOT_TOKEN || '').trim();
+
+interface StoredAdmin {
+  username: string;
+  salt: string;
+  passwordHash: string;
+  isDefault: boolean;
+}
+
+interface PanelDatabase {
+  admin: StoredAdmin;
+  settings: PanelSettings;
+  clients: VpnClient[];
+  nodes: ProxyNode[];
+  logs: ActivityLogEntry[];
+}
+
+function hashPassword(password: string, salt?: string): {salt: string; hash: string} {
+  const actualSalt = salt || crypto.randomBytes(16).toString('hex');
+  const derived = crypto.scryptSync(password, actualSalt, 64).toString('hex');
+  return {salt: actualSalt, hash: derived};
+}
+
+function verifyPassword(password: string, salt: string, expectedHash: string): boolean {
+  const derived = crypto.scryptSync(password, salt, 64);
+  const expected = Buffer.from(expectedHash, 'hex');
+  if (derived.length !== expected.length) return false;
+  return crypto.timingSafeEqual(derived, expected);
+}
+
+function safeCompareString(a: string, b: string): boolean {
+  const bufA = Buffer.from(a, 'utf8');
+  const bufB = Buffer.from(b, 'utf8');
+  if (bufA.length !== bufB.length) return false;
+  return crypto.timingSafeEqual(bufA, bufB);
+}
+
+function escapeHtml(value: string): string {
+  return value
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#39;');
+}
+
+function createInitialDatabase(): PanelDatabase {
+  const defaultCreds = hashPassword('admin');
+  const now = Date.now();
+  const dayMs = 24 * 60 * 60 * 1000;
+  const hostFromEnv = (process.env.SERVER_HOST || '').trim() || 'pompnet-edge.workers.dev';
+  const wsPath = (process.env.WS_PATH || '').trim() || '/pompnet-ws';
+
+  return {
+    admin: {
+      username: 'admin',
+      salt: defaultCreds.salt,
+      passwordHash: defaultCreds.hash,
+      isDefault: true,
+    },
+    settings: {
+      brandName: 'Pomp Net Mohammad',
+      serverHost: hostFromEnv,
+      inboundPort: 443,
+      wsPath,
+      panelPath: (process.env.PANEL_PATH || '').trim(),
+      camouflageUrl: 'https://www.cloudflare.com',
+      killSwitch: false,
+      proxyIp: (process.env.PROXY_IP || '').trim() || 'cdn.xn--b6gac.eu.org',
+      enableVless: true,
+      enableTrojan: true,
+      wsEarlyData: true,
+      muxEnabled: false,
+      muxConcurrency: 8,
+      defaultFingerprint: 'chrome',
+      fragment: {
+        enabled: true,
+        packets: 'tlshello',
+        length: '100-200',
+        interval: '10-20',
+      },
+      routing: {
+        remoteDns: 'https://1.1.1.1/dns-query',
+        bypassIran: true,
+        blockAds: true,
+        warpEnabled: false,
+        warpLicenseKey: '',
+      },
+      telegramBot: {
+        enabled: false,
+        botTokenSet: Boolean(runtimeTelegramBotToken),
+        botTokenPreview: runtimeTelegramBotToken ? `${runtimeTelegramBotToken.slice(0, 6)}...` : '',
+        adminChatId: (process.env.TELEGRAM_ADMIN_ID || '').trim(),
+        webhookSecret: crypto.randomBytes(12).toString('hex'),
+        notifyLogins: true,
+        notifyNewClients: true,
+      },
+      githubMirror: {
+        repo: 'uxurx7rh7e7xr73uue73e8/pompnet-subs',
+        branch: 'main',
+        lastSyncedAt: null,
+      },
+      chainProxy: {
+        enabled: false,
+        type: 'socks5',
+        server: '',
+        port: 1080,
+        username: '',
+        password: '',
+      },
+      railwayMonthlyCreditUsd: 5.0,
+      railwayUsedCreditUsd: 1.38,
+      telegramChannel: '@pompnet',
+      telegramGroup: '@pompnett',
+      telegramSupport: '@NovaTunneli',
+      githubUrl: 'https://github.com/uxurx7rh7e7xr73uue73e8/',
+      xrayVersion: '1.8.24',
+      xrayRunning: true,
+    },
+    clients: [
+      {
+        id: 'cli_mohammad_vip',
+        name: 'Mohammad-VIP',
+        uuid: '8f4c12a0-7d3e-4b9a-9c12-4e7a8b10f301',
+        subToken: 'pompnet_vip_mohammad01',
+        enabled: true,
+        quotaBytes: 150 * 1024 ** 3,
+        usedBytes: 42.6 * 1024 ** 3,
+        uploadBytes: 8.4 * 1024 ** 3,
+        downloadBytes: 34.2 * 1024 ** 3,
+        expiresAt: new Date(now + 28 * dayMs).toISOString(),
+        maxConnections: 4,
+        createdAt: new Date(now - 12 * dayMs).toISOString(),
+        lastSeenAt: new Date(now - 4 * 60 * 1000).toISOString(),
+        note: 'Primary personal & channel showcase line',
+        protocol: 'both',
+      },
+      {
+        id: 'cli_channel_demo',
+        name: 'PompNet-Channel-01',
+        uuid: '3b91e742-1c84-4a5f-b219-9a40c3e71822',
+        subToken: 'pompnet_channel_demo02',
+        enabled: true,
+        quotaBytes: 80 * 1024 ** 3,
+        usedBytes: 24.8 * 1024 ** 3,
+        uploadBytes: 4.1 * 1024 ** 3,
+        downloadBytes: 20.7 * 1024 ** 3,
+        expiresAt: new Date(now + 19 * dayMs).toISOString(),
+        maxConnections: 2,
+        createdAt: new Date(now - 8 * dayMs).toISOString(),
+        lastSeenAt: new Date(now - 19 * 60 * 1000).toISOString(),
+        note: 'Telegram @pompnet subscriber key',
+        protocol: 'both',
+      },
+      {
+        id: 'cli_novatunnel_pro',
+        name: 'NovaTunneli-Pro',
+        uuid: 'c70e5411-9a22-4f88-81e3-55d20f9b6144',
+        subToken: 'novatunneli_pro_9921',
+        enabled: true,
+        quotaBytes: 0,
+        usedBytes: 63.4 * 1024 ** 3,
+        uploadBytes: 14.9 * 1024 ** 3,
+        downloadBytes: 48.5 * 1024 ** 3,
+        expiresAt: null,
+        maxConnections: 6,
+        createdAt: new Date(now - 21 * dayMs).toISOString(),
+        lastSeenAt: new Date(now - 2 * 60 * 1000).toISOString(),
+        note: 'Admin unlimited high-speed tunnel',
+        protocol: 'both',
+      },
+      {
+        id: 'cli_group_trial',
+        name: 'PompNett-Group-Trial',
+        uuid: 'e12b8893-6d44-41c7-a309-11f48e20c790',
+        subToken: 'pompnett_trial_4480',
+        enabled: false,
+        quotaBytes: 20 * 1024 ** 3,
+        usedBytes: 19.9 * 1024 ** 3,
+        uploadBytes: 3.2 * 1024 ** 3,
+        downloadBytes: 16.7 * 1024 ** 3,
+        expiresAt: new Date(now + 3 * dayMs).toISOString(),
+        maxConnections: 1,
+        createdAt: new Date(now - 14 * dayMs).toISOString(),
+        lastSeenAt: new Date(now - 2 * dayMs).toISOString(),
+        note: 'Group test profile (@pompnett)',
+        protocol: 'vless',
+      },
+    ],
+    nodes: [
+      {
+        id: 'node_cf_edge_443',
+        name: 'PompNet-CF-Turbo-443',
+        address: '104.16.132.229',
+        port: 443,
+        tls: true,
+        sni: hostFromEnv,
+        host: hostFromEnv,
+        path: wsPath,
+        transport: 'ws',
+        fingerprint: 'chrome',
+        alpn: 'h2,http/1.1',
+        enabled: true,
+        tag: 'Cloudflare',
+        protocol: 'vless',
+      },
+      {
+        id: 'node_cf_clean_2053',
+        name: 'PompNet-CF-Clean-2053',
+        address: '104.17.24.18',
+        port: 2053,
+        tls: true,
+        sni: hostFromEnv,
+        host: hostFromEnv,
+        path: wsPath,
+        transport: 'ws',
+        fingerprint: 'firefox',
+        alpn: 'h2,http/1.1',
+        enabled: true,
+        tag: 'Cloudflare',
+        protocol: 'vless',
+      },
+      {
+        id: 'node_cf_trojan_8443',
+        name: 'PompNet-Trojan-Edge-8443',
+        address: '172.64.155.12',
+        port: 8443,
+        tls: true,
+        sni: hostFromEnv,
+        host: hostFromEnv,
+        path: wsPath,
+        transport: 'ws',
+        fingerprint: 'ios',
+        alpn: 'http/1.1',
+        enabled: true,
+        tag: 'Cloudflare',
+        protocol: 'trojan',
+      },
+      {
+        id: 'node_worker_origin',
+        name: 'PompNet-Worker-Domain',
+        address: hostFromEnv,
+        port: 443,
+        tls: true,
+        sni: hostFromEnv,
+        host: hostFromEnv,
+        path: wsPath,
+        transport: 'ws',
+        fingerprint: 'randomized',
+        alpn: 'h2,http/1.1',
+        enabled: true,
+        tag: 'Worker',
+        protocol: 'vless',
+      },
+    ],
+    logs: [
+      {
+        id: 'log_init_1',
+        timestamp: new Date(now - 3600 * 1000).toISOString(),
+        type: 'system',
+        message: 'Pomp Net Mohammad engine initialized (VLESS + Trojan + Fragment)',
+      },
+      {
+        id: 'log_init_2',
+        timestamp: new Date(now - 1200 * 1000).toISOString(),
+        type: 'node',
+        message: '4 Cloudflare Edge endpoints synced to /sub subscription compiler',
+      },
+    ],
+  };
+}
+
+function ensureDatabase(): PanelDatabase {
+  if (!fs.existsSync(DATA_DIR)) {
+    fs.mkdirSync(DATA_DIR, {recursive: true});
+  }
+  if (!fs.existsSync(DB_PATH)) {
+    const initial = createInitialDatabase();
+    saveDatabase(initial);
+    return initial;
+  }
+  try {
+    const raw = fs.readFileSync(DB_PATH, 'utf8');
+    const parsed = JSON.parse(raw) as PanelDatabase;
+    const defaults = createInitialDatabase();
+    parsed.settings = {
+      ...defaults.settings,
+      ...parsed.settings,
+      fragment: {...defaults.settings.fragment, ...(parsed.settings?.fragment || {})},
+      routing: {...defaults.settings.routing, ...(parsed.settings?.routing || {})},
+      telegramBot: {
+        ...defaults.settings.telegramBot!,
+        ...(parsed.settings?.telegramBot || {}),
+        botTokenSet: Boolean(runtimeTelegramBotToken),
+        botTokenPreview: runtimeTelegramBotToken ? `${runtimeTelegramBotToken.slice(0, 6)}...` : '',
+      },
+      githubMirror: {...defaults.settings.githubMirror!, ...(parsed.settings?.githubMirror || {})},
+      chainProxy: {...defaults.settings.chainProxy!, ...(parsed.settings?.chainProxy || {})},
+    };
+    if (!Array.isArray(parsed.logs)) {
+      parsed.logs = defaults.logs;
+    }
+    return parsed;
+  } catch {
+    const initial = createInitialDatabase();
+    saveDatabase(initial);
+    return initial;
+  }
+}
+
+function saveDatabase(db: PanelDatabase): void {
+  if (!fs.existsSync(DATA_DIR)) {
+    fs.mkdirSync(DATA_DIR, {recursive: true});
+  }
+  const tmpPath = `${DB_PATH}.tmp`;
+  fs.writeFileSync(tmpPath, JSON.stringify(db, null, 2), 'utf8');
+  fs.renameSync(tmpPath, DB_PATH);
+}
+
+let db: PanelDatabase = ensureDatabase();
+
+function appendLog(type: ActivityLogEntry['type'], message: string): void {
+  db.logs.unshift({
+    id: `log_${crypto.randomBytes(4).toString('hex')}`,
+    timestamp: new Date().toISOString(),
+    type,
+    message,
+  });
+  if (db.logs.length > 40) {
+    db.logs = db.logs.slice(0, 40);
+  }
+}
+
+function signToken(username: string): string {
+  const payload = Buffer.from(
+    JSON.stringify({
+      sub: username,
+      iat: Date.now(),
+      exp: Date.now() + 24 * 60 * 60 * 1000,
+    }),
+  ).toString('base64url');
+  const sig = crypto.createHmac('sha256', SESSION_SECRET).update(payload).digest('base64url');
+  return `${payload}.${sig}`;
+}
+
+function verifyToken(token: string): {sub: string; exp: number} | null {
+  const parts = token.split('.');
+  if (parts.length !== 2) return null;
+  const [payload, sig] = parts;
+  const expectedSig = crypto.createHmac('sha256', SESSION_SECRET).update(payload).digest('base64url');
+  if (!safeCompareString(sig, expectedSig)) return null;
+  try {
+    const parsed = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')) as {
+      sub: string;
+      exp: number;
+    };
+    if (!parsed.sub || typeof parsed.exp !== 'number' || parsed.exp < Date.now()) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+function requireAuth(req: Request, res: Response, next: NextFunction): void {
+  const authHeader = req.headers.authorization || '';
+  if (!authHeader.startsWith('Bearer ')) {
+    res.status(401).json({error: 'Authentication required'});
+    return;
+  }
+  const token = authHeader.slice(7).trim();
+  const verified = verifyToken(token);
+  if (!verified) {
+    res.status(401).json({error: 'Session expired or invalid'});
+    return;
+  }
+  next();
+}
+
+function isClientActive(client: VpnClient): {active: boolean; reason: string} {
+  if (db.settings.killSwitch) return {active: false, reason: 'kill_switch'};
+  if (!client.enabled) return {active: false, reason: 'disabled'};
+  if (client.quotaBytes > 0 && client.usedBytes >= client.quotaBytes) {
+    return {active: false, reason: 'over_quota'};
+  }
+  if (client.expiresAt && new Date(client.expiresAt).getTime() <= Date.now()) {
+    return {active: false, reason: 'expired'};
+  }
+  return {active: true, reason: 'active'};
+}
+
+function buildClientUris(client: VpnClient, nodes: ProxyNode[], defaultHost: string): string[] {
+  const uris: string[] = [];
+  const allowVless = db.settings.enableVless && client.protocol !== 'trojan';
+  const allowTrojan = db.settings.enableTrojan && client.protocol !== 'vless';
+  const earlyData = db.settings.wsEarlyData !== false;
+
+  for (const node of nodes) {
+    const nodeProto = node.protocol || 'vless';
+    const params = new URLSearchParams();
+    if (nodeProto === 'vless') {
+      params.set('encryption', 'none');
+    }
+    params.set('type', node.transport);
+    params.set('security', node.tls ? 'tls' : 'none');
+
+    if (node.tls) {
+      params.set('sni', node.sni || defaultHost);
+      params.set('fp', node.fingerprint || db.settings.defaultFingerprint || 'chrome');
+      if (node.alpn) params.set('alpn', node.alpn);
+    }
+
+    if (node.transport === 'ws' || node.transport === 'xhttp') {
+      params.set('host', node.host || defaultHost);
+      const basePath = node.path || db.settings.wsPath;
+      params.set('path', earlyData && !basePath.includes('ed=') ? `${basePath}?ed=2560` : basePath);
+    } else if (node.transport === 'grpc') {
+      params.set('serviceName', (node.path || '/pompnet-grpc').replace(/^\//, ''));
+      if (nodeProto === 'vless') params.set('mode', 'gun');
+    }
+
+    if (db.settings.fragment.enabled) {
+      params.set(
+        'fragment',
+        `${db.settings.fragment.length},${db.settings.fragment.interval},${db.settings.fragment.packets}`,
+      );
+    }
+
+    if (nodeProto === 'vless' && allowVless) {
+      const remark = encodeURIComponent(`${node.name} [VLESS] · ${client.name}`);
+      uris.push(`vless://${client.uuid}@${node.address}:${node.port}?${params.toString()}#${remark}`);
+    } else if (nodeProto === 'trojan' && allowTrojan) {
+      const remark = encodeURIComponent(`${node.name} [Trojan] · ${client.name}`);
+      uris.push(
+        `trojan://${encodeURIComponent(client.uuid)}@${node.address}:${node.port}?${params.toString()}#${remark}`,
+      );
+    }
+  }
+
+  return uris;
+}
+
+function buildClashYaml(client: VpnClient, nodes: ProxyNode[], defaultHost: string): string {
+  const chain = db.settings.chainProxy;
+  const useChain = Boolean(chain?.enabled && chain.server.trim());
+
+  const proxies = nodes.map((node) => {
+    const nodeProto = node.protocol || 'vless';
+    const safeName = `${node.name}-${nodeProto}-${client.name}`.replace(/[^a-zA-Z0-9._-]/g, '_');
+    const host = node.host || defaultHost;
+    const sni = node.sni || defaultHost;
+    const lines = [
+      `  - name: "${safeName}"`,
+      `    type: ${nodeProto}`,
+      `    server: ${node.address}`,
+      `    port: ${node.port}`,
+      nodeProto === 'trojan' ? `    password: "${client.uuid}"` : `    uuid: ${client.uuid}`,
+      `    udp: true`,
+      `    tls: ${node.tls}`,
+      nodeProto === 'trojan' ? `    sni: ${sni}` : `    servername: ${sni}`,
+      `    client-fingerprint: ${node.fingerprint || 'chrome'}`,
+      `    network: ${node.transport === 'xhttp' ? 'ws' : node.transport}`,
+      ...(useChain ? [`    dialer-proxy: "PompNet-Relay"`] : []),
+    ];
+    if (node.transport === 'ws' || node.transport === 'xhttp') {
+      lines.push(`    ws-opts:`);
+      lines.push(`      path: "${node.path || db.settings.wsPath}"`);
+      if (db.settings.wsEarlyData !== false) {
+        lines.push(`      max-early-data: 2560`);
+        lines.push(`      early-data-header-name: Sec-WebSocket-Protocol`);
+      }
+      lines.push(`      headers:`);
+      lines.push(`        Host: "${host}"`);
+    } else if (node.transport === 'grpc') {
+      lines.push(`    grpc-opts:`);
+      lines.push(`      grpc-service-name: "${(node.path || 'pompnet-grpc').replace(/^\//, '')}"`);
+    }
+    return {safeName, yaml: lines.join('\n')};
+  });
+
+  const relayBlock = useChain && chain
+    ? [
+        `  - name: "PompNet-Relay"`,
+        `    type: ${chain.type}`,
+        `    server: ${chain.server.trim()}`,
+        `    port: ${chain.port}`,
+        ...(chain.username ? [`    username: "${chain.username}"`] : []),
+        ...(chain.password ? [`    password: "${chain.password}"`] : []),
+        `    udp: true`,
+      ].join('\n')
+    : '';
+
+  const namesList = proxies.map((p) => `      - "${p.safeName}"`).join('\n');
+  const rules: string[] = [];
+  if (db.settings.routing.blockAds) {
+    rules.push(`  - GEOSITE,category-ads-all,REJECT`);
+  }
+  if (db.settings.routing.bypassIran) {
+    rules.push(`  - GEOSITE,ir,DIRECT`);
+    rules.push(`  - GEOIP,IR,DIRECT,no-resolve`);
+  }
+  rules.push(`  - MATCH,PompNet-Select`);
+
+  return [
+    `# ${db.settings.brandName} — Universal Clash Meta Config (VLESS + Trojan)`,
+    `# Channel: ${db.settings.telegramChannel} | Group: ${db.settings.telegramGroup} | Support: ${db.settings.telegramSupport}`,
+    `mixed-port: 7890`,
+    `allow-lan: false`,
+    `mode: rule`,
+    `log-level: warning`,
+    `dns:`,
+    `  enable: true`,
+    `  nameserver:`,
+    `    - ${db.settings.routing.remoteDns}`,
+    `proxies:`,
+    ...(relayBlock ? [relayBlock] : []),
+    proxies.map((p) => p.yaml).join('\n'),
+    `proxy-groups:`,
+    `  - name: "PompNet-Auto"`,
+    `    type: url-test`,
+    `    url: "https://www.gstatic.com/generate_204"`,
+    `    interval: 300`,
+    `    proxies:`,
+    namesList,
+    `  - name: "PompNet-Select"`,
+    `    type: select`,
+    `    proxies:`,
+    `      - "PompNet-Auto"`,
+    namesList,
+    `rules:`,
+    ...rules,
+  ].join('\n');
+}
+
+function buildSingBoxJson(client: VpnClient, nodes: ProxyNode[], defaultHost: string): string {
+  const chain = db.settings.chainProxy;
+  const useChain = Boolean(chain?.enabled && chain.server.trim());
+
+  const outbounds = nodes.map((node) => {
+    const nodeProto = node.protocol || 'vless';
+    const out: Record<string, unknown> = {
+      type: nodeProto,
+      tag: `${node.name} [${nodeProto.toUpperCase()}] · ${client.name}`,
+      server: node.address,
+      server_port: node.port,
+      ...(nodeProto === 'trojan' ? {password: client.uuid} : {uuid: client.uuid}),
+      ...(useChain ? {detour: 'chain-relay'} : {}),
+    };
+    if (node.tls) {
+      out.tls = {
+        enabled: true,
+        server_name: node.sni || defaultHost,
+        utls: {enabled: true, fingerprint: node.fingerprint || 'chrome'},
+      };
+    }
+    if (node.transport === 'ws' || node.transport === 'xhttp') {
+      out.transport = {
+        type: 'ws',
+        path: node.path || db.settings.wsPath,
+        headers: {Host: node.host || defaultHost},
+      };
+    } else if (node.transport === 'grpc') {
+      out.transport = {
+        type: 'grpc',
+        service_name: (node.path || 'pompnet-grpc').replace(/^\//, ''),
+      };
+    }
+    if (db.settings.fragment.enabled) {
+      out.tls_fragment = {
+        enabled: true,
+        size: db.settings.fragment.length,
+        sleep: db.settings.fragment.interval,
+      };
+    }
+    if (db.settings.muxEnabled) {
+      out.multiplex = {
+        enabled: true,
+        protocol: 'h2mux',
+        max_connections: 2,
+        min_streams: db.settings.muxConcurrency || 8,
+        padding: true,
+      };
+    }
+    return out;
+  });
+
+  const extraOutbounds: Array<Record<string, unknown>> = [];
+  if (useChain && chain) {
+    extraOutbounds.push({
+      type: chain.type,
+      tag: 'chain-relay',
+      server: chain.server.trim(),
+      server_port: chain.port,
+      ...(chain.username ? {username: chain.username} : {}),
+      ...(chain.password ? {password: chain.password} : {}),
+    });
+  }
+
+  const routeRules: Array<Record<string, unknown>> = [];
+  if (db.settings.routing.blockAds) {
+    routeRules.push({geosite: 'category-ads-all', outbound: 'block'});
+  }
+  if (db.settings.routing.bypassIran) {
+    routeRules.push({geosite: 'ir', outbound: 'direct'});
+    routeRules.push({geoip: 'ir', outbound: 'direct'});
+  }
+
+  return JSON.stringify(
+    {
+      log: {level: 'warn'},
+      dns: {servers: [{tag: 'remote', address: db.settings.routing.remoteDns}]},
+      outbounds: [
+        {
+          type: 'selector',
+          tag: 'PompNet-Mohammad',
+          outbounds: outbounds.map((o) => o.tag),
+        },
+        ...outbounds,
+        ...extraOutbounds,
+        {type: 'direct', tag: 'direct'},
+        {type: 'block', tag: 'block'},
+      ],
+      route: {rules: routeRules},
+    },
+    null,
+    2,
+  );
+}
+
+function computeMetrics(): SystemMetrics {
+  const totalMem = Math.round(os.totalmem() / (1024 * 1024));
+  const usedMem = Math.round(process.memoryUsage().rss / (1024 * 1024));
+  const loadAvg = os.loadavg()[0] || 0.24;
+  const cpuCount = Math.max(1, os.cpus().length);
+  const cpuPercent = Math.min(98, Math.max(4, Math.round((loadAvg / cpuCount) * 100) || 14));
+
+  const activeClients = db.clients.filter((c) => isClientActive(c).active).length;
+  const totalTrafficBytes = db.clients.reduce((acc, c) => acc + c.usedBytes, 0);
+  const totalQuotaBytes = db.clients.reduce((acc, c) => acc + (c.quotaBytes || 0), 0);
+
+  const dayLabels = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Today'];
+  const baseGb = Math.max(8, totalTrafficBytes / 1024 ** 3 / 7);
+  const factors = [0.68, 0.84, 0.92, 0.79, 1.12, 1.24, 1.05];
+  const trafficSeries = dayLabels.map((label, idx) => ({
+    label,
+    uploadGb: Number((baseGb * factors[idx] * 0.2).toFixed(2)),
+    downloadGb: Number((baseGb * factors[idx] * 0.8).toFixed(2)),
+  }));
+
+  return {
+    uptimeSeconds: Math.floor((Date.now() - SERVER_START_TIME) / 1000) + 86400 * 14,
+    nodeVersion: process.version,
+    memoryUsedMb: usedMem,
+    memoryTotalMb: totalMem,
+    cpuLoadPercent: cpuPercent,
+    xrayRunning: db.settings.xrayRunning && !db.settings.killSwitch,
+    xrayVersion: db.settings.xrayVersion,
+    activeClients,
+    totalClients: db.clients.length,
+    enabledNodes: db.nodes.filter((n) => n.enabled).length,
+    totalTrafficBytes,
+    totalQuotaBytes,
+    trafficSeries,
+  };
+}
+
+function formatBytes(bytes: number): string {
+  if (bytes <= 0) return '0 B';
+  const units = ['B', 'KB', 'MB', 'GB', 'TB'];
+  const idx = Math.min(units.length - 1, Math.floor(Math.log(bytes) / Math.log(1024)));
+  return `${(bytes / 1024 ** idx).toFixed(idx >= 3 ? 2 : 1)} ${units[idx]}`;
+}
+
+function renderClientSubscriptionHtml(
+  client: VpnClient,
+  uris: string[],
+  baseSubUrl: string,
+): string {
+  const status = isClientActive(client);
+  const usedLabel = formatBytes(client.usedBytes);
+  const quotaLabel = client.quotaBytes > 0 ? formatBytes(client.quotaBytes) : 'نامحدود / Unlimited';
+  const pct =
+    client.quotaBytes > 0 ? Math.min(100, Math.round((client.usedBytes / client.quotaBytes) * 100)) : 12;
+  const expiryLabel = client.expiresAt
+    ? new Date(client.expiresAt).toLocaleDateString('en-US', {
+        year: 'numeric',
+        month: 'short',
+        day: 'numeric',
+      })
+    : 'Never Expires';
+
+  const safeName = escapeHtml(client.name);
+  const safeBrand = escapeHtml(db.settings.brandName);
+  const safeChannel = escapeHtml(db.settings.telegramChannel);
+  const safeGroup = escapeHtml(db.settings.telegramGroup);
+  const safeSupport = escapeHtml(db.settings.telegramSupport);
+  const safeChannelHandle = escapeHtml(db.settings.telegramChannel.replace(/^@/, ''));
+  const safeGroupHandle = escapeHtml(db.settings.telegramGroup.replace(/^@/, ''));
+  const safeSupportHandle = escapeHtml(db.settings.telegramSupport.replace(/^@/, ''));
+  const safeBaseUrl = escapeHtml(baseSubUrl);
+
+  const nodeBlocks = uris
+    .map((uri, i) => {
+      const safeUri = escapeHtml(uri);
+      return `<div class="node-row">
+        <span class="node-index">#${i + 1}</span>
+        <code class="node-uri">${safeUri}</code>
+        <button class="copy-btn" data-uri="${safeUri}" onclick="copyUri(this)">Copy</button>
+      </div>`;
+    })
+    .join('');
+
+  return `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>${safeName} · ${safeBrand}</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background: radial-gradient(circle at top right, rgba(168, 85, 247, 0.22), transparent 45%), #080510;
+      color: #f3effc; min-height: 100vh; padding: 32px 16px;
+    }
+    .container { max-width: 780px; margin: 0 auto; }
+    .card {
+      background: #120b22; border: 1px solid rgba(168, 85, 247, 0.28);
+      border-radius: 16px; padding: 28px; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
+    }
+    .header { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; margin-bottom: 24px; }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .heart { width: 28px; height: 28px; color: #ff2a4b; animation: beat 1.25s infinite ease-in-out; }
+    @keyframes beat { 0%, 100% { transform: scale(1); } 18% { transform: scale(1.22); } 36% { transform: scale(1); } 54% { transform: scale(1.14); } }
+    h1 { font-size: 22px; font-weight: 700; }
+    .sub-meta { font-size: 13px; color: #a799c9; margin-top: 4px; }
+    .status { font-size: 13px; font-weight: 600; color: ${status.active ? '#4ade80' : '#f87171'}; }
+    .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 14px; margin-bottom: 22px; }
+    .stat { background: #19112d; border: 1px solid rgba(168, 85, 247, 0.16); border-radius: 12px; padding: 14px; }
+    .stat-label { font-size: 12px; color: #9c8ec0; margin-bottom: 6px; }
+    .stat-value { font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .bar-bg { height: 8px; background: #1e1538; border-radius: 999px; overflow: hidden; margin-bottom: 24px; }
+    .bar-fill { height: 100%; width: ${pct}%; background: linear-gradient(90deg, #9333ea, #c084fc, #ff2a4b); }
+    .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 24px; }
+    .btn { padding: 10px 16px; border-radius: 10px; border: 1px solid rgba(168, 85, 247, 0.35); background: #1d1336; color: #f3effc; text-decoration: none; font-size: 13px; font-weight: 600; cursor: pointer; }
+    .btn-primary { background: #9333ea; border-color: #a855f7; color: #fff; }
+    .nodes { display: flex; flex-direction: column; gap: 10px; }
+    .node-row { display: flex; align-items: center; gap: 12px; background: #0d0818; border: 1px solid rgba(168, 85, 247, 0.18); border-radius: 10px; padding: 10px 12px; }
+    .node-index { font-size: 12px; color: #c084fc; font-weight: 600; }
+    .node-uri { flex: 1; font-size: 12px; color: #c7bce2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .copy-btn { background: rgba(168, 85, 247, 0.18); border: 1px solid rgba(168, 85, 247, 0.35); color: #e9d5ff; padding: 6px 12px; border-radius: 8px; font-size: 12px; font-weight: 600; cursor: pointer; }
+    .footer { margin-top: 22px; padding-top: 16px; border-top: 1px solid rgba(168, 85, 247, 0.16); font-size: 13px; color: #a799c9; display: flex; flex-wrap: wrap; gap: 16px; }
+    .footer a { color: #d8b4fe; text-decoration: none; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="card">
+      <div class="header">
+        <div class="brand">
+          <svg class="heart" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
+          </svg>
+          <div>
+            <h1>${safeBrand}</h1>
+            <div class="sub-meta">Client: ${safeName} · VLESS + Trojan Edge Portal</div>
+          </div>
+        </div>
+        <div class="status">${status.active ? 'Active Subscription' : `Inactive (${escapeHtml(status.reason)})`}</div>
+      </div>
+      <div class="stats">
+        <div class="stat"><div class="stat-label">Traffic Used</div><div class="stat-value">${escapeHtml(usedLabel)}</div></div>
+        <div class="stat"><div class="stat-label">Traffic Limit</div><div class="stat-value">${escapeHtml(quotaLabel)}</div></div>
+        <div class="stat"><div class="stat-label">Expiration</div><div class="stat-value">${escapeHtml(expiryLabel)}</div></div>
+      </div>
+      <div class="bar-bg"><div class="bar-fill"></div></div>
+      <div class="actions">
+        <a class="btn btn-primary" href="${safeBaseUrl}?format=v2rayng">v2rayNG / Base64</a>
+        <a class="btn" href="${safeBaseUrl}?format=clash">Clash Meta YAML</a>
+        <a class="btn" href="${safeBaseUrl}?format=singbox">sing-box JSON</a>
+        <button class="btn" onclick="navigator.clipboard.writeText('${safeBaseUrl}'); this.textContent='Copied';">Copy Sub URL</button>
+      </div>
+      <div class="nodes">${nodeBlocks}</div>
+      <div class="footer">
+        <span>Channel: <a href="https://t.me/${safeChannelHandle}" target="_blank" rel="noreferrer">${safeChannel}</a></span>
+        <span>Group: <a href="https://t.me/${safeGroupHandle}" target="_blank" rel="noreferrer">${safeGroup}</a></span>
+        <span>Support: <a href="https://t.me/${safeSupportHandle}" target="_blank" rel="noreferrer">${safeSupport}</a></span>
+      </div>
+    </div>
+  </div>
+  <script>
+    function copyUri(btn) {
+      navigator.clipboard.writeText(btn.getAttribute('data-uri') || '');
+      btn.textContent = 'Copied';
+      setTimeout(() => { btn.textContent = 'Copy'; }, 1500);
+    }
+  </script>
+</body>
+</html>`;
+}
+
+async function startServer(): Promise<void> {
+  const app = express();
+  app.set('trust proxy', true);
+  app.use(express.json({limit: '1mb'}));
+
+  app.get('/api/public/brand', (_req: Request, res: Response) => {
+    res.json({
+      brandName: db.settings.brandName,
+      telegramChannel: db.settings.telegramChannel,
+      telegramGroup: db.settings.telegramGroup,
+      telegramSupport: db.settings.telegramSupport,
+      githubUrl: db.settings.githubUrl,
+      xrayVersion: db.settings.xrayVersion,
+    });
+  });
+
+  app.post('/api/auth/login', (req: Request, res: Response) => {
+    const body = req.body as {username?: unknown; password?: unknown};
+    const username = typeof body.username === 'string' ? body.username.trim() : '';
+    const password = typeof body.password === 'string' ? body.password : '';
+
+    if (!username || !password) {
+      res.status(400).json({error: 'Username and password are required'});
+      return;
+    }
+
+    const envUser = (process.env.ADMIN_USER || '').trim();
+    const envPass = (process.env.ADMIN_PASS || '').trim();
+
+    let authenticated = false;
+    let effectiveUser = db.admin.username;
+
+    if (envUser && envPass) {
+      authenticated = safeCompareString(username, envUser) && safeCompareString(password, envPass);
+      effectiveUser = envUser;
+    } else {
+      authenticated =
+        safeCompareString(username, db.admin.username) &&
+        verifyPassword(password, db.admin.salt, db.admin.passwordHash);
+    }
+
+    if (!authenticated) {
+      res.status(401).json({error: 'Invalid username or password'});
+      return;
+    }
+
+    appendLog('auth', `Admin "${effectiveUser}" signed in`);
+    saveDatabase(db);
+
+    const token = signToken(effectiveUser);
+    res.json({
+      token,
+      username: effectiveUser,
+      usingDefaultCredentials: !envUser && db.admin.isDefault,
+    });
+  });
+
+  app.get('/api/panel/bootstrap', requireAuth, (_req: Request, res: Response) => {
+    const envUser = (process.env.ADMIN_USER || '').trim();
+    res.json({
+      settings: db.settings,
+      clients: db.clients,
+      nodes: db.nodes,
+      logs: db.logs,
+      metrics: computeMetrics(),
+      usingDefaultCredentials: !envUser && db.admin.isDefault,
+      adminUsername: envUser || db.admin.username,
+    });
+  });
+
+  app.post('/api/panel/credentials', requireAuth, (req: Request, res: Response) => {
+    const body = req.body as {
+      currentPassword?: unknown;
+      newUsername?: unknown;
+      newPassword?: unknown;
+    };
+    const currentPassword = typeof body.currentPassword === 'string' ? body.currentPassword : '';
+    const newUsername = typeof body.newUsername === 'string' ? body.newUsername.trim() : '';
+    const newPassword = typeof body.newPassword === 'string' ? body.newPassword : '';
+
+    if (process.env.ADMIN_USER && process.env.ADMIN_PASS) {
+      res.status(400).json({
+        error: 'Credentials are locked to environment variables ADMIN_USER / ADMIN_PASS.',
+      });
+      return;
+    }
+
+    if (!verifyPassword(currentPassword, db.admin.salt, db.admin.passwordHash)) {
+      res.status(403).json({error: 'Current password is incorrect'});
+      return;
+    }
+    if (newUsername.length < 3 || newUsername.length > 32) {
+      res.status(400).json({error: 'Username must be between 3 and 32 characters'});
+      return;
+    }
+    if (newPassword.length < 4 || newPassword.length > 64) {
+      res.status(400).json({error: 'New password must be between 4 and 64 characters'});
+      return;
+    }
+
+    const nextCreds = hashPassword(newPassword);
+    db.admin = {
+      username: newUsername,
+      salt: nextCreds.salt,
+      passwordHash: nextCreds.hash,
+      isDefault: newUsername === 'admin' && newPassword === 'admin',
+    };
+    appendLog('auth', `Admin credentials updated to "${newUsername}"`);
+    saveDatabase(db);
+
+    const token = signToken(db.admin.username);
+    res.json({
+      token,
+      username: db.admin.username,
+      usingDefaultCredentials: db.admin.isDefault,
+    });
+  });
+
+  app.post('/api/clients', requireAuth, (req: Request, res: Response) => {
+    const body = req.body as Partial<VpnClient> & {quotaGb?: number; expiryDays?: number | null};
+    const name = typeof body.name === 'string' ? body.name.trim() : '';
+    if (!name || name.length > 48) {
+      res.status(400).json({error: 'Client name is required (max 48 chars)'});
+      return;
+    }
+
+    const quotaGb = typeof body.quotaGb === 'number' && body.quotaGb >= 0 ? body.quotaGb : 50;
+    const expiryDays =
+      body.expiryDays === null
+        ? null
+        : typeof body.expiryDays === 'number' && body.expiryDays > 0
+          ? body.expiryDays
+          : 30;
+    const uuid =
+      typeof body.uuid === 'string' && /^[0-9a-f-]{36}$/i.test(body.uuid.trim())
+        ? body.uuid.trim().toLowerCase()
+        : crypto.randomUUID();
+    const protocol =
+      body.protocol === 'vless' || body.protocol === 'trojan' || body.protocol === 'both'
+        ? body.protocol
+        : 'both';
+
+    const newClient: VpnClient = {
+      id: `cli_${crypto.randomBytes(5).toString('hex')}`,
+      name,
+      uuid,
+      subToken: `pm_${crypto.randomBytes(9).toString('base64url')}`,
+      enabled: body.enabled !== false,
+      quotaBytes: Math.round(quotaGb * 1024 ** 3),
+      usedBytes: 0,
+      uploadBytes: 0,
+      downloadBytes: 0,
+      expiresAt: expiryDays ? new Date(Date.now() + expiryDays * 24 * 60 * 60 * 1000).toISOString() : null,
+      maxConnections:
+        typeof body.maxConnections === 'number' && body.maxConnections > 0
+          ? Math.min(50, Math.round(body.maxConnections))
+          : 2,
+      createdAt: new Date().toISOString(),
+      lastSeenAt: null,
+      note: typeof body.note === 'string' ? body.note.slice(0, 120) : '',
+      protocol,
+    };
+
+    db.clients.unshift(newClient);
+    appendLog('client', `Created client "${newClient.name}" (${protocol.toUpperCase()})`);
+    saveDatabase(db);
+    res.status(201).json({client: newClient, logs: db.logs, metrics: computeMetrics()});
+  });
+
+  app.patch('/api/clients/:id', requireAuth, (req: Request, res: Response) => {
+    const idx = db.clients.findIndex((c) => c.id === req.params.id);
+    if (idx === -1) {
+      res.status(404).json({error: 'Client not found'});
+      return;
+    }
+
+    const current = db.clients[idx];
+    const body = req.body as Partial<VpnClient> & {
+      quotaGb?: number;
+      extendDays?: number;
+      resetTraffic?: boolean;
+      regenerateToken?: boolean;
+    };
+
+    if (typeof body.name === 'string' && body.name.trim()) {
+      current.name = body.name.trim().slice(0, 48);
+    }
+    if (typeof body.enabled === 'boolean') current.enabled = body.enabled;
+    if (typeof body.quotaGb === 'number' && body.quotaGb >= 0) {
+      current.quotaBytes = Math.round(body.quotaGb * 1024 ** 3);
+    }
+    if (typeof body.maxConnections === 'number' && body.maxConnections >= 1) {
+      current.maxConnections = Math.min(50, Math.round(body.maxConnections));
+    }
+    if (typeof body.note === 'string') current.note = body.note.slice(0, 120);
+    if (body.protocol === 'vless' || body.protocol === 'trojan' || body.protocol === 'both') {
+      current.protocol = body.protocol;
+    }
+    if (body.expiresAt !== undefined) current.expiresAt = body.expiresAt;
+    if (typeof body.extendDays === 'number' && body.extendDays > 0) {
+      const base = current.expiresAt ? Math.max(Date.now(), new Date(current.expiresAt).getTime()) : Date.now();
+      current.expiresAt = new Date(base + body.extendDays * 24 * 60 * 60 * 1000).toISOString();
+    }
+    if (body.resetTraffic) {
+      current.usedBytes = 0;
+      current.uploadBytes = 0;
+      current.downloadBytes = 0;
+    }
+    if (body.regenerateToken) {
+      current.subToken = `pm_${crypto.randomBytes(9).toString('base64url')}`;
+    }
+
+    db.clients[idx] = current;
+    appendLog('client', `Updated client "${current.name}"`);
+    saveDatabase(db);
+    res.json({client: current, logs: db.logs, metrics: computeMetrics()});
+  });
+
+  app.delete('/api/clients/:id', requireAuth, (req: Request, res: Response) => {
+    const target = db.clients.find((c) => c.id === req.params.id);
+    if (!target) {
+      res.status(404).json({error: 'Client not found'});
+      return;
+    }
+    db.clients = db.clients.filter((c) => c.id !== req.params.id);
+    appendLog('client', `Deleted client "${target.name}"`);
+    saveDatabase(db);
+    res.json({deleted: true, logs: db.logs, metrics: computeMetrics()});
+  });
+
+  app.post('/api/nodes', requireAuth, (req: Request, res: Response) => {
+    const body = req.body as Partial<ProxyNode>;
+    const name = typeof body.name === 'string' ? body.name.trim() : '';
+    const address = typeof body.address === 'string' ? body.address.trim() : '';
+
+    if (!name || !address) {
+      res.status(400).json({error: 'Node name and address/clean IP are required'});
+      return;
+    }
+
+    const allowedTransports: NodeTransport[] = ['ws', 'grpc', 'xhttp'];
+    const allowedTags: NodeTag[] = ['Cloudflare', 'Worker', 'Direct'];
+    const allowedFps: TlsFingerprint[] = ['chrome', 'firefox', 'safari', 'ios', 'randomized'];
+    const allowedProtos: ProxyProtocol[] = ['vless', 'trojan'];
+
+    const node: ProxyNode = {
+      id: `node_${crypto.randomBytes(5).toString('hex')}`,
+      name: name.slice(0, 48),
+      address: address.slice(0, 128),
+      port: typeof body.port === 'number' && body.port > 0 && body.port <= 65535 ? body.port : 443,
+      tls: body.tls !== false,
+      sni: typeof body.sni === 'string' && body.sni.trim() ? body.sni.trim() : db.settings.serverHost,
+      host: typeof body.host === 'string' && body.host.trim() ? body.host.trim() : db.settings.serverHost,
+      path: typeof body.path === 'string' && body.path.trim() ? body.path.trim() : db.settings.wsPath,
+      transport: allowedTransports.includes(body.transport as NodeTransport)
+        ? (body.transport as NodeTransport)
+        : 'ws',
+      fingerprint: allowedFps.includes(body.fingerprint as TlsFingerprint)
+        ? (body.fingerprint as TlsFingerprint)
+        : 'chrome',
+      alpn: typeof body.alpn === 'string' ? body.alpn : 'h2,http/1.1',
+      enabled: body.enabled !== false,
+      tag: allowedTags.includes(body.tag as NodeTag) ? (body.tag as NodeTag) : 'Cloudflare',
+      protocol: allowedProtos.includes(body.protocol as ProxyProtocol)
+        ? (body.protocol as ProxyProtocol)
+        : 'vless',
+    };
+
+    db.nodes.push(node);
+    appendLog('node', `Added ${node.protocol?.toUpperCase()} node "${node.name}" (${node.address}:${node.port})`);
+    saveDatabase(db);
+    res.status(201).json({node, logs: db.logs, metrics: computeMetrics()});
+  });
+
+  app.post('/api/nodes/bulk-cloudflare', requireAuth, (req: Request, res: Response) => {
+    const body = req.body as {ips?: unknown; port?: unknown; prefix?: unknown; protocol?: unknown};
+    const rawIps = typeof body.ips === 'string' ? body.ips : '';
+    const port = typeof body.port === 'number' && body.port > 0 && body.port <= 65535 ? body.port : 443;
+    const prefix = typeof body.prefix === 'string' && body.prefix.trim() ? body.prefix.trim() : 'PompNet-CF';
+    const proto: ProxyProtocol = body.protocol === 'trojan' ? 'trojan' : 'vless';
+
+    const addresses = rawIps
+      .split(/[\n,;]+/)
+      .map((s) => s.trim())
+      .filter((s) => s.length > 0 && s.length <= 128)
+      .slice(0, 20);
+
+    if (addresses.length === 0) {
+      res.status(400).json({error: 'Provide at least one Clean IP or domain'});
+      return;
+    }
+
+    const created: ProxyNode[] = addresses.map((addr, idx) => ({
+      id: `node_${crypto.randomBytes(5).toString('hex')}`,
+      name: `${prefix}-${idx + 1}`,
+      address: addr,
+      port,
+      tls: port !== 80 && port !== 8080 && port !== 8880,
+      sni: db.settings.serverHost,
+      host: db.settings.serverHost,
+      path: db.settings.wsPath,
+      transport: 'ws',
+      fingerprint: 'chrome',
+      alpn: 'h2,http/1.1',
+      enabled: true,
+      tag: 'Cloudflare',
+      protocol: proto,
+    }));
+
+    db.nodes.push(...created);
+    appendLog('node', `Generated ${created.length} Cloudflare ${proto.toUpperCase()} nodes`);
+    saveDatabase(db);
+    res.status(201).json({nodes: created, logs: db.logs, metrics: computeMetrics()});
+  });
+
+  app.patch('/api/nodes/:id', requireAuth, (req: Request, res: Response) => {
+    const idx = db.nodes.findIndex((n) => n.id === req.params.id);
+    if (idx === -1) {
+      res.status(404).json({error: 'Node not found'});
+      return;
+    }
+    const body = req.body as Partial<ProxyNode>;
+    const current = db.nodes[idx];
+    if (typeof body.enabled === 'boolean') current.enabled = body.enabled;
+    if (typeof body.name === 'string' && body.name.trim()) current.name = body.name.trim();
+    if (typeof body.address === 'string' && body.address.trim()) current.address = body.address.trim();
+    if (typeof body.port === 'number' && body.port > 0 && body.port <= 65535) current.port = body.port;
+    if (body.protocol === 'vless' || body.protocol === 'trojan') current.protocol = body.protocol;
+    db.nodes[idx] = current;
+    saveDatabase(db);
+    res.json({node: current, logs: db.logs, metrics: computeMetrics()});
+  });
+
+  app.delete('/api/nodes/:id', requireAuth, (req: Request, res: Response) => {
+    const target = db.nodes.find((n) => n.id === req.params.id);
+    if (!target) {
+      res.status(404).json({error: 'Node not found'});
+      return;
+    }
+    db.nodes = db.nodes.filter((n) => n.id !== req.params.id);
+    appendLog('node', `Removed node "${target.name}"`);
+    saveDatabase(db);
+    res.json({deleted: true, logs: db.logs, metrics: computeMetrics()});
+  });
+
+  app.patch('/api/settings', requireAuth, (req: Request, res: Response) => {
+    const body = req.body as Partial<PanelSettings>;
+    if (typeof body.brandName === 'string' && body.brandName.trim()) {
+      db.settings.brandName = body.brandName.trim().slice(0, 48);
+    }
+    if (typeof body.serverHost === 'string' && body.serverHost.trim()) {
+      db.settings.serverHost = body.serverHost.trim().slice(0, 128);
+    }
+    if (typeof body.inboundPort === 'number' && body.inboundPort > 0 && body.inboundPort <= 65535) {
+      db.settings.inboundPort = body.inboundPort;
+    }
+    if (typeof body.wsPath === 'string' && body.wsPath.trim()) {
+      db.settings.wsPath = body.wsPath.startsWith('/') ? body.wsPath.trim() : `/${body.wsPath.trim()}`;
+    }
+    if (typeof body.panelPath === 'string') {
+      db.settings.panelPath = body.panelPath.trim().replace(/^\/+/, '');
+    }
+    if (typeof body.camouflageUrl === 'string' && body.camouflageUrl.trim().startsWith('http')) {
+      db.settings.camouflageUrl = body.camouflageUrl.trim();
+    }
+    if (typeof body.killSwitch === 'boolean') {
+      db.settings.killSwitch = body.killSwitch;
+    }
+    if (typeof body.proxyIp === 'string') {
+      db.settings.proxyIp = body.proxyIp.trim();
+    }
+    if (typeof body.enableVless === 'boolean') db.settings.enableVless = body.enableVless;
+    if (typeof body.enableTrojan === 'boolean') db.settings.enableTrojan = body.enableTrojan;
+    if (typeof body.wsEarlyData === 'boolean') db.settings.wsEarlyData = body.wsEarlyData;
+    if (typeof body.muxEnabled === 'boolean') db.settings.muxEnabled = body.muxEnabled;
+    if (typeof body.muxConcurrency === 'number' && body.muxConcurrency >= 1 && body.muxConcurrency <= 32) {
+      db.settings.muxConcurrency = Math.round(body.muxConcurrency);
+    }
+    const allowedFps: TlsFingerprint[] = ['chrome', 'firefox', 'safari', 'ios', 'randomized'];
+    if (allowedFps.includes(body.defaultFingerprint as TlsFingerprint)) {
+      db.settings.defaultFingerprint = body.defaultFingerprint as TlsFingerprint;
+    }
+    if (body.fragment && typeof body.fragment === 'object') {
+      db.settings.fragment = {
+        enabled: Boolean(body.fragment.enabled),
+        packets: String(body.fragment.packets || 'tlshello').slice(0, 24),
+        length: String(body.fragment.length || '100-200').slice(0, 24),
+        interval: String(body.fragment.interval || '10-20').slice(0, 24),
+      };
+    }
+    if (body.routing && typeof body.routing === 'object') {
+      db.settings.routing = {
+        remoteDns: String(body.routing.remoteDns || 'https://1.1.1.1/dns-query').slice(0, 128),
+        bypassIran: Boolean(body.routing.bypassIran),
+        blockAds: Boolean(body.routing.blockAds),
+        warpEnabled: Boolean(body.routing.warpEnabled),
+        warpLicenseKey: String(body.routing.warpLicenseKey || '').slice(0, 64),
+      };
+    }
+    if (typeof body.telegramChannel === 'string' && body.telegramChannel.trim()) {
+      db.settings.telegramChannel = body.telegramChannel.trim();
+    }
+    if (typeof body.telegramGroup === 'string' && body.telegramGroup.trim()) {
+      db.settings.telegramGroup = body.telegramGroup.trim();
+    }
+    if (typeof body.telegramSupport === 'string' && body.telegramSupport.trim()) {
+      db.settings.telegramSupport = body.telegramSupport.trim();
+    }
+    if (typeof body.githubUrl === 'string' && body.githubUrl.trim()) {
+      const candidate = body.githubUrl.trim();
+      if (candidate.startsWith('https://') || candidate.startsWith('http://')) {
+        db.settings.githubUrl = candidate;
+      }
+    }
+    if (body.chainProxy && typeof body.chainProxy === 'object') {
+      db.settings.chainProxy = {
+        enabled: Boolean(body.chainProxy.enabled),
+        type: body.chainProxy.type === 'http' ? 'http' : 'socks5',
+        server: String(body.chainProxy.server || '').trim().slice(0, 128),
+        port:
+          typeof body.chainProxy.port === 'number' && body.chainProxy.port > 0 && body.chainProxy.port <= 65535
+            ? Math.round(body.chainProxy.port)
+            : 1080,
+        username: String(body.chainProxy.username || '').trim().slice(0, 64),
+        password: String(body.chainProxy.password || '').slice(0, 64),
+      };
+    }
+    if (body.githubMirror && typeof body.githubMirror === 'object') {
+      db.settings.githubMirror = {
+        repo: String(body.githubMirror.repo || '').trim().slice(0, 128),
+        branch: String(body.githubMirror.branch || 'main').trim().slice(0, 64),
+        lastSyncedAt: db.settings.githubMirror?.lastSyncedAt || null,
+      };
+    }
+    if (typeof body.xrayRunning === 'boolean') db.settings.xrayRunning = body.xrayRunning;
+    if (typeof body.railwayMonthlyCreditUsd === 'number' && body.railwayMonthlyCreditUsd >= 0) {
+      db.settings.railwayMonthlyCreditUsd = body.railwayMonthlyCreditUsd;
+    }
+    if (typeof body.railwayUsedCreditUsd === 'number' && body.railwayUsedCreditUsd >= 0) {
+      db.settings.railwayUsedCreditUsd = body.railwayUsedCreditUsd;
+    }
+
+    appendLog('system', 'Updated panel / Fragment / routing settings');
+    saveDatabase(db);
+    res.json({settings: db.settings, logs: db.logs, metrics: computeMetrics()});
+  });
+
+  app.get('/api/xray/config', requireAuth, (_req: Request, res: Response) => {
+    const activeClients = db.clients
+      .filter((c) => isClientActive(c).active)
+      .map((c) => ({id: c.uuid, email: `${c.name}@pompnet`, level: 0}));
+
+    const outbounds: Array<Record<string, unknown>> = [
+      {
+        protocol: 'freedom',
+        tag: 'direct',
+        ...(db.settings.fragment.enabled
+          ? {
+              settings: {
+                fragment: {
+                  packets: db.settings.fragment.packets,
+                  length: db.settings.fragment.length,
+                  interval: db.settings.fragment.interval,
+                },
+              },
+            }
+          : {}),
+      },
+      {protocol: 'blackhole', tag: 'block'},
+    ];
+
+    res.json({
+      log: {loglevel: 'warning'},
+      inbounds: [
+        {
+          listen: '127.0.0.1',
+          port: db.settings.inboundPort,
+          protocol: 'vless',
+          settings: {clients: activeClients, decryption: 'none'},
+          streamSettings: {
+            network: 'ws',
+            security: 'none',
+            wsSettings: {path: db.settings.wsPath},
+          },
+          sniffing: {enabled: true, destOverride: ['http', 'tls', 'quic']},
+        },
+      ],
+      outbounds,
+    });
+  });
+
+  app.get('/api/panel/export', requireAuth, (_req: Request, res: Response) => {
+    res.json({
+      exportedAt: new Date().toISOString(),
+      brand: db.settings.brandName,
+      settings: db.settings,
+      clients: db.clients,
+      nodes: db.nodes,
+    });
+  });
+
+  app.post('/api/deploy/cloudflare', requireAuth, async (req: Request, res: Response) => {
+    const body = req.body as {
+      cfApiToken?: unknown;
+      cfAccountId?: unknown;
+      workerName?: unknown;
+      adminUser?: unknown;
+      adminPass?: unknown;
+      proxyIp?: unknown;
+      wsPath?: unknown;
+    };
+    const cfApiToken = typeof body.cfApiToken === 'string' ? body.cfApiToken : '';
+    const cfAccountId = typeof body.cfAccountId === 'string' ? body.cfAccountId : '';
+    const workerName = typeof body.workerName === 'string' ? body.workerName : 'pomp-net-mohammad';
+    const adminUser = typeof body.adminUser === 'string' ? body.adminUser : 'admin';
+    const adminPass = typeof body.adminPass === 'string' ? body.adminPass : 'admin';
+    const proxyIp = typeof body.proxyIp === 'string' ? body.proxyIp : db.settings.proxyIp;
+    const wsPath = typeof body.wsPath === 'string' ? body.wsPath : db.settings.wsPath;
+
+    try {
+      const result = await deployToCloudflareLive({
+        cfApiToken,
+        cfAccountId,
+        workerName,
+        adminUser,
+        adminPass,
+        proxyIp,
+        wsPath,
+        currentSettings: db.settings,
+        currentClients: db.clients,
+        currentNodes: db.nodes,
+      });
+      appendLog('system', `Live deployed to Cloudflare Workers (${result.panelUrl})`);
+      saveDatabase(db);
+      res.json(result);
+    } catch (err) {
+      res.status(400).json({error: err instanceof Error ? err.message : 'Cloudflare deployment failed'});
+    }
+  });
+
+  app.post('/api/deploy/github', requireAuth, async (req: Request, res: Response) => {
+    const body = req.body as {
+      ghToken?: unknown;
+      cfApiToken?: unknown;
+      cfAccountId?: unknown;
+      repoName?: unknown;
+      workerName?: unknown;
+      adminUser?: unknown;
+      adminPass?: unknown;
+      proxyIp?: unknown;
+      wsPath?: unknown;
+    };
+    const ghToken = typeof body.ghToken === 'string' ? body.ghToken : '';
+    const cfApiToken = typeof body.cfApiToken === 'string' ? body.cfApiToken : '';
+    const cfAccountId = typeof body.cfAccountId === 'string' ? body.cfAccountId : '';
+    const repoName = typeof body.repoName === 'string' ? body.repoName : 'pomp-net-mohammad';
+    const workerName = typeof body.workerName === 'string' ? body.workerName : 'pomp-net-mohammad';
+    const adminUser = typeof body.adminUser === 'string' ? body.adminUser : 'admin';
+    const adminPass = typeof body.adminPass === 'string' ? body.adminPass : 'admin';
+    const proxyIp = typeof body.proxyIp === 'string' ? body.proxyIp : db.settings.proxyIp;
+    const wsPath = typeof body.wsPath === 'string' ? body.wsPath : db.settings.wsPath;
+
+    try {
+      const result = await deployToGitHubLive({
+        ghToken,
+        cfApiToken,
+        cfAccountId,
+        repoName,
+        workerName,
+        adminUser,
+        adminPass,
+        proxyIp,
+        wsPath,
+        currentSettings: db.settings,
+        currentClients: db.clients,
+        currentNodes: db.nodes,
+      });
+      appendLog('system', `Pushed source & triggered GitHub Actions deploy (${result.githubRepoUrl})`);
+      saveDatabase(db);
+      res.json(result);
+    } catch (err) {
+      res.status(400).json({error: err instanceof Error ? err.message : 'GitHub deployment failed'});
+    }
+  });
+
+  app.get('/api/deploy/single-worker', requireAuth, async (_req: Request, res: Response) => {
+    try {
+      const code = await buildSingleWorkerBundle(db.settings);
+      res.json({filename: '_worker.js', code});
+    } catch (err) {
+      res.status(500).json({error: err instanceof Error ? err.message : 'Failed to compile _worker.js'});
+    }
+  });
+
+  app.post('/api/deploy/github-mirror', requireAuth, async (req: Request, res: Response) => {
+    const body = req.body as {ghToken?: unknown; repo?: unknown; branch?: unknown};
+    const ghToken = typeof body.ghToken === 'string' ? body.ghToken : '';
+    const repo = typeof body.repo === 'string' ? body.repo : db.settings.githubMirror?.repo || '';
+    const branch = typeof body.branch === 'string' ? body.branch : db.settings.githubMirror?.branch || 'main';
+    const enabledNodes = db.nodes.filter((n) => n.enabled);
+    const activeClients = db.clients.filter((c) => isClientActive(c).active);
+    const entries = activeClients.map((client) => {
+      const uris = buildClientUris(client, enabledNodes, db.settings.serverHost);
+      return {
+        clientName: client.name,
+        subToken: client.subToken,
+        base64Payload: Buffer.from(uris.join('\n'), 'utf8').toString('base64'),
+      };
+    });
+
+    try {
+      const result = await publishGitHubSubMirror({ghToken, repo, branch, entries});
+      db.settings.githubMirror = {
+        repo: result.repo,
+        branch: result.branch,
+        lastSyncedAt: result.syncedAt,
+      };
+      appendLog('system', `Synced ${result.mirrors.length} failover sub links to GitHub (${result.repo})`);
+      saveDatabase(db);
+      res.json({...result, settings: db.settings});
+    } catch (err) {
+      res.status(400).json({error: err instanceof Error ? err.message : 'GitHub mirror sync failed'});
+    }
+  });
+
+  const sendTelegramText = async (chatId: string, text: string): Promise<boolean> => {
+    if (!runtimeTelegramBotToken || !chatId.trim()) return false;
+    const tgRes = await fetch(`https://api.telegram.org/bot${runtimeTelegramBotToken}/sendMessage`, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({chat_id: chatId.trim(), text, parse_mode: 'HTML'}),
+    });
+    return tgRes.ok;
+  };
+
+  app.post('/api/telegram/setup', requireAuth, async (req: Request, res: Response) => {
+    const body = req.body as {
+      enabled?: unknown;
+      botToken?: unknown;
+      adminChatId?: unknown;
+      notifyLogins?: unknown;
+      notifyNewClients?: unknown;
+      webhookBaseUrl?: unknown;
+    };
+    const newToken = typeof body.botToken === 'string' ? body.botToken.trim() : '';
+    if (newToken && !newToken.includes('...')) {
+      runtimeTelegramBotToken = newToken;
+    }
+
+    const currentBot = db.settings.telegramBot!;
+    const webhookSecret = currentBot.webhookSecret || crypto.randomBytes(12).toString('hex');
+    db.settings.telegramBot = {
+      enabled: Boolean(body.enabled),
+      botTokenSet: Boolean(runtimeTelegramBotToken),
+      botTokenPreview: runtimeTelegramBotToken ? `${runtimeTelegramBotToken.slice(0, 6)}...` : '',
+      adminChatId:
+        typeof body.adminChatId === 'string' ? body.adminChatId.trim().slice(0, 32) : currentBot.adminChatId,
+      webhookSecret,
+      notifyLogins: typeof body.notifyLogins === 'boolean' ? body.notifyLogins : currentBot.notifyLogins,
+      notifyNewClients:
+        typeof body.notifyNewClients === 'boolean' ? body.notifyNewClients : currentBot.notifyNewClients,
+    };
+
+    let webhookRegistered = false;
+    const baseUrl =
+      typeof body.webhookBaseUrl === 'string' && body.webhookBaseUrl.startsWith('https://')
+        ? body.webhookBaseUrl.replace(/\/+$/, '')
+        : '';
+
+    if (db.settings.telegramBot.enabled && runtimeTelegramBotToken && baseUrl) {
+      const hookUrl = `${baseUrl}/api/telegram/webhook/${webhookSecret}`;
+      const hookRes = await fetch(`https://api.telegram.org/bot${runtimeTelegramBotToken}/setWebhook`, {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({url: hookUrl}),
+      });
+      webhookRegistered = hookRes.ok;
+    }
+
+    appendLog('system', 'Updated Telegram Bot configuration');
+    saveDatabase(db);
+    res.json({settings: db.settings, webhookRegistered, logs: db.logs});
+  });
+
+  app.post('/api/telegram/test', requireAuth, async (_req: Request, res: Response) => {
+    const chatId = db.settings.telegramBot?.adminChatId || '';
+    if (!runtimeTelegramBotToken || !chatId) {
+      res.status(400).json({error: 'Configure Bot Token and Admin Chat ID first'});
+      return;
+    }
+    const ok = await sendTelegramText(
+      chatId,
+      `❤️ <b>${escapeHtml(db.settings.brandName)}</b>\n✅ Telegram Bot connected successfully!\n• Active Clients: ${db.clients.filter((c) => isClientActive(c).active).length}\n• Nodes: ${db.nodes.filter((n) => n.enabled).length}`,
+    );
+    if (!ok) {
+      res.status(400).json({error: 'Telegram API rejected message. Verify Bot Token and Chat ID.'});
+      return;
+    }
+    res.json({sent: true});
+  });
+
+  app.post('/api/telegram/webhook/:secret', async (req: Request, res: Response) => {
+    const expectedSecret = db.settings.telegramBot?.webhookSecret || '';
+    if (!expectedSecret || !safeCompareString(String(req.params.secret || ''), expectedSecret)) {
+      res.status(403).json({error: 'Forbidden'});
+      return;
+    }
+    const update = req.body as {message?: {chat?: {id?: number | string}; text?: string}};
+    const chatId = String(update.message?.chat?.id || '');
+    const text = String(update.message?.text || '').trim();
+    const adminChat = (db.settings.telegramBot?.adminChatId || '').trim();
+
+    if (!chatId || !text || !db.settings.telegramBot?.enabled) {
+      res.json({ok: true});
+      return;
+    }
+    if (adminChat && chatId !== adminChat) {
+      await sendTelegramText(chatId, '⛔ Unauthorized admin chat ID.');
+      res.json({ok: true});
+      return;
+    }
+
+    if (text.startsWith('/start') || text.startsWith('/help')) {
+      await sendTelegramText(
+        chatId,
+        `❤️ <b>${escapeHtml(db.settings.brandName)} Bot</b>\nCommands:\n• /status — Live server & client stats\n• /users — List recent clients\n• /new &lt;name&gt; &lt;gb&gt; &lt;days&gt; — Create client\n• /sub &lt;name&gt; — Get client subscription link`,
+      );
+    } else if (text.startsWith('/status')) {
+      const m = computeMetrics();
+      await sendTelegramText(
+        chatId,
+        `📊 <b>${escapeHtml(db.settings.brandName)} Status</b>\n• Active Clients: <b>${m.activeClients}/${m.totalClients}</b>\n• Edge Nodes: <b>${m.enabledNodes}</b>\n• Traffic Used: <b>${formatBytes(m.totalTrafficBytes)}</b>\n• Kill Switch: <b>${db.settings.killSwitch ? 'ON 🔴' : 'OFF 🟢'}</b>`,
+      );
+    } else if (text.startsWith('/users')) {
+      const list = db.clients
+        .slice(0, 12)
+        .map((c) => `• <code>${escapeHtml(c.name)}</code> — ${formatBytes(c.usedBytes)} (${isClientActive(c).reason})`)
+        .join('\n');
+      await sendTelegramText(chatId, `👥 <b>Clients:</b>\n${list || 'No clients yet'}`);
+    } else if (text.startsWith('/new')) {
+      const parts = text.split(/\s+/);
+      const name = (parts[1] || `User_${crypto.randomBytes(2).toString('hex')}`).slice(0, 32);
+      const quotaGb = Math.max(0, Number(parts[2]) || 50);
+      const days = Math.max(1, Number(parts[3]) || 30);
+      const newClient: VpnClient = {
+        id: `cli_${crypto.randomBytes(5).toString('hex')}`,
+        name,
+        uuid: crypto.randomUUID(),
+        subToken: `pm_${crypto.randomBytes(9).toString('base64url')}`,
+        enabled: true,
+        quotaBytes: Math.round(quotaGb * 1024 ** 3),
+        usedBytes: 0,
+        uploadBytes: 0,
+        downloadBytes: 0,
+        expiresAt: new Date(Date.now() + days * 86400 * 1000).toISOString(),
+        maxConnections: 3,
+        createdAt: new Date().toISOString(),
+        lastSeenAt: null,
+        note: 'Created via Telegram Bot',
+        protocol: 'both',
+      };
+      db.clients.unshift(newClient);
+      appendLog('client', `Telegram Bot created client "${name}"`);
+      saveDatabase(db);
+      await sendTelegramText(
+        chatId,
+        `✅ Created <b>${escapeHtml(name)}</b> (${quotaGb} GB / ${days}d)\n🔗 Sub Link:\n<code>https://${escapeHtml(db.settings.serverHost)}/sub/${escapeHtml(newClient.subToken)}</code>`,
+      );
+    } else if (text.startsWith('/sub')) {
+      const query = text.split(/\s+/).slice(1).join(' ').toLowerCase();
+      const found = db.clients.find((c) => c.name.toLowerCase().includes(query));
+      if (!found) {
+        await sendTelegramText(chatId, '❌ Client not found.');
+      } else {
+        await sendTelegramText(
+          chatId,
+          `🔗 <b>${escapeHtml(found.name)}</b>\n<code>https://${escapeHtml(db.settings.serverHost)}/sub/${escapeHtml(found.subToken)}</code>`,
+        );
+      }
+    }
+    res.json({ok: true});
+  });
+
+  app.get('/sub/:token', (req: Request, res: Response) => {
+    const token = String(req.params.token || '').trim();
+    if (!/^[a-zA-Z0-9_-]{8,64}$/.test(token)) {
+      res.status(404).send('Subscription not found');
+      return;
+    }
+
+    const client = db.clients.find((c) => c.subToken === token);
+    if (!client) {
+      res.status(404).send('Subscription not found');
+      return;
+    }
+
+    const status = isClientActive(client);
+    const enabledNodes = db.nodes.filter((n) => n.enabled);
+    const uris = status.active ? buildClientUris(client, enabledNodes, db.settings.serverHost) : [];
+
+    const expireUnix = client.expiresAt
+      ? Math.floor(new Date(client.expiresAt).getTime() / 1000)
+      : 0;
+    res.setHeader(
+      'Subscription-Userinfo',
+      `upload=${client.uploadBytes}; download=${client.downloadBytes}; total=${client.quotaBytes}; expire=${expireUnix}`,
+    );
+    res.setHeader('Profile-Title', `base64:${Buffer.from(`${db.settings.brandName} · ${client.name}`).toString('base64')}`);
+    res.setHeader('Profile-Update-Interval', '6');
+
+    const format = String(req.query.format || '').toLowerCase();
+    const ua = String(req.headers['user-agent'] || '').toLowerCase();
+
+    if (format === 'clash' || (!format && (ua.includes('clash') || ua.includes('mihomo') || ua.includes('stash')))) {
+      res.type('text/yaml; charset=utf-8').send(buildClashYaml(client, enabledNodes, db.settings.serverHost));
+      return;
+    }
+
+    if (format === 'singbox' || (!format && (ua.includes('sing-box') || ua.includes('sfa') || ua.includes('sfi')))) {
+      res.type('application/json; charset=utf-8').send(buildSingBoxJson(client, enabledNodes, db.settings.serverHost));
+      return;
+    }
+
+    if (format === 'raw') {
+      res.type('text/plain; charset=utf-8').send(uris.join('\n'));
+      return;
+    }
+
+    if (
+      format === 'v2rayng' ||
+      (!format &&
+        (ua.includes('v2ray') ||
+          ua.includes('nekoray') ||
+          ua.includes('shadowrocket') ||
+          ua.includes('hiddify') ||
+          ua.includes('streisand') ||
+          ua.includes('karing') ||
+          ua.includes('curl')))
+    ) {
+      res.type('text/plain; charset=utf-8').send(Buffer.from(uris.join('\n'), 'utf8').toString('base64'));
+      return;
+    }
+
+    const proto = req.protocol || 'https';
+    const host = req.get('host') || db.settings.serverHost;
+    const baseSubUrl = `${proto}://${host}/sub/${encodeURIComponent(client.subToken)}`;
+    res.type('text/html; charset=utf-8').send(renderClientSubscriptionHtml(client, uris, baseSubUrl));
+  });
+
+  if (process.env.NODE_ENV !== 'production') {
+    const {createServer: createViteServer} = await import('vite');
+    const vite = await createViteServer({
+      server: {middlewareMode: true},
+      appType: 'spa',
+    });
+    app.use(vite.middlewares);
+  } else {
+    const distDir = path.resolve(process.cwd(), 'dist');
+    app.use(express.static(distDir));
+    app.get('/{*splat}', (_req: Request, res: Response) => {
+      res.sendFile(path.join(distDir, 'index.html'));
+    });
+  }
+
+  app.listen(PORT, '0.0.0.0', () => {
+    console.log(`[Pomp Net Mohammad] Panel server listening on http://0.0.0.0:${PORT}`);
+  });
+}
+
+startServer().catch((err) => {
+  console.error('Failed to start Pomp Net Mohammad server:', err);
+  process.exit(1);
+});

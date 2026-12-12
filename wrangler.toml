@@ -1,0 +1,30 @@
+name = "pomp-net-mohammad"
+main = "worker/index.ts"
+compatibility_date = "2026-12-01"
+compatibility_flags = ["nodejs_compat"]
+workers_dev = true
+
+[assets]
+directory = "./dist"
+binding = "ASSETS"
+not_found_handling = "single-page-application"
+run_worker_first = ["/api/*", "/sub/*", "/pompnet-ws*"]
+
+# Primary storage: Cloudflare KV (create with `npx wrangler kv namespace create POMPNET_KV`)
+[[kv_namespaces]]
+binding = "POMPNET_KV"
+id = "REPLACE_WITH_YOUR_KV_NAMESPACE_ID"
+
+# Optional SQL storage: Cloudflare D1 (create with `npx wrangler d1 create pompnet-db`)
+# Uncomment below after creating your D1 database if you prefer D1 SQLite over KV:
+# [[d1_databases]]
+# binding = "POMPNET_DB"
+# database_name = "pompnet-db"
+# database_id = "REPLACE_WITH_YOUR_D1_DATABASE_ID"
+
+[vars]
+WS_PATH = "/pompnet-ws"
+PROXY_IP = "cdn.xn--b6gac.eu.org"
+# Optional overrides (or set encrypted secrets via `wrangler secret put`):
+# ADMIN_USER = "admin"
+# ADMIN_PASS = "admin"

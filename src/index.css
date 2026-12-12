@@ -1,0 +1,142 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    color-scheme: dark;
+  }
+
+  body {
+    font-family: 'Plus Jakarta Sans', 'Vazirmatn', system-ui, -apple-system, sans-serif;
+    background-color: #080510;
+    color: #f3effc;
+    overflow-x: hidden;
+  }
+
+  h1, h2, h3, .font-display {
+    font-family: 'Outfit', 'Vazirmatn', system-ui, sans-serif;
+  }
+
+  code, pre, .font-mono {
+    font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Neon Purple & Red Heartbeat Animations */
+@keyframes heartbeat-lubdub {
+  0%, 100% {
+    transform: scale(1);
+  }
+  12% {
+    transform: scale(1.24);
+  }
+  24% {
+    transform: scale(0.96);
+  }
+  36% {
+    transform: scale(1.16);
+  }
+  52% {
+    transform: scale(1);
+  }
+}
+
+@keyframes heartbeat-ring {
+  0% {
+    transform: scale(0.85);
+    opacity: 0.75;
+  }
+  70%, 100% {
+    transform: scale(1.75);
+    opacity: 0;
+  }
+}
+
+@keyframes ecg-sweep {
+  0% {
+    stroke-dashoffset: 180;
+    opacity: 0.35;
+  }
+  50% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+  100% {
+    stroke-dashoffset: -180;
+    opacity: 0.35;
+  }
+}
+
+@keyframes brand-shimmer {
+  0% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
+  }
+}
+
+.animate-heartbeat {
+  animation: heartbeat-lubdub 1.35s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  transform-origin: center;
+}
+
+.animate-heartbeat-ring {
+  animation: heartbeat-ring 1.35s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+  transform-origin: center;
+}
+
+.animate-ecg-line {
+  stroke-dasharray: 180;
+  animation: ecg-sweep 2.4s linear infinite;
+}
+
+.brand-gradient-text {
+  background: linear-gradient(110deg, #f5f3ff 0%, #d8b4fe 32%, #a855f7 55%, #ff3b5c 76%, #f5f3ff 100%);
+  background-size: 220% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: brand-shimmer 5.5s ease-in-out infinite;
+}
+
+.neon-panel-surface {
+  background: linear-gradient(180deg, rgba(20, 12, 38, 0.94) 0%, rgba(12, 7, 24, 0.98) 100%);
+  border: 1px solid rgba(168, 85, 247, 0.22);
+}
+
+.neon-panel-glow {
+  box-shadow: 0 0 0 1px rgba(168, 85, 247, 0.25), 0 18px 48px -18px rgba(147, 51, 234, 0.45);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-heartbeat,
+  .animate-heartbeat-ring,
+  .animate-ecg-line,
+  .brand-gradient-text {
+    animation: none !important;
+  }
+}
+
+/* Custom sleek dark-purple scrollbars */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+::-webkit-scrollbar-track {
+  background: #0a0614;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(168, 85, 247, 0.3);
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(168, 85, 247, 0.52);
+}
