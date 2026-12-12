@@ -13,8 +13,10 @@ import type {
 
 export interface Env {
   POMPNET_KV?: KVNamespace;
+  KV?: KVNamespace;
   POMPNET_DB?: D1Database;
-  ASSETS: Fetcher;
+  DB?: D1Database;
+  ASSETS?: Fetcher;
   ADMIN_USER?: string;
   ADMIN_PASS?: string;
   SESSION_SECRET?: string;
@@ -22,6 +24,7 @@ export interface Env {
   SERVER_HOST?: string;
   PROXY_IP?: string;
   TELEGRAM_BOT_TOKEN?: string;
+  TELEGRAM_ADMIN_ID?: string;
 }
 
 interface StoredAdmin {
@@ -177,37 +180,54 @@ async function verifyPassword(password: string, saltHex: string, expectedHash: s
   return safeCompareStrings(derived.hash, expectedHash);
 }
 
-// D1 + KV Hybrid State Storage
+const MEMORY_KV_FALLBACK = new Map<string, string>();
+
+function getKvBinding(env: Env): KVNamespace | undefined {
+  return env.POMPNET_KV || env.KV;
+}
+
+function getD1Binding(env: Env): D1Database | undefined {
+  return env.POMPNET_DB || env.DB;
+}
+
+// D1 + KV Hybrid State Storage (supports POMPNET_KV/KV & POMPNET_DB/DB + isolate fallback)
 async function readRawState(env: Env, key: string): Promise<string | null> {
-  if (env.POMPNET_DB) {
-    await env.POMPNET_DB.exec(
+  const d1 = getD1Binding(env);
+  if (d1) {
+    await d1.exec(
       'CREATE TABLE IF NOT EXISTS pompnet_state (id TEXT PRIMARY KEY, payload TEXT NOT NULL, updated_at TEXT NOT NULL);',
     );
-    const row = await env.POMPNET_DB.prepare('SELECT payload FROM pompnet_state WHERE id = ?1')
+    const row = await d1.prepare('SELECT payload FROM pompnet_state WHERE id = ?1')
       .bind(key)
       .first<{payload: string}>();
     if (row?.payload) return row.payload;
   }
-  if (env.POMPNET_KV) {
-    return env.POMPNET_KV.get(key);
+  const kv = getKvBinding(env);
+  if (kv) {
+    return kv.get(key);
   }
-  return null;
+  return MEMORY_KV_FALLBACK.get(key) ?? null;
 }
 
 async function writeRawState(env: Env, key: string, value: string): Promise<void> {
   const now = new Date().toISOString();
-  if (env.POMPNET_DB) {
-    await env.POMPNET_DB.exec(
+  const d1 = getD1Binding(env);
+  if (d1) {
+    await d1.exec(
       'CREATE TABLE IF NOT EXISTS pompnet_state (id TEXT PRIMARY KEY, payload TEXT NOT NULL, updated_at TEXT NOT NULL);',
     );
-    await env.POMPNET_DB.prepare(
+    await d1.prepare(
       'INSERT OR REPLACE INTO pompnet_state (id, payload, updated_at) VALUES (?1, ?2, ?3)',
     )
       .bind(key, value, now)
       .run();
   }
-  if (env.POMPNET_KV) {
-    await env.POMPNET_KV.put(key, value);
+  const kv = getKvBinding(env);
+  if (kv) {
+    await kv.put(key, value);
+  }
+  if (!d1 && !kv) {
+    MEMORY_KV_FALLBACK.set(key, value);
   }
 }
 
@@ -275,12 +295,30 @@ async function verifyToken(token: string, secret: string): Promise<{sub: string;
   }
 }
 
+function sanitizeWorkerWsPath(raw?: string): string {
+  const cleaned = (raw || '').trim();
+  if (!cleaned || /\s/.test(cleaned) || cleaned === 'Secret value') {
+    return '/pompnet-ws';
+  }
+  return cleaned.startsWith('/') ? cleaned : `/${cleaned}`;
+}
+
+function sanitizeWorkerHost(raw: string | undefined, fallbackHostname: string): string {
+  const cleaned = (raw || '').trim();
+  if (cleaned && !/\s/.test(cleaned) && cleaned !== 'Secret value') {
+    return cleaned.replace(/^https?:\/\//i, '').replace(/\/+$/, '');
+  }
+  return fallbackHostname || 'pompnet.workers.dev';
+}
+
 async function createInitialDb(hostname: string, env: Env): Promise<PanelDatabase> {
   const defaultCreds = await hashPassword('admin');
   const now = Date.now();
   const dayMs = 24 * 60 * 60 * 1000;
-  const effectiveHost = (env.SERVER_HOST || '').trim() || hostname || 'pompnet.workers.dev';
-  const wsPath = (env.WS_PATH || '').trim() || '/pompnet-ws';
+  const effectiveHost = sanitizeWorkerHost(env.SERVER_HOST, hostname);
+  const wsPath = sanitizeWorkerWsPath(env.WS_PATH);
+  const envBotToken = (env.TELEGRAM_BOT_TOKEN || '').trim();
+  const envAdminId = (env.TELEGRAM_ADMIN_ID || '').trim();
 
   return {
     admin: {
@@ -324,13 +362,16 @@ async function createInitialDb(hostname: string, env: Env): Promise<PanelDatabas
       telegramSupport: '@NovaTunneli',
       githubUrl: 'https://github.com/uxurx7rh7e7xr73uue73e8/',
       telegramBot: {
-        enabled: false,
-        botTokenSet: false,
-        botTokenPreview: '',
-        adminChatId: '',
+        enabled: Boolean(envBotToken),
+        botTokenSet: Boolean(envBotToken),
+        botTokenPreview: envBotToken ? `${envBotToken.slice(0, 6)}...` : '',
+        adminChatId: envAdminId,
         webhookSecret: toHex(crypto.getRandomValues(new Uint8Array(12))),
         notifyLogins: true,
         notifyNewClients: true,
+        allowPublicConfigCreation: false,
+        trialQuotaGb: 10,
+        trialDays: 7,
       },
       githubMirror: {
         repo: '',
@@ -452,14 +493,21 @@ async function loadDb(env: Env, hostname: string): Promise<PanelDatabase> {
       const parsed = JSON.parse(raw) as PanelDatabase;
       const defaults = await createInitialDb(hostname, env);
       const token = await getBotToken(env);
+      const prevBot = parsed.settings?.telegramBot;
+      const prevTokenSet = Boolean(prevBot?.botTokenSet);
+      const envAdminId = (env.TELEGRAM_ADMIN_ID || '').trim();
       parsed.settings = {
         ...defaults.settings,
         ...parsed.settings,
+        wsPath: sanitizeWorkerWsPath(parsed.settings?.wsPath),
+        serverHost: sanitizeWorkerHost(parsed.settings?.serverHost, hostname),
         fragment: {...defaults.settings.fragment, ...(parsed.settings?.fragment || {})},
         routing: {...defaults.settings.routing, ...(parsed.settings?.routing || {})},
         telegramBot: {
           ...defaults.settings.telegramBot!,
-          ...(parsed.settings?.telegramBot || {}),
+          ...(prevBot || {}),
+          enabled: !prevTokenSet && Boolean(token) ? true : Boolean(prevBot?.enabled),
+          adminChatId: (prevBot?.adminChatId || '').trim() || envAdminId,
           botTokenSet: Boolean(token),
           botTokenPreview: token ? `${token.slice(0, 6)}...` : '',
         },
@@ -519,7 +567,7 @@ function computeMetrics(db: PanelDatabase, env: Env): SystemMetrics {
 
   return {
     uptimeSeconds: 86400 * 30,
-    nodeVersion: env.POMPNET_DB ? 'Cloudflare Workers + D1 SQL' : 'Cloudflare Workers + KV',
+    nodeVersion: getD1Binding(env) ? 'Cloudflare Workers + D1 SQL' : 'Cloudflare Workers + KV',
     memoryUsedMb: 18,
     memoryTotalMb: 128,
     cpuLoadPercent: 8,
@@ -1208,25 +1256,53 @@ async function handleEdgeWebSocket(request: Request, env: Env, ctx: ExecutionCon
   return new Response(null, {status: 101, webSocket: clientWs});
 }
 
-function jsonResponse(data: unknown, status = 200): Response {
-  return new Response(JSON.stringify(data), {
-    status,
-    headers: {'Content-Type': 'application/json; charset=utf-8'},
-  });
+function jsonResponse(data: unknown, status = 200, extraHeaders?: HeadersInit): Response {
+  const headers = new Headers({'Content-Type': 'application/json; charset=utf-8'});
+  if (extraHeaders) {
+    new Headers(extraHeaders).forEach((v, k) => headers.set(k, v));
+  }
+  return new Response(JSON.stringify(data), {status, headers});
+}
+
+function makeSessionCookieHeader(token: string, isHttps: boolean): string {
+  const parts = [
+    `pompnet_session=${encodeURIComponent(token)}`,
+    'Path=/',
+    'HttpOnly',
+    'SameSite=Lax',
+    'Max-Age=86400',
+  ];
+  if (isHttps) parts.push('Secure');
+  return parts.join('; ');
+}
+
+function readCookie(request: Request, name: string): string {
+  const cookie = request.headers.get('Cookie') || '';
+  for (const pair of cookie.split(';')) {
+    const idx = pair.indexOf('=');
+    if (idx === -1) continue;
+    if (pair.slice(0, idx).trim() === name) {
+      return decodeURIComponent(pair.slice(idx + 1).trim());
+    }
+  }
+  return '';
 }
 
 async function requireAuth(request: Request, env: Env): Promise<{sub: string} | null> {
   const auth = request.headers.get('Authorization') || '';
-  if (!auth.startsWith('Bearer ')) return null;
+  const token = auth.startsWith('Bearer ')
+    ? auth.slice(7).trim()
+    : readCookie(request, 'pompnet_session');
+  if (!token) return null;
   const secret = await getSessionSecret(env);
-  return verifyToken(auth.slice(7).trim(), secret);
+  return verifyToken(token, secret);
 }
 
 export default {
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(request.url);
     const pathname = url.pathname;
-    const wsPath = (env.WS_PATH || '').trim() || '/pompnet-ws';
+    const wsPath = sanitizeWorkerWsPath(env.WS_PATH);
 
     // 1. Live Dual VLESS + Trojan WebSocket Edge Proxy
     if (
@@ -1247,6 +1323,62 @@ export default {
         githubUrl: db.settings.githubUrl,
         xrayVersion: db.settings.xrayVersion,
       });
+    }
+
+    // 2b. First-Run Auth Status & Initial Setup
+    if (pathname === '/api/auth/status' && request.method === 'GET') {
+      const db = await loadDb(env, url.hostname);
+      const envUser = (env.ADMIN_USER || '').trim();
+      const envPass = (env.ADMIN_PASS || '').trim();
+      const envLocked = Boolean(envUser && envPass);
+      return jsonResponse({
+        needsSetup: !envLocked && db.admin.isDefault,
+        envLocked,
+      });
+    }
+
+    if (pathname === '/api/auth/setup' && request.method === 'POST') {
+      const db = await loadDb(env, url.hostname);
+      const envUser = (env.ADMIN_USER || '').trim();
+      const envPass = (env.ADMIN_PASS || '').trim();
+      if ((envUser && envPass) || !db.admin.isDefault) {
+        return jsonResponse({error: 'Initial admin setup has already been completed.'}, 403);
+      }
+
+      const body = (await request.json().catch(() => ({}))) as {
+        username?: unknown;
+        password?: unknown;
+      };
+      const username = typeof body.username === 'string' ? body.username.trim() : '';
+      const password = typeof body.password === 'string' ? body.password : '';
+      if (username.length < 3 || username.length > 32) {
+        return jsonResponse({error: 'Username must be between 3 and 32 characters'}, 400);
+      }
+      if (password.length < 4 || password.length > 64) {
+        return jsonResponse({error: 'Password must be between 4 and 64 characters'}, 400);
+      }
+
+      const nextCreds = await hashPassword(password);
+      db.admin = {
+        username,
+        salt: nextCreds.salt,
+        passwordHash: nextCreds.hash,
+        isDefault: false,
+      };
+      appendLog(db, 'auth', `Initial admin credentials configured for "${username}"`);
+      await saveDb(env, db);
+
+      const secret = await getSessionSecret(env);
+      const token = await signToken(username, secret);
+      return jsonResponse(
+        {
+          token,
+          username,
+          usingDefaultCredentials: false,
+        },
+        200,
+        {'Set-Cookie': makeSessionCookieHeader(token, url.protocol === 'https:')},
+      );
     }
 
     // 3. Login
@@ -1283,13 +1415,43 @@ export default {
       appendLog(db, 'auth', `Admin "${effectiveUser}" signed in via Cloudflare Worker`);
       await saveDb(env, db);
 
+      if (db.settings.telegramBot?.enabled && db.settings.telegramBot.notifyLogins) {
+        const botToken = await getBotToken(env);
+        const ids = (db.settings.telegramBot.adminChatId || '')
+          .split(/[\s,;]+/)
+          .map((s) => s.trim())
+          .filter(Boolean);
+        if (botToken && ids.length > 0) {
+          ctx.waitUntil(
+            Promise.allSettled(
+              ids.map((id) =>
+                fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
+                  method: 'POST',
+                  headers: {'Content-Type': 'application/json'},
+                  body: JSON.stringify({
+                    chat_id: id,
+                    parse_mode: 'HTML',
+                    text: `🔐 <b>${escapeHtml(db.settings.brandName)}</b>\nAdmin signed in: <code>${escapeHtml(effectiveUser)}</code>`,
+                  }),
+                  signal: AbortSignal.timeout(4500),
+                }),
+              ),
+            ),
+          );
+        }
+      }
+
       const secret = await getSessionSecret(env);
       const token = await signToken(effectiveUser, secret);
-      return jsonResponse({
-        token,
-        username: effectiveUser,
-        usingDefaultCredentials: !envUser && db.admin.isDefault,
-      });
+      return jsonResponse(
+        {
+          token,
+          username: effectiveUser,
+          usingDefaultCredentials: !envUser && db.admin.isDefault,
+        },
+        200,
+        {'Set-Cookie': makeSessionCookieHeader(token, url.protocol === 'https:')},
+      );
     }
 
     // 4. Universal Subscription Endpoint (/sub/:token)
@@ -1356,100 +1518,238 @@ export default {
       return new Response(renderClientSubHtml(db, client, uris, baseSubUrl), {headers});
     }
 
-    // 4b. Unauthenticated Telegram Bot Webhook (secret-verified)
+    // 4b. Unauthenticated Telegram Bot Webhook (secret-verified, zero-lock fail-safe)
     if (pathname.startsWith('/api/telegram/webhook/') && request.method === 'POST') {
-      const db = await loadDb(env, url.hostname);
-      const expectedSecret = db.settings.telegramBot?.webhookSecret || '';
-      const providedSecret = pathname.slice('/api/telegram/webhook/'.length).trim();
-      if (!expectedSecret || !safeCompareStrings(providedSecret, expectedSecret)) {
-        return jsonResponse({error: 'Forbidden'}, 403);
-      }
+      try {
+        const db = await loadDb(env, url.hostname);
+        const expectedSecret = db.settings.telegramBot?.webhookSecret || '';
+        const providedSecret = pathname.slice('/api/telegram/webhook/'.length).trim();
+        if (!expectedSecret || !safeCompareStrings(providedSecret, expectedSecret)) {
+          return jsonResponse({error: 'Forbidden'}, 403);
+        }
 
-      const botToken = await getBotToken(env);
-      const sendTg = async (chatId: string, text: string) => {
-        if (!botToken || !chatId) return false;
-        const r = await fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
-          method: 'POST',
-          headers: {'Content-Type': 'application/json'},
-          body: JSON.stringify({chat_id: chatId, text, parse_mode: 'HTML'}),
-        });
-        return r.ok;
-      };
+        const botCfg = db.settings.telegramBot;
+        const botToken = await getBotToken(env);
+        if (!botCfg?.enabled || !botToken) {
+          return jsonResponse({ok: true});
+        }
 
-      const update = (await request.json().catch(() => ({}))) as {
-        message?: {chat?: {id?: number | string}; text?: string};
-      };
-      const chatId = String(update.message?.chat?.id || '');
-      const text = String(update.message?.text || '').trim();
-      const adminChat = (db.settings.telegramBot?.adminChatId || '').trim();
-
-      if (!chatId || !text || !db.settings.telegramBot?.enabled) {
-        return jsonResponse({ok: true});
-      }
-      if (adminChat && chatId !== adminChat) {
-        await sendTg(chatId, '⛔ Unauthorized admin chat ID.');
-        return jsonResponse({ok: true});
-      }
-
-      if (text.startsWith('/start') || text.startsWith('/help')) {
-        await sendTg(
-          chatId,
-          `❤️ <b>${escapeHtml(db.settings.brandName)} Worker Bot</b>\nCommands:\n• /status — Live server & client stats\n• /users — List recent clients\n• /new &lt;name&gt; &lt;gb&gt; &lt;days&gt; — Create client\n• /sub &lt;name&gt; — Get client subscription link`,
-        );
-      } else if (text.startsWith('/status')) {
-        const m = computeMetrics(db, env);
-        await sendTg(
-          chatId,
-          `📊 <b>${escapeHtml(db.settings.brandName)} Edge Status</b>\n• Active Clients: <b>${m.activeClients}/${m.totalClients}</b>\n• Edge Nodes: <b>${m.enabledNodes}</b>\n• Traffic Used: <b>${formatBytes(m.totalTrafficBytes)}</b>\n• Kill Switch: <b>${db.settings.killSwitch ? 'ON 🔴' : 'OFF 🟢'}</b>`,
-        );
-      } else if (text.startsWith('/users')) {
-        const list = db.clients
-          .slice(0, 12)
-          .map((c) => `• <code>${escapeHtml(c.name)}</code> — ${formatBytes(c.usedBytes)} (${isClientActive(db, c).reason})`)
-          .join('\n');
-        await sendTg(chatId, `👥 <b>Clients:</b>\n${list || 'No clients yet'}`);
-      } else if (text.startsWith('/new')) {
-        const parts = text.split(/\s+/);
-        const name = (parts[1] || `User_${toHex(crypto.getRandomValues(new Uint8Array(2)))}`).slice(0, 32);
-        const quotaGb = Math.max(0, Number(parts[2]) || 50);
-        const days = Math.max(1, Number(parts[3]) || 30);
-        const newClient: VpnClient = {
-          id: `cli_${toHex(crypto.getRandomValues(new Uint8Array(5)))}`,
-          name,
-          uuid: crypto.randomUUID(),
-          subToken: `pm_${toBase64Url(crypto.getRandomValues(new Uint8Array(9)))}`,
-          enabled: true,
-          quotaBytes: Math.round(quotaGb * 1024 ** 3),
-          usedBytes: 0,
-          uploadBytes: 0,
-          downloadBytes: 0,
-          expiresAt: new Date(Date.now() + days * 86400 * 1000).toISOString(),
-          maxConnections: 3,
-          createdAt: new Date().toISOString(),
-          lastSeenAt: null,
-          note: 'Created via Telegram Worker Bot',
-          protocol: 'both',
+        const sendTgRich = async (
+          chatId: string,
+          text: string,
+          replyMarkup?: Record<string, unknown>,
+        ) => {
+          if (!botToken || !chatId) return false;
+          try {
+            const r = await fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
+              method: 'POST',
+              headers: {'Content-Type': 'application/json'},
+              body: JSON.stringify({
+                chat_id: chatId,
+                text,
+                parse_mode: 'HTML',
+                ...(replyMarkup ? {reply_markup: replyMarkup} : {}),
+              }),
+              signal: AbortSignal.timeout(4500),
+            });
+            return r.ok;
+          } catch {
+            return false;
+          }
         };
-        db.clients.unshift(newClient);
-        appendLog(db, 'client', `Telegram Bot created client "${name}"`);
-        await saveDb(env, db);
-        await sendTg(
-          chatId,
-          `✅ Created <b>${escapeHtml(name)}</b> (${quotaGb} GB / ${days}d)\n🔗 Sub Link:\n<code>${escapeHtml(url.origin)}/sub/${escapeHtml(newClient.subToken)}</code>`,
-        );
-      } else if (text.startsWith('/sub')) {
-        const query = text.split(/\s+/).slice(1).join(' ').toLowerCase();
-        const found = db.clients.find((c) => c.name.toLowerCase().includes(query));
-        if (!found) {
-          await sendTg(chatId, '❌ Client not found.');
-        } else {
+
+        const sendTg = async (chatId: string, text: string) => sendTgRich(chatId, text);
+
+        const answerCallback = async (callbackId: string) => {
+          try {
+            await fetch(`https://api.telegram.org/bot${botToken}/answerCallbackQuery`, {
+              method: 'POST',
+              headers: {'Content-Type': 'application/json'},
+              body: JSON.stringify({callback_query_id: callbackId}),
+              signal: AbortSignal.timeout(3500),
+            });
+          } catch {
+            // Ignore Telegram network failures
+          }
+        };
+
+        const update = (await request.json().catch(() => ({}))) as {
+          message?: {chat?: {id?: number | string}; from?: {username?: string}; text?: string};
+          callback_query?: {
+            id?: string;
+            from?: {username?: string};
+            message?: {chat?: {id?: number | string}};
+            data?: string;
+          };
+        };
+
+        if (update.callback_query?.id) {
+          await answerCallback(update.callback_query.id);
+        }
+
+        const chatId = String(
+          update.message?.chat?.id || update.callback_query?.message?.chat?.id || '',
+        ).trim();
+        const rawText = String(update.message?.text || '').trim();
+        const action = update.callback_query?.data ? update.callback_query.data : rawText;
+
+        if (!chatId || !action) {
+          return jsonResponse({ok: true});
+        }
+
+        const allowedAdmins = (botCfg.adminChatId || '')
+          .split(/[\s,;]+/)
+          .map((s) => s.trim())
+          .filter(Boolean);
+        const isAdmin = allowedAdmins.length === 0 || allowedAdmins.includes(chatId);
+        const allowPublic = Boolean(botCfg.allowPublicConfigCreation);
+
+        const defaultHost = db.settings.serverHost || url.hostname;
+        const sendConfigBundle = async (client: VpnClient, headerTitle: string) => {
+          const enabledNodes = db.nodes.filter((n) => n.enabled);
+          const uris = buildClientUris(db, client, enabledNodes, defaultHost).slice(0, 2);
+          const subUrl = `${url.origin}/sub/${client.subToken}`;
+          const uriLines =
+            uris.length > 0
+              ? `\n\n⚡ <b>Ready Configs:</b>\n${uris.map((u) => `<code>${escapeHtml(u)}</code>`).join('\n\n')}`
+              : '';
           await sendTg(
             chatId,
-            `🔗 <b>${escapeHtml(found.name)}</b>\n<code>${escapeHtml(url.origin)}/sub/${escapeHtml(found.subToken)}</code>`,
+            `${headerTitle}\n🔗 <b>Subscription Link:</b>\n<code>${escapeHtml(subUrl)}</code>${uriLines}`,
           );
+        };
+
+        const buildStartKeyboard = () => ({
+          inline_keyboard: [
+            [{text: '⚡ ساخت کانفیگ فوری | Create Config', callback_data: 'btn:create_config'}],
+            ...(isAdmin
+              ? [
+                  [
+                    {text: '📊 وضعیت سرور | Status', callback_data: 'btn:status'},
+                    {text: '👥 کاربران | Users', callback_data: 'btn:users'},
+                  ],
+                ]
+              : []),
+          ],
+        });
+
+        const isPublicAllowedCommand =
+          action.startsWith('/start') ||
+          action.startsWith('/menu') ||
+          action.startsWith('/help') ||
+          action.startsWith('/new') ||
+          action === 'btn:create_config';
+
+        if (!isAdmin && (!allowPublic || !isPublicAllowedCommand)) {
+          await sendTg(chatId, '⛔ Unauthorized chat ID. Only configured admins can run this command.');
+          return jsonResponse({ok: true});
         }
+
+        if (action.startsWith('/start') || action.startsWith('/menu') || action.startsWith('/help')) {
+          const cmdSummary = isAdmin
+            ? [
+                '• /new &lt;name&gt; &lt;gb&gt; &lt;days&gt; — Create client + configs',
+                '• /config &lt;name&gt; — Send VLESS/Trojan configs',
+                '• /sub &lt;name&gt; — Get subscription link',
+                '• /toggle &lt;name&gt; — Enable/disable client',
+                '• /status — Live server stats',
+                '• /users — Recent clients list',
+              ].join('\n')
+            : 'Tap the button below or send /new to generate your personal config.';
+          await sendTgRich(
+            chatId,
+            `❤️ <b>${escapeHtml(db.settings.brandName)}</b>\n${cmdSummary}`,
+            buildStartKeyboard(),
+          );
+        } else if (action === 'btn:status' || action.startsWith('/status')) {
+          const m = computeMetrics(db, env);
+          await sendTg(
+            chatId,
+            `📊 <b>${escapeHtml(db.settings.brandName)} Edge Status</b>\n• Active Clients: <b>${m.activeClients}/${m.totalClients}</b>\n• Edge Nodes: <b>${m.enabledNodes}</b>\n• Traffic Used: <b>${formatBytes(m.totalTrafficBytes)}</b>\n• Kill Switch: <b>${db.settings.killSwitch ? 'ON 🔴' : 'OFF 🟢'}</b>`,
+          );
+        } else if (action === 'btn:users' || action.startsWith('/users')) {
+          const list = db.clients
+            .slice(0, 12)
+            .map((c) => `• <code>${escapeHtml(c.name)}</code> — ${formatBytes(c.usedBytes)} (${isClientActive(db, c).reason})`)
+            .join('\n');
+          await sendTg(chatId, `👥 <b>Clients:</b>\n${list || 'No clients yet'}`);
+        } else if (action === 'btn:create_config' || action.startsWith('/new')) {
+          const parts = action.startsWith('/new') ? action.split(/\s+/) : [];
+          const senderTag =
+            update.message?.from?.username ||
+            update.callback_query?.from?.username ||
+            `TG_${chatId.slice(-4)}`;
+          const defaultName = `TG_${senderTag}_${toHex(crypto.getRandomValues(new Uint8Array(2)))}`;
+          const name = (parts[1] || defaultName).replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 32);
+          const quotaGb = isAdmin
+            ? Math.max(0, Number(parts[2]) || 50)
+            : Math.max(1, Math.min(500, botCfg.trialQuotaGb ?? 10));
+          const days = isAdmin
+            ? Math.max(1, Number(parts[3]) || 30)
+            : Math.max(1, Math.min(365, botCfg.trialDays ?? 7));
+
+          const newClient: VpnClient = {
+            id: `cli_${toHex(crypto.getRandomValues(new Uint8Array(5)))}`,
+            name,
+            uuid: crypto.randomUUID(),
+            subToken: `pm_${toBase64Url(crypto.getRandomValues(new Uint8Array(9)))}`,
+            enabled: true,
+            quotaBytes: Math.round(quotaGb * 1024 ** 3),
+            usedBytes: 0,
+            uploadBytes: 0,
+            downloadBytes: 0,
+            expiresAt: new Date(Date.now() + days * 86400 * 1000).toISOString(),
+            maxConnections: isAdmin ? 3 : 2,
+            createdAt: new Date().toISOString(),
+            lastSeenAt: null,
+            note: isAdmin ? 'Created via Telegram Worker Bot' : `Bot Self-Service (${chatId})`,
+            protocol: 'both',
+          };
+          db.clients.unshift(newClient);
+          appendLog(db, 'client', `Telegram Bot created client "${name}"`);
+          await saveDb(env, db);
+          await sendConfigBundle(
+            newClient,
+            `✅ Created <b>${escapeHtml(name)}</b> (${quotaGb} GB / ${days}d)`,
+          );
+        } else if (action.startsWith('/config')) {
+          const query = action.split(/\s+/).slice(1).join(' ').toLowerCase();
+          const found = query ? db.clients.find((c) => c.name.toLowerCase().includes(query)) : db.clients[0];
+          if (!found) {
+            await sendTg(chatId, '❌ Client not found.');
+          } else {
+            await sendConfigBundle(found, `⚙️ <b>${escapeHtml(found.name)}</b>`);
+          }
+        } else if (action.startsWith('/sub')) {
+          const query = action.split(/\s+/).slice(1).join(' ').toLowerCase();
+          const found = query ? db.clients.find((c) => c.name.toLowerCase().includes(query)) : db.clients[0];
+          if (!found) {
+            await sendTg(chatId, '❌ Client not found.');
+          } else {
+            await sendTg(
+              chatId,
+              `🔗 <b>${escapeHtml(found.name)}</b>\n<code>${escapeHtml(url.origin)}/sub/${escapeHtml(found.subToken)}</code>`,
+            );
+          }
+        } else if (action.startsWith('/toggle')) {
+          const query = action.split(/\s+/).slice(1).join(' ').toLowerCase();
+          const found = query ? db.clients.find((c) => c.name.toLowerCase().includes(query)) : undefined;
+          if (!found) {
+            await sendTg(chatId, '❌ Specify client name: /toggle &lt;name&gt;');
+          } else {
+            found.enabled = !found.enabled;
+            appendLog(db, 'client', `Telegram Bot toggled "${found.name}" (${found.enabled ? 'ON' : 'OFF'})`);
+            await saveDb(env, db);
+            await sendTg(
+              chatId,
+              `🔁 Client <b>${escapeHtml(found.name)}</b> is now <b>${found.enabled ? 'ENABLED ✅' : 'DISABLED ⛔'}</b>`,
+            );
+          }
+        }
+        return jsonResponse({ok: true});
+      } catch {
+        return jsonResponse({ok: true});
       }
-      return jsonResponse({ok: true});
     }
 
     // 5. Protected Admin API Routes
@@ -1564,6 +1864,31 @@ export default {
         db.clients.unshift(newClient);
         appendLog(db, 'client', `Created client "${newClient.name}" (${protocol.toUpperCase()})`);
         await saveDb(env, db);
+        if (db.settings.telegramBot?.enabled && db.settings.telegramBot.notifyNewClients) {
+          const botToken = await getBotToken(env);
+          const ids = (db.settings.telegramBot.adminChatId || '')
+            .split(/[\s,;]+/)
+            .map((s) => s.trim())
+            .filter(Boolean);
+          if (botToken && ids.length > 0) {
+            ctx.waitUntil(
+              Promise.allSettled(
+                ids.map((id) =>
+                  fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({
+                      chat_id: id,
+                      parse_mode: 'HTML',
+                      text: `➕ <b>${escapeHtml(db.settings.brandName)}</b>\nNew client created: <b>${escapeHtml(newClient.name)}</b> (${quotaGb || 'Unlimited'} GB)`,
+                    }),
+                    signal: AbortSignal.timeout(4500),
+                  }),
+                ),
+              ),
+            );
+          }
+        }
         return jsonResponse({client: newClient, logs: db.logs, metrics: computeMetrics(db, env)}, 201);
       }
 
@@ -1838,6 +2163,9 @@ export default {
           adminChatId?: unknown;
           notifyLogins?: unknown;
           notifyNewClients?: unknown;
+          allowPublicConfigCreation?: unknown;
+          trialQuotaGb?: unknown;
+          trialDays?: unknown;
           webhookBaseUrl?: unknown;
         };
         const newToken = typeof body.botToken === 'string' ? body.botToken.trim() : '';
@@ -1847,16 +2175,31 @@ export default {
         const activeToken = await getBotToken(env);
         const currentBot = db.settings.telegramBot!;
         const webhookSecret = currentBot.webhookSecret || toHex(crypto.getRandomValues(new Uint8Array(12)));
+        const trialQuotaGb =
+          typeof body.trialQuotaGb === 'number' && Number.isFinite(body.trialQuotaGb)
+            ? Math.max(1, Math.min(500, Math.round(body.trialQuotaGb)))
+            : (currentBot.trialQuotaGb ?? 10);
+        const trialDays =
+          typeof body.trialDays === 'number' && Number.isFinite(body.trialDays)
+            ? Math.max(1, Math.min(365, Math.round(body.trialDays)))
+            : (currentBot.trialDays ?? 7);
+
         db.settings.telegramBot = {
           enabled: Boolean(body.enabled),
           botTokenSet: Boolean(activeToken),
           botTokenPreview: activeToken ? `${activeToken.slice(0, 6)}...` : '',
           adminChatId:
-            typeof body.adminChatId === 'string' ? body.adminChatId.trim().slice(0, 32) : currentBot.adminChatId,
+            typeof body.adminChatId === 'string' ? body.adminChatId.trim().slice(0, 128) : currentBot.adminChatId,
           webhookSecret,
           notifyLogins: typeof body.notifyLogins === 'boolean' ? body.notifyLogins : currentBot.notifyLogins,
           notifyNewClients:
             typeof body.notifyNewClients === 'boolean' ? body.notifyNewClients : currentBot.notifyNewClients,
+          allowPublicConfigCreation:
+            typeof body.allowPublicConfigCreation === 'boolean'
+              ? body.allowPublicConfigCreation
+              : Boolean(currentBot.allowPublicConfigCreation),
+          trialQuotaGb,
+          trialDays,
         };
 
         let webhookRegistered = false;
@@ -1867,38 +2210,51 @@ export default {
 
         if (db.settings.telegramBot.enabled && activeToken && baseUrl.startsWith('https://')) {
           const hookUrl = `${baseUrl}/api/telegram/webhook/${webhookSecret}`;
-          const hookRes = await fetch(`https://api.telegram.org/bot${activeToken}/setWebhook`, {
-            method: 'POST',
-            headers: {'Content-Type': 'application/json'},
-            body: JSON.stringify({url: hookUrl}),
-          });
-          webhookRegistered = hookRes.ok;
+          try {
+            const hookRes = await fetch(`https://api.telegram.org/bot${activeToken}/setWebhook`, {
+              method: 'POST',
+              headers: {'Content-Type': 'application/json'},
+              body: JSON.stringify({url: hookUrl}),
+              signal: AbortSignal.timeout(4500),
+            });
+            webhookRegistered = hookRes.ok;
+          } catch {
+            webhookRegistered = false;
+          }
         }
 
-        appendLog(db, 'system', 'Updated Telegram Bot configuration');
+        appendLog(db, 'system', 'Updated personal Telegram Bot configuration');
         await saveDb(env, db);
         return jsonResponse({settings: db.settings, webhookRegistered, logs: db.logs});
       }
 
       if (pathname === '/api/telegram/test' && request.method === 'POST') {
         const activeToken = await getBotToken(env);
-        const chatId = db.settings.telegramBot?.adminChatId || '';
-        if (!activeToken || !chatId) {
+        const firstChatId = (db.settings.telegramBot?.adminChatId || '')
+          .split(/[\s,;]+/)
+          .map((s) => s.trim())
+          .filter(Boolean)[0];
+        if (!activeToken || !firstChatId) {
           return jsonResponse({error: 'Configure Bot Token and Admin Chat ID first'}, 400);
         }
-        const tgRes = await fetch(`https://api.telegram.org/bot${activeToken}/sendMessage`, {
-          method: 'POST',
-          headers: {'Content-Type': 'application/json'},
-          body: JSON.stringify({
-            chat_id: chatId,
-            parse_mode: 'HTML',
-            text: `❤️ <b>${escapeHtml(db.settings.brandName)} Worker</b>\n✅ Telegram Bot connected successfully!\n• Active Clients: ${db.clients.filter((c) => isClientActive(db, c).active).length}\n• Nodes: ${db.nodes.filter((n) => n.enabled).length}`,
-          }),
-        });
-        if (!tgRes.ok) {
-          return jsonResponse({error: 'Telegram API rejected message. Verify Bot Token and Chat ID.'}, 400);
+        try {
+          const tgRes = await fetch(`https://api.telegram.org/bot${activeToken}/sendMessage`, {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({
+              chat_id: firstChatId,
+              parse_mode: 'HTML',
+              text: `❤️ <b>${escapeHtml(db.settings.brandName)} Worker</b>\n✅ Telegram Bot connected successfully!\n• Active Clients: ${db.clients.filter((c) => isClientActive(db, c).active).length}\n• Nodes: ${db.nodes.filter((n) => n.enabled).length}`,
+            }),
+            signal: AbortSignal.timeout(4500),
+          });
+          if (!tgRes.ok) {
+            return jsonResponse({error: 'Telegram API rejected message. Verify Bot Token and Chat ID.'}, 400);
+          }
+          return jsonResponse({sent: true});
+        } catch {
+          return jsonResponse({error: 'Unable to contact Telegram API right now. Panel stays unlocked.'}, 400);
         }
-        return jsonResponse({sent: true});
       }
 
       if (pathname === '/api/xray/config' && request.method === 'GET') {
@@ -1906,7 +2262,7 @@ export default {
           .filter((c) => isClientActive(db, c).active)
           .map((c) => ({id: c.uuid, email: `${c.name}@pompnet`, level: 0}));
         return jsonResponse({
-          runtime: env.POMPNET_DB ? 'Cloudflare Workers + D1 SQLite' : 'Cloudflare Workers + KV',
+          runtime: getD1Binding(env) ? 'Cloudflare Workers + D1 SQLite' : 'Cloudflare Workers + KV',
           protocols: {vless: db.settings.enableVless, trojan: db.settings.enableTrojan},
           inbounds: [
             {
@@ -1940,8 +2296,17 @@ export default {
       return jsonResponse({error: 'Not found'}, 404);
     }
 
-    // 6. Secret PANEL_PATH Camouflage Enforcement + Serve React SPA Assets
+    // 6. Secret PANEL_PATH Camouflage Enforcement + Serve React SPA Assets (or Standalone Panel for _worker.js)
     const db = await loadDb(env, url.hostname);
+    const servePanelAsset = async (req: Request): Promise<Response> => {
+      if (env.ASSETS && typeof env.ASSETS.fetch === 'function') {
+        return env.ASSETS.fetch(req);
+      }
+      return new Response(renderStandaloneWorkerPanelHtml(db, env, url.origin), {
+        headers: {'Content-Type': 'text/html; charset=utf-8'},
+      });
+    };
+
     const panelSecretPath = (db.settings.panelPath || '').trim().replace(/^\/+|\/+$/g, '');
     if (panelSecretPath && !pathname.startsWith('/assets/') && pathname !== '/favicon.ico') {
       const secretPrefix = `/${panelSecretPath}`;
@@ -1949,7 +2314,7 @@ export default {
         const rewrittenUrl = new URL(request.url);
         const remainder = pathname.slice(secretPrefix.length);
         rewrittenUrl.pathname = remainder.startsWith('/') ? remainder : `/${remainder}`;
-        return env.ASSETS.fetch(new Request(rewrittenUrl.toString(), request));
+        return servePanelAsset(new Request(rewrittenUrl.toString(), request));
       }
       const fallback = (db.settings.camouflageUrl || '').trim();
       if (fallback.startsWith('https://') || fallback.startsWith('http://')) {
@@ -1958,6 +2323,303 @@ export default {
       return new Response('404 Not Found', {status: 404});
     }
 
-    return env.ASSETS.fetch(request);
+    return servePanelAsset(request);
   },
 };
+
+function renderStandaloneWorkerPanelHtml(db: PanelDatabase, env: Env, origin: string): string {
+  const safeBrand = escapeHtml(db.settings.brandName);
+  const safeChannel = escapeHtml(db.settings.telegramChannel);
+  const safeGroup = escapeHtml(db.settings.telegramGroup);
+  const safeSupport = escapeHtml(db.settings.telegramSupport);
+  const safeGithub = escapeHtml(db.settings.githubUrl);
+  const safeChannelHandle = escapeHtml(db.settings.telegramChannel.replace(/^@/, ''));
+  const safeGroupHandle = escapeHtml(db.settings.telegramGroup.replace(/^@/, ''));
+  const safeSupportHandle = escapeHtml(db.settings.telegramSupport.replace(/^@/, ''));
+  const d1 = getD1Binding(env);
+  const kv = getKvBinding(env);
+  const storageMode = d1
+    ? 'Cloudflare D1 SQLite'
+    : kv
+      ? 'Cloudflare KV'
+      : 'Ephemeral Isolate Memory (Bind POMPNET_KV or KV for permanent storage)';
+  const hasPersistentStorage = Boolean(d1 || kv);
+
+  return `<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>${safeBrand} · Standalone Edge Console</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background:
+        radial-gradient(ellipse at top center, rgba(147, 51, 234, 0.25), transparent 55%),
+        radial-gradient(circle at 15% 85%, rgba(255, 35, 75, 0.14), transparent 45%),
+        #06030d;
+      color: #f4effc; min-height: 100vh; padding: 24px 16px;
+    }
+    .wrap { max-width: 960px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; }
+    .card {
+      background: linear-gradient(168deg, rgba(22, 12, 42, 0.92), rgba(11, 6, 22, 0.98));
+      border: 1px solid rgba(168, 85, 247, 0.25); border-radius: 16px; padding: 22px;
+      box-shadow: inset 0 1px 0 rgba(233, 213, 255, 0.08), 0 18px 42px rgba(0, 0, 0, 0.55);
+    }
+    .topbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+    .brand { display: flex; align-items: center; gap: 12px; direction: ltr; }
+    .heart-box {
+      width: 44px; height: 44px; border-radius: 12px; background: #190c33;
+      border: 1px solid rgba(168, 85, 247, 0.35); display: flex; align-items: center; justify-content: center;
+    }
+    .heart { width: 22px; height: 22px; color: #ff234b; animation: beat 1.3s infinite; }
+    @keyframes beat { 0%, 100% { transform: scale(1); } 16% { transform: scale(1.22); } 34% { transform: scale(1); } 50% { transform: scale(1.14); } }
+    h1 { font-size: 20px; font-weight: 800; background: linear-gradient(90deg, #fff, #c084fc, #ff3358); -webkit-background-clip: text; color: transparent; }
+    .muted { font-size: 12px; color: #b9a7dd; line-height: 1.6; }
+    .warn { background: rgba(245, 158, 11, 0.12); border: 1px solid rgba(245, 158, 11, 0.35); color: #fde68a; border-radius: 12px; padding: 12px 14px; font-size: 12px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+    label { display: block; font-size: 12px; color: #d8c8f5; margin-bottom: 6px; }
+    input, select {
+      width: 100%; padding: 10px 12px; border-radius: 10px; background: #070310;
+      border: 1px solid rgba(168, 85, 247, 0.3); color: #fff; font-size: 13px; font-family: ui-monospace, monospace;
+    }
+    .btn {
+      padding: 10px 16px; border-radius: 10px; border: 1px solid rgba(168, 85, 247, 0.35);
+      background: #170d2e; color: #f4effc; font-size: 12px; font-weight: 700; cursor: pointer;
+    }
+    .btn-primary { background: linear-gradient(90deg, #9333ea, #ff234b); border: none; color: #fff; }
+    .row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border-radius: 10px; background: #090513; border: 1px solid rgba(168, 85, 247, 0.18); flex-wrap: wrap; }
+    .mono { font-family: ui-monospace, monospace; font-size: 12px; direction: ltr; word-break: break-all; }
+    .stack { display: flex; flex-direction: column; gap: 16px; }
+    .hidden { display: none !important; }
+    .links { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
+    .link-card { display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; border-radius: 10px; background: #0e071d; border: 1px solid rgba(168, 85, 247, 0.22); color: #e9d5ff; text-decoration: none; font-size: 12px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card topbar">
+      <div class="brand">
+        <div class="heart-box">
+          <svg class="heart" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
+          </svg>
+        </div>
+        <div>
+          <h1>${safeBrand}</h1>
+          <div class="muted">Single-File Edge Panel · ${escapeHtml(storageMode)}</div>
+        </div>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center;">
+        <button id="signOutBtn" class="btn hidden" type="button">خروج</button>
+      </div>
+    </div>
+
+    ${
+      hasPersistentStorage
+        ? ''
+        : '<div class="warn">توجه: برای ذخیره دائمی کاربران و تنظیمات روی کلودفلر، یک KV Namespace با نام <strong>POMPNET_KV</strong> یا دیتابیس D1 با نام <strong>POMPNET_DB</strong> به این Worker متصل کنید.</div>'
+    }
+
+    <div id="authCard" class="card">
+      <h2 id="authTitle" style="font-size:16px;margin-bottom:6px;">ورود به پنل مدیریت</h2>
+      <p class="muted" style="margin-bottom:14px;">نام کاربری و رمز عبور خود را وارد کنید (در اولین اجرا رمز اختصاصی ثبت می‌شود).</p>
+      <div id="authErr" class="warn hidden" style="margin-bottom:12px;"></div>
+      <form id="authForm" class="grid">
+        <div>
+          <label>نام کاربری (Username)</label>
+          <input id="uInput" type="text" required minlength="3" placeholder="Admin username" />
+        </div>
+        <div>
+          <label>رمز عبور (Password)</label>
+          <input id="pInput" type="password" required minlength="4" placeholder="Password" />
+        </div>
+        <div style="display:flex;align-items:flex-end;">
+          <button id="authBtn" class="btn btn-primary" type="submit" style="width:100%;">ورود به پنل</button>
+        </div>
+      </form>
+    </div>
+
+    <div id="dashCard" class="stack hidden">
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px;">
+          <div>
+            <h2 style="font-size:16px;">مدیریت کاربران و لینک اشتراک (/sub)</h2>
+            <p class="muted">کدنویسی‌شده توسط تیم پمپ نت محمد · VLESS + Trojan + Fragment</p>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <input id="newClientName" type="text" placeholder="Client name" style="width:160px;" />
+            <input id="newClientGb" type="number" value="50" min="0" style="width:90px;" />
+            <button id="createClientBtn" class="btn btn-primary" type="button">+ ساخت کاربر جدید</button>
+          </div>
+        </div>
+        <div id="clientsList" style="display:flex;flex-direction:column;gap:8px;"></div>
+      </div>
+
+      <div class="card">
+        <h2 style="font-size:16px;margin-bottom:10px;">تنظیمات سریع هسته و ربات تلگرام</h2>
+        <div class="grid">
+          <div>
+            <label>ProxyIP</label>
+            <input id="proxyIpInput" type="text" />
+          </div>
+          <div>
+            <label>Telegram Bot Token</label>
+            <input id="botTokenInput" type="password" placeholder="123456:ABC..." />
+          </div>
+          <div>
+            <label>Telegram Admin ID</label>
+            <input id="botAdminInput" type="text" placeholder="Numeric Chat ID" />
+          </div>
+        </div>
+        <div style="margin-top:12px;display:flex;gap:10px;flex-wrap:wrap;">
+          <button id="saveEdgeBtn" class="btn btn-primary" type="button">ذخیره تنظیمات و ثبت Webhook</button>
+          <span id="saveMsg" class="muted"></span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card links">
+      <a class="link-card" href="https://t.me/${safeChannelHandle}" target="_blank" rel="noreferrer"><span>کانال تلگرام</span><span class="mono">${safeChannel}</span></a>
+      <a class="link-card" href="https://t.me/${safeGroupHandle}" target="_blank" rel="noreferrer"><span>گروه همگانی</span><span class="mono">${safeGroup}</span></a>
+      <a class="link-card" href="https://t.me/${safeSupportHandle}" target="_blank" rel="noreferrer"><span>پشتیبانی</span><span class="mono">${safeSupport}</span></a>
+      <a class="link-card" href="${safeGithub}" target="_blank" rel="noreferrer"><span>گیت‌هاب</span><span class="mono">GitHub</span></a>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      var token = '';
+      var mode = 'login';
+      var origin = ${JSON.stringify(origin)};
+      var authCard = document.getElementById('authCard');
+      var dashCard = document.getElementById('dashCard');
+      var signOutBtn = document.getElementById('signOutBtn');
+      var authErr = document.getElementById('authErr');
+      var authTitle = document.getElementById('authTitle');
+      var authBtn = document.getElementById('authBtn');
+      var clientsList = document.getElementById('clientsList');
+
+      fetch('/api/auth/status').then(function (r) { return r.json(); }).then(function (d) {
+        if (d && d.needsSetup) {
+          mode = 'setup';
+          authTitle.textContent = 'تنظیم اولیه نام کاربری و رمز پنل';
+          authBtn.textContent = 'ثبت رمز اختصاصی و ورود';
+        }
+      }).catch(function () {});
+
+      function api(path, opts) {
+        opts = opts || {};
+        opts.headers = Object.assign({ 'Content-Type': 'application/json' }, opts.headers || {}, token ? { Authorization: 'Bearer ' + token } : {});
+        return fetch(path, opts).then(function (r) { return r.json().then(function (j) { return { ok: r.ok, data: j }; }); });
+      }
+
+      function renderClients(clients) {
+        clientsList.textContent = '';
+        (clients || []).forEach(function (c) {
+          var row = document.createElement('div');
+          row.className = 'row';
+          var left = document.createElement('div');
+          var title = document.createElement('strong');
+          title.textContent = c.name + ' (' + (c.enabled ? 'ON' : 'OFF') + ')';
+          var sub = document.createElement('div');
+          sub.className = 'mono muted';
+          sub.textContent = origin + '/sub/' + c.subToken;
+          left.appendChild(title);
+          left.appendChild(sub);
+
+          var right = document.createElement('div');
+          right.style.display = 'flex';
+          right.style.gap = '6px';
+          var copyBtn = document.createElement('button');
+          copyBtn.className = 'btn';
+          copyBtn.type = 'button';
+          copyBtn.textContent = 'کپی لینک اشتراک';
+          copyBtn.onclick = function () {
+            navigator.clipboard.writeText(origin + '/sub/' + c.subToken);
+            copyBtn.textContent = 'کپی شد!';
+            setTimeout(function () { copyBtn.textContent = 'کپی لینک اشتراک'; }, 1400);
+          };
+          var toggleBtn = document.createElement('button');
+          toggleBtn.className = 'btn';
+          toggleBtn.type = 'button';
+          toggleBtn.textContent = c.enabled ? 'غیرفعال' : 'فعال';
+          toggleBtn.onclick = function () {
+            api('/api/clients/' + encodeURIComponent(c.id), { method: 'PATCH', body: JSON.stringify({ enabled: !c.enabled }) }).then(loadDash);
+          };
+          right.appendChild(copyBtn);
+          right.appendChild(toggleBtn);
+          row.appendChild(left);
+          row.appendChild(right);
+          clientsList.appendChild(row);
+        });
+      }
+
+      function loadDash() {
+        api('/api/panel/bootstrap').then(function (res) {
+          if (!res.ok) return;
+          authCard.classList.add('hidden');
+          dashCard.classList.remove('hidden');
+          signOutBtn.classList.remove('hidden');
+          document.getElementById('proxyIpInput').value = (res.data.settings && res.data.settings.proxyIp) || '';
+          document.getElementById('botAdminInput').value = (res.data.settings && res.data.settings.telegramBot && res.data.settings.telegramBot.adminChatId) || '';
+          renderClients(res.data.clients || []);
+        });
+      }
+
+      document.getElementById('authForm').onsubmit = function (e) {
+        e.preventDefault();
+        authErr.classList.add('hidden');
+        var endpoint = mode === 'setup' ? '/api/auth/setup' : '/api/auth/login';
+        api(endpoint, {
+          method: 'POST',
+          body: JSON.stringify({
+            username: document.getElementById('uInput').value.trim(),
+            password: document.getElementById('pInput').value
+          })
+        }).then(function (res) {
+          if (!res.ok || !res.data.token) {
+            authErr.textContent = (res.data && res.data.error) || 'خطا در ورود';
+            authErr.classList.remove('hidden');
+            return;
+          }
+          token = res.data.token;
+          loadDash();
+        });
+      };
+
+      document.getElementById('createClientBtn').onclick = function () {
+        var name = document.getElementById('newClientName').value.trim() || ('PompUser_' + Math.floor(Math.random() * 900 + 100));
+        var quotaGb = Number(document.getElementById('newClientGb').value || 50);
+        api('/api/clients', { method: 'POST', body: JSON.stringify({ name: name, quotaGb: quotaGb, expiryDays: 30, protocol: 'both' }) }).then(function () {
+          document.getElementById('newClientName').value = '';
+          loadDash();
+        });
+      };
+
+      document.getElementById('saveEdgeBtn').onclick = function () {
+        var proxyIp = document.getElementById('proxyIpInput').value.trim();
+        var botToken = document.getElementById('botTokenInput').value.trim();
+        var adminChatId = document.getElementById('botAdminInput').value.trim();
+        var msgEl = document.getElementById('saveMsg');
+        Promise.all([
+          api('/api/settings', { method: 'PATCH', body: JSON.stringify({ proxyIp: proxyIp }) }),
+          api('/api/telegram/setup', { method: 'POST', body: JSON.stringify({ enabled: Boolean(botToken || adminChatId), botToken: botToken, adminChatId: adminChatId, webhookBaseUrl: origin }) })
+        ]).then(function () {
+          msgEl.textContent = 'ذخیره شد!';
+          setTimeout(function () { msgEl.textContent = ''; }, 2000);
+        });
+      };
+
+      signOutBtn.onclick = function () {
+        token = '';
+        dashCard.classList.add('hidden');
+        signOutBtn.classList.add('hidden');
+        authCard.classList.remove('hidden');
+      };
+    })();
+  </script>
+</body>
+</html>`;
+}

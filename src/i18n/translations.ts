@@ -31,6 +31,12 @@ export interface Translations {
     fillDefault: string;
     submit: string;
     submitting: string;
+    setupHeading: string;
+    setupDesc: string;
+    setupSubmit: string;
+    signInTab: string;
+    setupTab: string;
+    setupHint: string;
     channel: string;
     group: string;
     support: string;
@@ -41,11 +47,39 @@ export interface Translations {
     clients: string;
     nodes: string;
     tuning: string;
+    bot: string;
     cloudflare: string;
     settings: string;
     readme: string;
     signOut: string;
     clientsBadge: string;
+    simpleMode: string;
+    advancedMode: string;
+  };
+  bot: {
+    title: string;
+    sub: string;
+    failSafeBanner: string;
+    statusActive: string;
+    statusStandby: string;
+    enableLabel: string;
+    tokenLabel: string;
+    tokenHint: string;
+    adminIdsLabel: string;
+    adminIdsHint: string;
+    publicModeLabel: string;
+    publicModeDesc: string;
+    trialQuotaLabel: string;
+    trialDaysLabel: string;
+    notifyLogins: string;
+    notifyNewClients: string;
+    saveBtn: string;
+    testBtn: string;
+    savedOk: string;
+    testOk: string;
+    webhookTitle: string;
+    commandsTitle: string;
+    commandsSub: string;
   };
   overview: {
     activeClients: string;
@@ -79,6 +113,8 @@ export interface Translations {
     activityLog: string;
     activitySub: string;
     noClients: string;
+    pingEdge: string;
+    pinging: string;
   };
   clients: {
     searchPlaceholder: string;
@@ -304,8 +340,14 @@ export const TRANSLATIONS: Record<PanelLang, Translations> = {
       fillDefault: 'پر کردن خودکار',
       submit: 'ورود به پنل کنترل',
       submitting: 'در حال بررسی...',
-      channel: 'کانال تلگرام',
-      group: 'گروه تلگرام',
+      setupHeading: 'تنظیم اولیه نام کاربری و رمز پنل',
+      setupDesc: 'نام کاربری و رمز عبور اختصاصی خود را ثبت کنید تا دسترسی پنل فوراً فعال و امن شود',
+      setupSubmit: 'ثبت رمز اختصاصی و ورود به پنل',
+      signInTab: 'ورود',
+      setupTab: 'ثبت رمز اولیه',
+      setupHint: 'در اولین اجرا می‌توانید نام کاربری و رمز دلخواه خود را بسازید',
+      channel: 'کانال',
+      group: 'گروه',
       support: 'پشتیبانی',
       github: 'گیت‌هاب',
     },
@@ -314,11 +356,39 @@ export const TRANSLATIONS: Record<PanelLang, Translations> = {
       clients: 'کاربران و اشتراک',
       nodes: 'نودهای کلودفلر و اسکنر',
       tuning: 'فرگمنت، تروجان و امنیت',
+      bot: 'ربات تلگرام و کانفیگ',
       cloudflare: 'دیپلوی روی کلودفلر',
       settings: 'تنظیمات و رمز پنل',
       readme: 'ریدمی گیت‌هاب',
       signOut: 'خروج',
       clientsBadge: 'کاربران',
+      simpleMode: 'حالت ساده (شخصی)',
+      advancedMode: 'حالت پیشرفته',
+    },
+    bot: {
+      title: 'ربات اختصاصی تلگرام و کانفیگ‌ساز خودکار',
+      sub: 'هر ادمین می‌تواند توکن ربات شخصی خود را متصل کند و مستقیماً از داخل تلگرام کانفیگ VLESS / Trojan و لینک اشتراک بسازد.',
+      failSafeBanner: 'عملکرد مستقل پنل: حتی اگر ربات تلگرام را تنظیم نکنید یا تلگرام در دسترس نباشد، پنل و تونل‌ها همیشه فعال می‌مانند و هرگز قفل یا متوقف نمی‌شوند.',
+      statusActive: 'ربات متصل و آماده پاسخگویی',
+      statusStandby: 'حالت آماده (پنل بدون ربات هم کاملاً فعال است)',
+      enableLabel: 'فعال‌سازی Webhook اختصاصی ربات روی این پنل',
+      tokenLabel: 'توکن ربات تلگرام (از @BotFather)',
+      tokenHint: 'توکن به‌صورت امن روی سرور/KV نگهداری می‌شود و در سورس عمومی ذخیره نمی‌گردد.',
+      adminIdsLabel: 'آی‌دی عددی مدیران مجاز (با کاما جدا کنید)',
+      adminIdsHint: 'برای دریافت آی‌دی عددی خود به ربات @userinfobot پیام دهید',
+      publicModeLabel: 'اجازه ساخت کانفیگ تستی به همه کاربران داخل ربات',
+      publicModeDesc: 'کاربران عادی می‌توانند با دکمه ساخت کانفیگ فوری، اشتراک محدود دریافت کنند (دستورات مدیریتی همچنان مختص ادمین می‌ماند).',
+      trialQuotaLabel: 'حجم پیش‌فرض ساخت از ربات (GB)',
+      trialDaysLabel: 'اعتبار پیش‌فرض ساخت از ربات (روز)',
+      notifyLogins: 'ارسال هشدار ورود ادمین به تلگرام',
+      notifyNewClients: 'اعلان خودکار ساخت کاربر جدید در ربات',
+      saveBtn: 'ذخیره تنظیمات و ثبت Webhook',
+      testBtn: 'ارسال پیام تست به تلگرام',
+      savedOk: 'تنظیمات ربات اختصاصی شما ذخیره و آماده استفاده شد.',
+      testOk: 'پیام تست با موفقیت به چت تلگرام شما ارسال شد.',
+      webhookTitle: 'آدرس Webhook اختصاصی ربات شما',
+      commandsTitle: 'دستورات و دکمه‌های ربات کانفیگ‌ساز',
+      commandsSub: 'پس از ثبت Webhook، این دستورات در ربات تلگرام شما فوراً کار می‌کنند:',
     },
     overview: {
       activeClients: 'کاربران فعال',
@@ -352,6 +422,8 @@ export const TRANSLATIONS: Record<PanelLang, Translations> = {
       activityLog: 'گزارش رویدادهای زنده پنل',
       activitySub: 'ثبت خودکار ورودها، اشتراک‌ها و تغییرات سیستم',
       noClients: 'هنوز کاربری ساخته نشده است.',
+      pingEdge: 'تست پینگ زنده لبه',
+      pinging: 'در حال تست...',
     },
     clients: {
       searchPlaceholder: 'جستجوی نام کاربر، UUID یا یادداشت...',
@@ -417,7 +489,7 @@ export const TRANSLATIONS: Record<PanelLang, Translations> = {
       copied: 'کپی شد',
     },
     tuning: {
-      title: 'تنظیمات پیشرفته ضد فیلترینگ (الهام از Apex و Nahan)',
+      title: 'تنظیمات پیشرفته ضد فیلترینگ و امنیت لبه',
       sub: 'پیکربندی Fragment، مسیریابی WARP، پروتکل Trojan و استتار سرور روی کلودفلر',
       fragmentTitle: 'پیکربندی Fragment و Noise',
       fragmentSub: 'شکستن بسته‌های TLS Hello برای عبور از فیلترینگ شدید و اختلال روی شبکه ملی',
@@ -497,7 +569,7 @@ export const TRANSLATIONS: Record<PanelLang, Translations> = {
       optionA: 'روش اول · اسکریپت خودکار یک‌کلیکی',
       optionB: 'روش دوم · اجرای دستی با Wrangler',
       optionC: 'روش سوم · دیپلوی خودکار با GitHub Actions (با هر Push روی main)',
-      singleWorkerTitle: 'خروجی تک‌فایل _worker.js (روش NovaInstall / cloudflade)',
+      singleWorkerTitle: 'خروجی تک‌فایل _worker.js آماده آپلود',
       singleWorkerSub: 'فایل آماده برای کپی یا آپلود مستقیم در ویرایشگر وب داشبورد کلودفلر بدون نیاز به ابزار اضافه',
       downloadWorker: 'دانلود فایل _worker.js',
       copyWorker: 'کپی کد کامل _worker.js',
@@ -508,7 +580,7 @@ export const TRANSLATIONS: Record<PanelLang, Translations> = {
       mirrorSyncBtn: 'همگام‌سازی و دریافت لینک‌های گیت‌هاب',
       mirrorSyncing: 'در حال ارسال به گیت‌هاب...',
       mirrorSynced: 'لینک‌های پشتیبان با موفقیت منتشر شدند!',
-      botTitle: 'ربات مدیریت تلگرام (سبک NovaWorker & NOVA-X-PANEL)',
+      botTitle: 'ربات مدیریت تلگرام اختصاصی پمپ نت محمد',
       botSub: 'اتصال ربات تلگرام جهت ساخت کاربر با /new، بررسی آمار /status و دریافت هشدار ورود ادمین',
       botTokenLabel: 'توکن ربات تلگرام (BotFather Token)',
       botChatIdLabel: 'آی‌دی عددی مدیر (Admin Chat ID)',
@@ -537,7 +609,7 @@ export const TRANSLATIONS: Record<PanelLang, Translations> = {
       savedMsg: 'تنظیمات پنل با موفقیت ذخیره شد.',
       credsTitle: 'امنیت و رمز ورود پنل',
       currentLogin: 'نام کاربری فعلی:',
-      defaultWarning: 'در حال حاضر رمز پیش‌فرض admin / admin فعال است. قبل از انتشار عمومی رمز را تغییر دهید.',
+      defaultWarning: 'در حال حاضر اطلاعات ورود اولیه فعال است. قبل از انتشار عمومی رمز عبور اختصاصی ثبت کنید.',
       currentPass: 'رمز عبور فعلی',
       newUser: 'نام کاربری جدید (انگلیسی)',
       newPass: 'رمز عبور جدید',
@@ -575,6 +647,12 @@ export const TRANSLATIONS: Record<PanelLang, Translations> = {
       fillDefault: 'Fill Default',
       submit: 'Enter Control Panel',
       submitting: 'Signing In...',
+      setupHeading: 'First-Run Admin Setup',
+      setupDesc: 'Claim your custom admin username and password before deploying or sharing',
+      setupSubmit: 'Save Credentials & Enter Panel',
+      signInTab: 'Sign In',
+      setupTab: 'Initial Setup',
+      setupHint: 'Create your private admin login on first launch',
       channel: 'Channel',
       group: 'Group',
       support: 'Support',
@@ -585,11 +663,39 @@ export const TRANSLATIONS: Record<PanelLang, Translations> = {
       clients: 'Clients & Subs',
       nodes: 'Cloudflare Nodes',
       tuning: 'Fragment & Routing',
+      bot: 'Telegram Bot',
       cloudflare: 'Cloudflare Deploy',
       settings: 'Settings',
       readme: 'GitHub README',
       signOut: 'Sign Out',
       clientsBadge: 'Clients',
+      simpleMode: 'Simple Mode',
+      advancedMode: 'Advanced Mode',
+    },
+    bot: {
+      title: 'Personal Telegram Bot & Config Generator',
+      sub: 'Connect your own BotFather token to create VLESS/Trojan configs, manage users, and deliver subscription links right from Telegram.',
+      failSafeBanner: 'Zero-Lock Fail-Safe: The panel and all proxy tunnels remain 100% online and unlocked even if you skip Telegram Bot setup or if Telegram is unreachable.',
+      statusActive: 'Bot Enabled & Listening',
+      statusStandby: 'Standby (Panel works independently)',
+      enableLabel: 'Enable Dedicated Telegram Bot Webhook',
+      tokenLabel: 'Telegram Bot Token (@BotFather)',
+      tokenHint: 'Stored securely in runtime memory or Worker KV—never exposed in client code.',
+      adminIdsLabel: 'Allowed Admin Chat IDs (comma-separated)',
+      adminIdsHint: 'Message @userinfobot to find your numeric Telegram ID',
+      publicModeLabel: 'Allow Self-Service Config Creation in Bot',
+      publicModeDesc: 'Lets regular Telegram users create a limited trial config; admin commands stay restricted to Admin IDs.',
+      trialQuotaLabel: 'Default Bot Config Quota (GB)',
+      trialDaysLabel: 'Default Bot Config Days',
+      notifyLogins: 'Send admin login alerts to Telegram',
+      notifyNewClients: 'Notify when new clients are created',
+      saveBtn: 'Save & Register Webhook',
+      testBtn: 'Send Test Alert',
+      savedOk: 'Dedicated Telegram Bot settings saved.',
+      testOk: 'Test message delivered to your Telegram chat.',
+      webhookTitle: 'Dedicated Bot Webhook Endpoint',
+      commandsTitle: 'Supported Bot Commands & Inline Buttons',
+      commandsSub: 'Once registered, send /start in your bot to open the interactive config menu:',
     },
     overview: {
       activeClients: 'Active Clients',
@@ -623,6 +729,8 @@ export const TRANSLATIONS: Record<PanelLang, Translations> = {
       activityLog: 'Live Panel Activity Log',
       activitySub: 'Real-time logins, subscriptions & configuration events',
       noClients: 'No clients created yet.',
+      pingEdge: 'Test Edge Ping',
+      pinging: 'Testing...',
     },
     clients: {
       searchPlaceholder: 'Search client name, UUID, or note...',
@@ -688,7 +796,7 @@ export const TRANSLATIONS: Record<PanelLang, Translations> = {
       copied: 'Copied',
     },
     tuning: {
-      title: 'Anti-Censorship Tuning (Apex & Nahan Architecture)',
+      title: 'Anti-Censorship & Edge Security Tuning',
       sub: 'Configure TLS Fragment, WARP routing, Trojan fallback, and server camouflage',
       fragmentTitle: 'Fragment & Noise Generator',
       fragmentSub: 'Splits TLS Hello packets to bypass DPI throttling on restricted networks',
@@ -768,18 +876,18 @@ export const TRANSLATIONS: Record<PanelLang, Translations> = {
       optionA: 'Option A · Automated Bash Script',
       optionB: 'Option B · Manual Wrangler Commands',
       optionC: 'Option C · Auto-Deploy on GitHub Push',
-      singleWorkerTitle: 'Single-File _worker.js Exporter (NovaInstall / cloudflade)',
+      singleWorkerTitle: 'Single-File _worker.js Exporter',
       singleWorkerSub: 'Generate a ready-to-paste compiled _worker.js for Cloudflare Dashboard web editor',
       downloadWorker: 'Download _worker.js',
       copyWorker: 'Copy Full _worker.js',
-      mirrorTitle: 'GitHub Failover Subscription Mirror (NOVA-X-PANEL)',
+      mirrorTitle: 'GitHub Failover Subscription Mirror',
       mirrorSub: 'Publish encrypted/Base64 subscription files to GitHub raw URLs as permanent domain-ban failover',
       mirrorRepo: 'Target Repo (owner/repo)',
       mirrorBranch: 'Branch',
       mirrorSyncBtn: 'Publish Failover Mirrors to GitHub',
       mirrorSyncing: 'Publishing to GitHub...',
       mirrorSynced: 'Failover mirrors published to GitHub!',
-      botTitle: 'Telegram Bot Control (NovaWorker & NOVA-X-PANEL)',
+      botTitle: 'Pomp Net Mohammad Telegram Bot Control',
       botSub: 'Connect your BotFather token for /status, /new client creation, /users, and login alerts',
       botTokenLabel: 'Telegram Bot Token',
       botChatIdLabel: 'Admin Numeric Chat ID',
@@ -808,7 +916,7 @@ export const TRANSLATIONS: Record<PanelLang, Translations> = {
       savedMsg: 'Panel configuration saved successfully.',
       credsTitle: 'Panel Access Credentials',
       currentLogin: 'Current login:',
-      defaultWarning: 'Default admin / admin credentials are active. Update your password before public deployment.',
+      defaultWarning: 'Initial default credentials are active. Update your username and password before public deployment.',
       currentPass: 'Current Password',
       newUser: 'New Username',
       newPass: 'New Password',

@@ -68,6 +68,9 @@ export interface TelegramBotSettings {
   webhookSecret: string;
   notifyLogins: boolean;
   notifyNewClients: boolean;
+  allowPublicConfigCreation?: boolean;
+  trialQuotaGb?: number;
+  trialDays?: number;
 }
 
 export interface GitHubMirrorSettings {

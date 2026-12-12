@@ -182,12 +182,12 @@ export const ReadmeTab: React.FC<ReadmeTabProps> = ({settings}) => {
                   <tbody className="divide-y divide-purple-500/15 font-mono">
                     <tr>
                       <td className="py-2 px-3.5 text-purple-200">ADMIN_USER</td>
-                      <td className="py-2 px-3.5 text-white">admin</td>
+                      <td className="py-2 px-3.5 text-white">&lt;first-run-setup&gt;</td>
                       <td className="py-2 px-3.5 font-sans text-purple-300/75">Login user</td>
                     </tr>
                     <tr>
                       <td className="py-2 px-3.5 text-purple-200">ADMIN_PASS</td>
-                      <td className="py-2 px-3.5 text-white">admin</td>
+                      <td className="py-2 px-3.5 text-white">&lt;first-run-setup&gt;</td>
                       <td className="py-2 px-3.5 font-sans text-purple-300/75">Login pass</td>
                     </tr>
                     <tr>

@@ -1,6 +1,5 @@
 import React, {useState} from 'react';
 import {
-  Bot,
   Check,
   CheckCircle2,
   CloudLightning,
@@ -16,7 +15,6 @@ import {
   KeyRound,
   Loader2,
   Rocket,
-  Send,
   Terminal,
 } from 'lucide-react';
 import {motion} from 'motion/react';
@@ -43,8 +41,10 @@ export const CloudflareDeployTab: React.FC<CloudflareDeployTabProps> = ({
   const [ghToken, setGhToken] = useState('');
   const [repoName, setRepoName] = useState('pomp-net-mohammad');
   const [workerName, setWorkerName] = useState('pomp-net-mohammad');
-  const [deployAdminUser, setDeployAdminUser] = useState('admin');
-  const [deployAdminPass, setDeployAdminPass] = useState('admin');
+  const [deployAdminUser, setDeployAdminUser] = useState('');
+  const [deployAdminPass, setDeployAdminPass] = useState('');
+  const [deployBotToken, setDeployBotToken] = useState('');
+  const [deployBotAdminId, setDeployBotAdminId] = useState(settings.telegramBot?.adminChatId || '');
   const [proxyIp, setProxyIp] = useState(settings.proxyIp || 'cdn.xn--b6gac.eu.org');
   const [wsPath, setWsPath] = useState(settings.wsPath || '/pompnet-ws');
   const [showSecrets, setShowSecrets] = useState(false);
@@ -72,17 +72,6 @@ export const CloudflareDeployTab: React.FC<CloudflareDeployTabProps> = ({
   const [mirrorError, setMirrorError] = useState('');
   const [mirrorResults, setMirrorResults] = useState<Array<{clientName: string; rawUrl: string}>>([]);
   const [mirrorSyncedAt, setMirrorSyncedAt] = useState(settings.githubMirror?.lastSyncedAt || '');
-
-  // Telegram Bot Control
-  const [botEnabled, setBotEnabled] = useState(Boolean(settings.telegramBot?.enabled));
-  const [botToken, setBotToken] = useState('');
-  const [adminChatId, setAdminChatId] = useState(settings.telegramBot?.adminChatId || '');
-  const [savingBot, setSavingBot] = useState(false);
-  const [testingBot, setTestingBot] = useState(false);
-  const [botStatusMsg, setBotStatusMsg] = useState('');
-  const [botError, setBotError] = useState('');
-  const [botWebhookSecret, setBotWebhookSecret] = useState(settings.telegramBot?.webhookSecret || '');
-  const [botTokenPreview, setBotTokenPreview] = useState(settings.telegramBot?.botTokenPreview || '');
 
   const generatedWrangler = `name = "${workerName || 'pomp-net-mohammad'}"
 main = "worker/index.ts"
@@ -151,6 +140,8 @@ npx wrangler deploy`;
               adminPass: deployAdminPass,
               proxyIp: proxyIp.trim(),
               wsPath: wsPath.trim(),
+              telegramBotToken: deployBotToken.trim(),
+              telegramAdminId: deployBotAdminId.trim(),
             }
           : {
               cfApiToken: cfApiToken.trim(),
@@ -160,6 +151,8 @@ npx wrangler deploy`;
               adminPass: deployAdminPass,
               proxyIp: proxyIp.trim(),
               wsPath: wsPath.trim(),
+              telegramBotToken: deployBotToken.trim(),
+              telegramAdminId: deployBotAdminId.trim(),
             };
 
       const res = await fetch(endpoint, {
@@ -263,73 +256,6 @@ npx wrangler deploy`;
       setMirrorError('Network error publishing GitHub mirror');
     } finally {
       setSyncingMirror(false);
-    }
-  };
-
-  const handleSaveTelegramBot = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setBotError('');
-    setBotStatusMsg('');
-    setSavingBot(true);
-    try {
-      const res = await fetch('/api/telegram/setup', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${authToken}`,
-        },
-        body: JSON.stringify({
-          enabled: botEnabled,
-          botToken: botToken.trim(),
-          adminChatId: adminChatId.trim(),
-          webhookBaseUrl: window.location.origin,
-        }),
-      });
-      const data = (await res.json()) as {
-        settings?: PanelSettings;
-        webhookRegistered?: boolean;
-        error?: string;
-      };
-      if (!res.ok) {
-        setBotError(data.error || 'Failed to save Telegram Bot settings');
-        return;
-      }
-      if (data.settings?.telegramBot) {
-        setBotWebhookSecret(data.settings.telegramBot.webhookSecret);
-        setBotTokenPreview(data.settings.telegramBot.botTokenPreview);
-      }
-      setBotToken('');
-      setBotStatusMsg(
-        data.webhookRegistered
-          ? t.cloudflare.botSavedOk
-          : `${t.cloudflare.botSavedOk} (HTTPS URL required for auto-webhook)`,
-      );
-    } catch {
-      setBotError('Network error saving Telegram Bot configuration');
-    } finally {
-      setSavingBot(false);
-    }
-  };
-
-  const handleTestTelegramBot = async () => {
-    setBotError('');
-    setBotStatusMsg('');
-    setTestingBot(true);
-    try {
-      const res = await fetch('/api/telegram/test', {
-        method: 'POST',
-        headers: {Authorization: `Bearer ${authToken}`},
-      });
-      const data = (await res.json()) as {sent?: boolean; error?: string};
-      if (!res.ok) {
-        setBotError(data.error || 'Failed to send test alert');
-        return;
-      }
-      setBotStatusMsg('Test alert delivered to your Telegram chat.');
-    } catch {
-      setBotError('Network error reaching Telegram Bot API');
-    } finally {
-      setTestingBot(false);
     }
   };
 
@@ -496,9 +422,11 @@ npx wrangler deploy`;
                 type="text"
                 dir="ltr"
                 required
+                minLength={3}
                 value={deployAdminUser}
                 onChange={(e) => setDeployAdminUser(e.target.value)}
-                className="w-full px-3 py-2.5 rounded-xl bg-[#090512] border border-purple-500/30 text-xs font-mono text-white"
+                placeholder="Custom username"
+                className="w-full px-3 py-2.5 rounded-xl bg-[#090512] border border-purple-500/30 text-xs font-mono text-white placeholder:text-purple-400/40"
               />
             </div>
             <div>
@@ -506,12 +434,15 @@ npx wrangler deploy`;
                 {t.cloudflare.deployAdminPass}
               </label>
               <input
-                type="text"
+                type={showSecrets ? 'text' : 'password'}
                 dir="ltr"
                 required
+                minLength={4}
+                autoComplete="new-password"
                 value={deployAdminPass}
                 onChange={(e) => setDeployAdminPass(e.target.value)}
-                className="w-full px-3 py-2.5 rounded-xl bg-[#090512] border border-purple-500/30 text-xs font-mono text-white"
+                placeholder="Custom password"
+                className="w-full px-3 py-2.5 rounded-xl bg-[#090512] border border-purple-500/30 text-xs font-mono text-white placeholder:text-purple-400/40"
               />
             </div>
             <div>
@@ -524,6 +455,36 @@ npx wrangler deploy`;
                 value={proxyIp}
                 onChange={(e) => setProxyIp(e.target.value)}
                 className="w-full px-3 py-2.5 rounded-xl bg-[#090512] border border-purple-500/30 text-xs font-mono text-white"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
+            <div>
+              <label className="block text-xs text-purple-200/85 mb-1.5">
+                {t.bot.tokenLabel} (Optional)
+              </label>
+              <input
+                type={showSecrets ? 'text' : 'password'}
+                dir="ltr"
+                autoComplete="off"
+                value={deployBotToken}
+                onChange={(e) => setDeployBotToken(e.target.value)}
+                placeholder="123456:ABC-DEF... (optional)"
+                className="w-full px-3 py-2.5 rounded-xl bg-[#090512] border border-purple-500/30 text-xs font-mono text-white placeholder:text-purple-400/40"
+              />
+            </div>
+            <div>
+              <label className="block text-xs text-purple-200/85 mb-1.5">
+                {t.bot.adminIdsLabel} (Optional)
+              </label>
+              <input
+                type="text"
+                dir="ltr"
+                value={deployBotAdminId}
+                onChange={(e) => setDeployBotAdminId(e.target.value)}
+                placeholder="123456789 (optional)"
+                className="w-full px-3 py-2.5 rounded-xl bg-[#090512] border border-purple-500/30 text-xs font-mono text-white placeholder:text-purple-400/40"
               />
             </div>
           </div>
@@ -828,7 +789,7 @@ npx wrangler deploy`;
         </div>
       </div>
 
-      {/* Single-File _worker.js Exporter (NovaInstall / cloudflade) */}
+      {/* Single-File _worker.js Exporter */}
       <div className="neon-panel-surface rounded-2xl p-6 space-y-4">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-purple-500/20 pb-4">
           <div className="flex items-start gap-3">
@@ -883,13 +844,11 @@ npx wrangler deploy`;
         )}
       </div>
 
-      {/* GitHub Failover Mirror + Telegram Bot Control */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* GitHub Failover Subscription Mirror */}
-        <form
-          onSubmit={handleSyncGithubMirror}
-          className="lg:col-span-6 neon-panel-surface rounded-2xl p-6 space-y-4"
-        >
+      {/* GitHub Failover Subscription Mirror */}
+      <form
+        onSubmit={handleSyncGithubMirror}
+        className="neon-panel-surface rounded-2xl p-6 space-y-4"
+      >
           <div className="flex items-start gap-2.5 border-b border-purple-500/20 pb-3">
             <GitBranch className="w-5 h-5 text-purple-400 mt-0.5 shrink-0" />
             <div>
@@ -983,94 +942,6 @@ npx wrangler deploy`;
             </div>
           )}
         </form>
-
-        {/* Telegram Bot Manager (NovaWorker & NOVA-X-PANEL) */}
-        <form
-          onSubmit={handleSaveTelegramBot}
-          className="lg:col-span-6 neon-panel-surface rounded-2xl p-6 space-y-4"
-        >
-          <div className="flex items-start gap-2.5 border-b border-purple-500/20 pb-3">
-            <Bot className="w-5 h-5 text-[#ff234b] mt-0.5 shrink-0" />
-            <div>
-              <h3 className="text-base font-bold text-white">{t.cloudflare.botTitle}</h3>
-              <p className="text-xs text-purple-300/75 mt-0.5">{t.cloudflare.botSub}</p>
-            </div>
-          </div>
-
-          <label className="flex items-center justify-between p-3 rounded-xl bg-[#0a0614] border border-purple-500/25 cursor-pointer">
-            <span className="text-xs font-medium text-purple-100">{t.cloudflare.botEnableLabel}</span>
-            <input
-              type="checkbox"
-              checked={botEnabled}
-              onChange={(e) => setBotEnabled(e.target.checked)}
-              className="w-4 h-4 accent-[#ff234b]"
-            />
-          </label>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs text-purple-200/80 mb-1">{t.cloudflare.botTokenLabel}</label>
-              <input
-                type="password"
-                dir="ltr"
-                autoComplete="off"
-                value={botToken}
-                onChange={(e) => setBotToken(e.target.value)}
-                placeholder={botTokenPreview ? `Saved (${botTokenPreview})` : '123456:ABC-DEF...'}
-                className="w-full px-3 py-2.5 rounded-xl bg-[#090512] border border-purple-500/30 text-xs font-mono text-white"
-              />
-            </div>
-            <div>
-              <label className="block text-xs text-purple-200/80 mb-1">{t.cloudflare.botChatIdLabel}</label>
-              <input
-                type="text"
-                dir="ltr"
-                value={adminChatId}
-                onChange={(e) => setAdminChatId(e.target.value)}
-                placeholder="123456789"
-                className="w-full px-3 py-2.5 rounded-xl bg-[#090512] border border-purple-500/30 text-xs font-mono text-white"
-              />
-            </div>
-          </div>
-
-          {botWebhookSecret && (
-            <div className="px-3.5 py-2.5 rounded-xl bg-[#080410] border border-purple-500/20 text-[11px] font-mono text-purple-300/85 truncate" dir="ltr">
-              Webhook: /api/telegram/webhook/{botWebhookSecret}
-            </div>
-          )}
-
-          {botError && (
-            <div className="rounded-xl bg-red-500/15 border border-red-500/40 px-3.5 py-2.5 text-xs text-red-200">
-              {botError}
-            </div>
-          )}
-          {botStatusMsg && (
-            <div className="rounded-xl bg-emerald-500/15 border border-emerald-500/40 px-3.5 py-2.5 text-xs text-emerald-200">
-              {botStatusMsg}
-            </div>
-          )}
-
-          <div className="flex flex-wrap items-center justify-end gap-2.5 pt-1">
-            <button
-              type="button"
-              disabled={testingBot}
-              onClick={handleTestTelegramBot}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-[#0a0614] hover:bg-purple-900/40 border border-purple-500/30 text-xs font-semibold text-purple-100 transition-colors cursor-pointer"
-            >
-              <Send className="w-3.5 h-3.5 text-[#ff234b]" />
-              {t.cloudflare.botTestMsg}
-            </button>
-            <button
-              type="submit"
-              disabled={savingBot}
-              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-gradient-to-r from-purple-600 to-[#ff234b] hover:brightness-110 text-white text-xs font-semibold transition-all cursor-pointer disabled:opacity-60"
-            >
-              {savingBot ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Bot className="w-3.5 h-3.5" />}
-              {t.cloudflare.botSaveWebhook}
-            </button>
-          </div>
-        </form>
-      </div>
     </div>
   );
 };

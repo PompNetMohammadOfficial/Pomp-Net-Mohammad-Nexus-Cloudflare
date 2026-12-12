@@ -22,74 +22,51 @@ export const CommunityDock: React.FC<CommunityDockProps> = ({brand, t}) => {
     {
       id: 'channel',
       href: telegramUrl(brand.telegramChannel),
-      title: t.dock.channelTitle,
-      desc: t.dock.channelDesc,
+      title: t.login.channel,
       handle: brand.telegramChannel,
       icon: Send,
-      accent: 'from-purple-600/25 via-fuchsia-600/10 to-transparent border-purple-500/35 hover:border-purple-400',
-      iconWrap: 'bg-purple-500/20 text-purple-300 border-purple-400/30',
-      handleColor: 'text-purple-200',
+      glow: 'hover:border-purple-400/60 hover:shadow-[0_6px_22px_rgba(168,85,247,0.28)]',
+      iconTone: 'text-purple-300 bg-purple-500/15 border-purple-400/25',
+      handleTone: 'text-purple-200/90',
     },
     {
       id: 'group',
       href: telegramUrl(brand.telegramGroup),
-      title: t.dock.groupTitle,
-      desc: t.dock.groupDesc,
+      title: t.login.group,
       handle: brand.telegramGroup,
       icon: Users,
-      accent: 'from-violet-600/25 via-indigo-600/10 to-transparent border-violet-500/35 hover:border-violet-400',
-      iconWrap: 'bg-violet-500/20 text-violet-300 border-violet-400/30',
-      handleColor: 'text-violet-200',
+      glow: 'hover:border-violet-400/60 hover:shadow-[0_6px_22px_rgba(139,92,246,0.28)]',
+      iconTone: 'text-violet-300 bg-violet-500/15 border-violet-400/25',
+      handleTone: 'text-violet-200/90',
     },
     {
       id: 'support',
       href: telegramUrl(brand.telegramSupport),
-      title: t.dock.supportTitle,
-      desc: t.dock.supportDesc,
+      title: t.login.support,
       handle: brand.telegramSupport,
       icon: HeartHandshake,
-      accent: 'from-[#ff234b]/25 via-rose-600/10 to-transparent border-[#ff234b]/40 hover:border-[#ff4769]',
-      iconWrap: 'bg-[#ff234b]/20 text-[#ff4769] border-[#ff234b]/35',
-      handleColor: 'text-rose-200',
+      glow: 'border-[#ff234b]/30 hover:border-[#ff4769]/80 hover:shadow-[0_6px_22px_rgba(255,35,75,0.3)]',
+      iconTone: 'text-[#ff4769] bg-[#ff234b]/15 border-[#ff234b]/30',
+      handleTone: 'text-rose-200/95',
     },
     {
       id: 'github',
       href: brand.githubUrl,
-      title: t.dock.githubTitle,
-      desc: t.dock.githubDesc,
-      handle: githubHandle || 'GitHub',
+      title: t.login.github,
+      handle: githubHandle ? `@${githubHandle.slice(0, 12)}` : 'GitHub',
       icon: Github,
-      accent: 'from-fuchsia-600/20 via-purple-900/15 to-transparent border-fuchsia-500/30 hover:border-fuchsia-400',
-      iconWrap: 'bg-fuchsia-500/15 text-fuchsia-300 border-fuchsia-400/30',
-      handleColor: 'text-fuchsia-200',
+      glow: 'hover:border-fuchsia-400/60 hover:shadow-[0_6px_22px_rgba(217,70,239,0.26)]',
+      iconTone: 'text-fuchsia-300 bg-fuchsia-500/15 border-fuchsia-400/25',
+      handleTone: 'text-fuchsia-200/90',
     },
   ];
 
   return (
-    <section
+    <nav
       aria-label={t.dock.title}
-      className="mt-8 neon-panel-surface rounded-2xl p-5 sm:p-6 border border-purple-500/25 relative overflow-hidden"
+      className="mt-7 rounded-2xl neon-panel-surface p-2"
     >
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute -top-20 right-1/4 w-72 h-40 bg-purple-600/15 blur-3xl rounded-full"
-      />
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute -bottom-20 left-1/4 w-72 h-40 bg-[#ff234b]/10 blur-3xl rounded-full"
-      />
-
-      <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4 pb-3 border-b border-purple-500/20">
-        <div>
-          <h3 className="text-sm font-bold text-white">{t.dock.title}</h3>
-          <p className="text-xs text-purple-300/75 mt-0.5">{t.dock.subtitle}</p>
-        </div>
-        <span className="text-[11px] font-semibold text-[#ff4769] shrink-0">
-          {t.teamBanner.badge}
-        </span>
-      </div>
-
-      <div className="relative z-10 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
         {items.map((item) => {
           const Icon = item.icon;
           return (
@@ -98,38 +75,34 @@ export const CommunityDock: React.FC<CommunityDockProps> = ({brand, t}) => {
               href={item.href}
               target="_blank"
               rel="noreferrer"
-              whileHover={{y: -4, scale: 1.015}}
-              whileTap={{scale: 0.99}}
-              transition={{type: 'spring', stiffness: 360, damping: 24}}
-              className={`group rounded-2xl bg-gradient-to-br ${item.accent} bg-[#0a0615]/90 border p-4 flex flex-col justify-between gap-3 transition-shadow hover:shadow-[0_12px_32px_rgba(147,51,234,0.22)]`}
+              whileHover={{y: -2}}
+              whileTap={{scale: 0.98}}
+              transition={{duration: 0.14}}
+              className={`group flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl bg-[#0e071d]/90 border border-purple-500/20 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] transition-all min-w-0 ${item.glow}`}
             >
-              <div className="flex items-start justify-between gap-3">
-                <div className={`w-10 h-10 rounded-xl border flex items-center justify-center shrink-0 ${item.iconWrap}`}>
-                  <Icon className="w-5 h-5" />
-                </div>
-                <span className="inline-flex items-center gap-1 text-[11px] font-medium text-purple-300/80 group-hover:text-white transition-colors">
-                  {t.dock.openAction}
-                  <ArrowUpRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+              <div className="flex items-center gap-2.5 min-w-0">
+                <span
+                  className={`w-7 h-7 rounded-lg border flex items-center justify-center shrink-0 ${item.iconTone}`}
+                >
+                  <Icon className="w-3.5 h-3.5" />
                 </span>
+                <div className="min-w-0 leading-tight">
+                  <div className="text-[11px] font-bold text-white truncate">
+                    {item.title}
+                  </div>
+                  <div
+                    dir="ltr"
+                    className={`text-[10px] sm:text-[11px] font-mono truncate ${item.handleTone}`}
+                  >
+                    {item.handle}
+                  </div>
+                </div>
               </div>
-
-              <div>
-                <div className="text-sm font-bold text-white">{item.title}</div>
-                <p className="text-[11px] text-purple-200/70 mt-1 leading-relaxed">
-                  {item.desc}
-                </p>
-              </div>
-
-              <div
-                dir="ltr"
-                className={`text-xs font-mono font-semibold truncate pt-2 border-t border-purple-500/15 ${item.handleColor}`}
-              >
-                {item.handle}
-              </div>
+              <ArrowUpRight className="w-3.5 h-3.5 text-purple-300/50 group-hover:text-white shrink-0 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
             </motion.a>
           );
         })}
       </div>
-    </section>
+    </nav>
   );
 };

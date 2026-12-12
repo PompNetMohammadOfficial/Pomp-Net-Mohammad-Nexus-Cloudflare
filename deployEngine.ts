@@ -19,6 +19,8 @@ export interface DirectDeployInput {
   adminPass: string;
   proxyIp: string;
   wsPath: string;
+  telegramBotToken?: string;
+  telegramAdminId?: string;
   currentSettings: PanelSettings;
   currentClients: VpnClient[];
   currentNodes: ProxyNode[];
@@ -126,12 +128,15 @@ async function provisionCloudflareResources(
   currentClients: VpnClient[],
   currentNodes: ProxyNode[],
   overrideGithubUrl?: string,
+  telegramBotToken?: string,
+  telegramAdminId?: string,
 ): Promise<{
   accountId: string;
   subdomain: string;
   kvNamespaceId: string;
   panelUrl: string;
   subExampleUrl: string;
+  webhookSecret: string;
   steps: Array<{label: string; detail: string; status: 'done' | 'info'}>;
 }> {
   const steps: Array<{label: string; detail: string; status: 'done' | 'info'}> = [];
@@ -226,6 +231,11 @@ async function provisionCloudflareResources(
     address: n.tag === 'Worker' ? workerHost : n.address,
   }));
 
+  const cleanBotToken = (telegramBotToken || '').trim();
+  const cleanAdminChat = (telegramAdminId || currentSettings.telegramBot?.adminChatId || '').trim();
+  const webhookSecret =
+    currentSettings.telegramBot?.webhookSecret || crypto.randomBytes(12).toString('hex');
+
   const seedPayload = {
     admin: {
       username: adminUser,
@@ -239,6 +249,18 @@ async function provisionCloudflareResources(
       wsPath,
       proxyIp,
       githubUrl: overrideGithubUrl || currentSettings.githubUrl,
+      telegramBot: {
+        enabled: Boolean(cleanBotToken) || Boolean(currentSettings.telegramBot?.enabled),
+        botTokenSet: Boolean(cleanBotToken),
+        botTokenPreview: cleanBotToken ? `${cleanBotToken.slice(0, 6)}...` : '',
+        adminChatId: cleanAdminChat,
+        webhookSecret,
+        notifyLogins: currentSettings.telegramBot?.notifyLogins !== false,
+        notifyNewClients: currentSettings.telegramBot?.notifyNewClients !== false,
+        allowPublicConfigCreation: Boolean(currentSettings.telegramBot?.allowPublicConfigCreation),
+        trialQuotaGb: currentSettings.telegramBot?.trialQuotaGb ?? 10,
+        trialDays: currentSettings.telegramBot?.trialDays ?? 7,
+      },
     },
     clients: seededClients,
     nodes: seededNodes,
@@ -266,6 +288,21 @@ async function provisionCloudflareResources(
   if (!kvPutRes.ok) {
     throw new Error(`Failed to seed KV state: ${await kvPutRes.text()}`);
   }
+
+  if (cleanBotToken) {
+    await fetch(
+      `https://api.cloudflare.com/client/v4/accounts/${accountId}/storage/kv/namespaces/${kv.id}/values/pompnet%3Abot_token%3Av1`,
+      {
+        method: 'PUT',
+        headers: {
+          Authorization: `Bearer ${cfApiToken}`,
+          'Content-Type': 'text/plain; charset=utf-8',
+        },
+        body: cleanBotToken,
+      },
+    );
+  }
+
   steps.push({
     label: 'Database & Credentials Seeded',
     detail: `User "${adminUser}" initialized in POMPNET_KV`,
@@ -279,6 +316,7 @@ async function provisionCloudflareResources(
     kvNamespaceId: kv.id,
     panelUrl,
     subExampleUrl: `${panelUrl}/sub/${sampleToken}`,
+    webhookSecret,
     steps,
   };
 }
@@ -325,6 +363,9 @@ export async function deployToCloudflareLive(input: DirectDeployInput): Promise<
     input.currentSettings,
     input.currentClients,
     input.currentNodes,
+    undefined,
+    input.telegramBotToken,
+    input.telegramAdminId,
   );
   const steps = [...prov.steps];
 
@@ -430,6 +471,12 @@ export async function deployToCloudflareLive(input: DirectDeployInput): Promise<
       {type: 'plain_text', name: 'SERVER_HOST', text: workerHost},
       {type: 'plain_text', name: 'PROXY_IP', text: proxyIp},
       {type: 'secret_text', name: 'SESSION_SECRET', text: sessionSecret},
+      ...(input.telegramBotToken?.trim()
+        ? [{type: 'secret_text', name: 'TELEGRAM_BOT_TOKEN', text: input.telegramBotToken.trim()}]
+        : []),
+      ...(input.telegramAdminId?.trim()
+        ? [{type: 'plain_text', name: 'TELEGRAM_ADMIN_ID', text: input.telegramAdminId.trim()}]
+        : []),
     ],
   };
 
@@ -463,6 +510,30 @@ export async function deployToCloudflareLive(input: DirectDeployInput): Promise<
     },
   );
   steps.push({label: 'Public workers.dev Route Active', detail: prov.panelUrl, status: 'done'});
+
+  if (input.telegramBotToken?.trim()) {
+    try {
+      const hookUrl = `${prov.panelUrl}/api/telegram/webhook/${prov.webhookSecret}`;
+      const hookRes = await fetch(
+        `https://api.telegram.org/bot${input.telegramBotToken.trim()}/setWebhook`,
+        {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({url: hookUrl}),
+          signal: AbortSignal.timeout(4500),
+        },
+      );
+      if (hookRes.ok) {
+        steps.push({
+          label: 'Telegram Bot Webhook Linked',
+          detail: `/api/telegram/webhook/${prov.webhookSecret.slice(0, 6)}...`,
+          status: 'done',
+        });
+      }
+    } catch {
+      // Zero-lock fail-safe: ignore Telegram outage during deploy
+    }
+  }
 
   return {
     ok: true,
@@ -563,6 +634,8 @@ export async function deployToGitHubLive(input: GitHubDeployInput): Promise<Live
     input.currentClients,
     input.currentNodes,
     repoUrl,
+    input.telegramBotToken,
+    input.telegramAdminId,
   );
   steps.push(...prov.steps);
 
@@ -700,6 +773,12 @@ PROXY_IP = "${proxyIp}"
   const secretsToSet: Array<[string, string]> = [
     ['CLOUDFLARE_API_TOKEN', cfToken],
     ['CLOUDFLARE_ACCOUNT_ID', prov.accountId],
+    ...(input.telegramBotToken?.trim()
+      ? [['TELEGRAM_BOT_TOKEN', input.telegramBotToken.trim()] as [string, string]]
+      : []),
+    ...(input.telegramAdminId?.trim()
+      ? [['TELEGRAM_ADMIN_ID', input.telegramAdminId.trim()] as [string, string]]
+      : []),
   ];
   for (const [secretName, secretVal] of secretsToSet) {
     const encryptedValue = await encryptGitHubSecret(pubKey.key, secretVal);
@@ -713,7 +792,7 @@ PROXY_IP = "${proxyIp}"
   }
   steps.push({
     label: 'GitHub Actions Secrets Encrypted',
-    detail: 'CLOUDFLARE_API_TOKEN & CLOUDFLARE_ACCOUNT_ID saved',
+    detail: secretsToSet.map(([k]) => k).join(', '),
     status: 'done',
   });
 

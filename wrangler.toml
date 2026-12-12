@@ -25,6 +25,7 @@ id = "REPLACE_WITH_YOUR_KV_NAMESPACE_ID"
 [vars]
 WS_PATH = "/pompnet-ws"
 PROXY_IP = "cdn.xn--b6gac.eu.org"
-# Optional overrides (or set encrypted secrets via `wrangler secret put`):
-# ADMIN_USER = "admin"
-# ADMIN_PASS = "admin"
+# Optional overrides (set encrypted secrets via `wrangler secret put` — never commit real passwords):
+# npx wrangler secret put ADMIN_USER
+# npx wrangler secret put ADMIN_PASS
+# npx wrangler secret put TELEGRAM_BOT_TOKEN

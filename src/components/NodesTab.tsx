@@ -84,7 +84,7 @@ export const NodesTab: React.FC<NodesTabProps> = ({
   const [bulkProto, setBulkProto] = useState<ProxyProtocol>('vless');
   const [generatingBulk, setGeneratingBulk] = useState(false);
 
-  // Clean IP latency scanner (Nova Radar Pro)
+  // Clean IP latency scanner (Pomp Net Radar)
   const [scanning, setScanning] = useState(false);
   const [scanResults, setScanResults] = useState<ScanResult[]>([]);
   const [customTestHost, setCustomTestHost] = useState('');
@@ -219,7 +219,7 @@ export const NodesTab: React.FC<NodesTabProps> = ({
 
   return (
     <div className="space-y-6">
-      {/* Live Clean IP Scanner (Nova Radar Pro) */}
+      {/* Live Clean IP Scanner */}
       <div className="neon-panel-surface rounded-2xl p-6 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-2.5">
