@@ -1,0 +1,64 @@
+name: Deploy NovaWorker to Cloudflare
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nova-worker-cloudflare
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout integration branch
+        uses: actions/checkout@v4
+
+      - name: Download pinned NovaWorker runtime
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --location --retry 3 \
+            "https://raw.githubusercontent.com/IRNova/NovaWorker/b7541df26f4f979240428170738bbc9ea12feb3a/_worker.js" \
+            --output _worker.js
+          actual="$(git hash-object _worker.js)"
+          expected="69790f3d251998f68229b2c9e90a48b31d5a4fcb"
+          if [[ "$actual" != "$expected" ]]; then
+            echo "NovaWorker source hash mismatch: $actual" >&2
+            exit 1
+          fi
+          echo "Pinned NovaWorker source verified: $actual"
+
+      - name: Configure Wrangler
+        env:
+          CF_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          KV_NAMESPACE_ID: ${{ secrets.NOVA_KV_NAMESPACE_ID }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$CF_ACCOUNT_ID"
+          test -n "$KV_NAMESPACE_ID"
+          cat > wrangler-nova.toml <<EOF
+          name = "pomp-net-mohammad-nova"
+          main = "_worker.js"
+          compatibility_date = "2025-11-04"
+          keep_vars = true
+          account_id = "$CF_ACCOUNT_ID"
+
+          [vars]
+          PANEL_URL = "https://nova-panel.github.io"
+
+          [[kv_namespaces]]
+          binding = "KV"
+          id = "$KV_NAMESPACE_ID"
+          EOF
+
+      - name: Deploy verified NovaWorker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          test -n "$CLOUDFLARE_API_TOKEN"
+          npx --yes wrangler@4 deploy --config wrangler-nova.toml
