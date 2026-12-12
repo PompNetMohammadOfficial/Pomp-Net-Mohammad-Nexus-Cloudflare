@@ -34,6 +34,7 @@ export const TuningTab: React.FC<TuningTabProps> = ({settings, t, onSaveTuning})
   const [blockAds, setBlockAds] = useState(settings.routing.blockAds);
   const [warpEnabled, setWarpEnabled] = useState(settings.routing.warpEnabled);
   const [warpLicenseKey, setWarpLicenseKey] = useState(settings.routing.warpLicenseKey);
+  const [egressRegion, setEgressRegion] = useState(settings.routing.egressRegion || 'auto');
 
   const [chainEnabled, setChainEnabled] = useState(Boolean(settings.chainProxy?.enabled));
   const [chainType, setChainType] = useState<'socks5' | 'http'>(settings.chainProxy?.type || 'socks5');
@@ -45,7 +46,9 @@ export const TuningTab: React.FC<TuningTabProps> = ({settings, t, onSaveTuning})
   const [saving, setSaving] = useState(false);
   const [savedMsg, setSavedMsg] = useState('');
 
-  const applyPreset = (preset: 'speed' | 'antiban' | 'stealth') => {
+  const applyPreset = (
+    preset: 'speed' | 'antiban' | 'stealth' | 'mci' | 'mtn' | 'tci' | 'rightel',
+  ) => {
     if (preset === 'speed') {
       setWsEarlyData(true);
       setFragEnabled(false);
@@ -67,6 +70,56 @@ export const TuningTab: React.FC<TuningTabProps> = ({settings, t, onSaveTuning})
       setBlockAds(true);
       setEnableVless(true);
       setEnableTrojan(true);
+    } else if (preset === 'mci') {
+      // همراه اول (MCI) - Optimized TLS Hello Fragment + Frankfurt Egress
+      setWsEarlyData(true);
+      setFragEnabled(true);
+      setFragPackets('tlshello');
+      setFragLength('10-30');
+      setFragInterval('10-20');
+      setDefaultFingerprint('chrome');
+      setMuxEnabled(true);
+      setMuxConcurrency(8);
+      setEgressRegion('fra');
+      setBypassIran(true);
+      setBlockAds(true);
+    } else if (preset === 'mtn') {
+      // ایرانسل (Irancell) - Packet 1-3 Split + Amsterdam Egress
+      setWsEarlyData(true);
+      setFragEnabled(true);
+      setFragPackets('1-3');
+      setFragLength('50-100');
+      setFragInterval('15-25');
+      setDefaultFingerprint('ios');
+      setMuxEnabled(true);
+      setMuxConcurrency(8);
+      setEgressRegion('ams');
+      setBypassIran(true);
+      setBlockAds(true);
+    } else if (preset === 'tci') {
+      // مخابرات و اینترنت ثابت (TCI / ADSL / Fiber) - Helsinki / Frankfurt Egress
+      setWsEarlyData(true);
+      setFragEnabled(true);
+      setFragPackets('tlshello');
+      setFragLength('100-200');
+      setFragInterval('5-15');
+      setDefaultFingerprint('firefox');
+      setMuxEnabled(false);
+      setEgressRegion('hel');
+      setBypassIran(true);
+      setBlockAds(true);
+    } else if (preset === 'rightel') {
+      // رایتل (RighTel) - Packet 1-3 + Randomized Fingerprint
+      setWsEarlyData(true);
+      setFragEnabled(true);
+      setFragPackets('1-3');
+      setFragLength('20-50');
+      setFragInterval('10-20');
+      setDefaultFingerprint('randomized');
+      setMuxEnabled(true);
+      setEgressRegion('fra');
+      setBypassIran(true);
+      setBlockAds(true);
     } else {
       setWsEarlyData(true);
       setFragEnabled(true);
@@ -108,6 +161,7 @@ export const TuningTab: React.FC<TuningTabProps> = ({settings, t, onSaveTuning})
           blockAds,
           warpEnabled,
           warpLicenseKey: warpLicenseKey.trim(),
+          egressRegion,
         },
         chainProxy: {
           enabled: chainEnabled,
@@ -176,6 +230,46 @@ export const TuningTab: React.FC<TuningTabProps> = ({settings, t, onSaveTuning})
             >
               <Flame className="w-4 h-4 text-purple-400 shrink-0" />
               <span>{t.tuning.presetStealth}</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Zeus Iranian Operator Profiles */}
+        <div className="pt-3 border-t border-purple-500/20">
+          <div className="flex items-center justify-between mb-2.5">
+            <div className="text-xs font-semibold text-purple-200/85">
+              پروفایل‌های هوشمند اپراتورهای ایران (Zeus Operator Presets)
+            </div>
+            <span className="text-[10px] text-[#ff234b] font-mono">1-Click Optimize</span>
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+            <button
+              type="button"
+              onClick={() => applyPreset('mci')}
+              className="flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl bg-[#090512] hover:bg-cyan-500/20 border border-cyan-500/30 text-xs font-semibold text-cyan-200 transition-colors cursor-pointer"
+            >
+              <span>همراه اول (MCI)</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => applyPreset('mtn')}
+              className="flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl bg-[#090512] hover:bg-amber-500/20 border border-amber-500/30 text-xs font-semibold text-amber-200 transition-colors cursor-pointer"
+            >
+              <span>ایرانسل (MTN)</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => applyPreset('rightel')}
+              className="flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl bg-[#090512] hover:bg-purple-500/20 border border-purple-500/30 text-xs font-semibold text-purple-200 transition-colors cursor-pointer"
+            >
+              <span>رایتل (RighTel)</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => applyPreset('tci')}
+              className="flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl bg-[#090512] hover:bg-emerald-500/20 border border-emerald-500/30 text-xs font-semibold text-emerald-200 transition-colors cursor-pointer"
+            >
+              <span>مخابرات / ثابت (TCI)</span>
             </button>
           </div>
         </div>
@@ -308,6 +402,29 @@ export const TuningTab: React.FC<TuningTabProps> = ({settings, t, onSaveTuning})
               placeholder="cdn.xn--b6gac.eu.org, workers.cloudflare.cyou"
               className="w-full px-3.5 py-2.5 rounded-xl bg-[#090512] border border-purple-500/30 text-xs font-mono text-white"
             />
+          </div>
+
+          <div>
+            <div className="flex items-center justify-between mb-1.5">
+              <label className="block text-xs text-purple-200/80">{t.tuning.egressRegion}</label>
+              <span className="text-[10px] text-purple-400 font-mono">Zeus Engine</span>
+            </div>
+            <select
+              value={egressRegion}
+              onChange={(e) => setEgressRegion(e.target.value)}
+              className="w-full px-3.5 py-2.5 rounded-xl bg-[#090512] border border-purple-500/30 text-xs text-white"
+            >
+              <option value="auto">Auto Anycast (Fastest Edge / سریع‌ترین لبه)</option>
+              <option value="fra">Frankfurt, Germany (FRA) - فرانکفورت آلمان</option>
+              <option value="ams">Amsterdam, Netherlands (AMS) - آمستردام هلند</option>
+              <option value="lhr">London, United Kingdom (LHR) - لندن انگلستان</option>
+              <option value="hel">Helsinki, Finland (HEL) - هلسینکی فنلاند</option>
+              <option value="nrt">Tokyo, Japan (NRT) - توکیو ژاپن</option>
+              <option value="sin">Singapore (SIN) - سنگاپور</option>
+              <option value="lax">Los Angeles, USA (LAX) - لوس آنجلس آمریکا</option>
+              <option value="zrh">Zurich, Switzerland (ZRH) - زوریخ سوئیس</option>
+            </select>
+            <p className="text-[11px] text-purple-300/60 mt-1">{t.tuning.egressRegionDesc}</p>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

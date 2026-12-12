@@ -1,10 +1,10 @@
 <div align="center">
 
 <!-- Animated Neon Purple & Red Heartbeat Header -->
-<img src="https://capsule-render.vercel.app/api?type=waving&color=0:06030d,40:581c87,75:9333ea,100:ff234b&height=225&section=header&text=Pomp%20Net%20Mohammad&fontSize=46&fontColor=ffffff&fontAlignY=37&desc=Cloudflare%20Edge%20VLESS%20%2B%20Trojan%20Panel%20%E2%9D%A4%EF%B8%8F%20Built%20for%20Speed%20%26%20Stealth&descAlignY=61&descSize=16&animation=fadeIn" alt="Pomp Net Mohammad Banner" width="100%" />
+<img src="https://capsule-render.vercel.app/api?type=waving&color=0:06030d,40:581c87,75:9333ea,100:ff234b&height=225&section=header&text=Pomp%20Net%20Mohammad&fontSize=46&fontColor=ffffff&fontAlignY=37&desc=Cloudflare%20Edge%20VLESS%20%2B%20Trojan%20Panel%20%E2%9D%A4%EF%B8%8F%20Zeus%20%2B%20Nova%20Architecture&descAlignY=61&descSize=16&animation=fadeIn" alt="Pomp Net Mohammad Banner" width="100%" />
 
 <p align="center">
-  <img src="https://readme-typing-svg.demolab.com?font=Outfit&weight=700&size=22&duration=3000&pause=900&color=D8B4FE&center=true&vCenter=true&width=680&lines=Pomp+Net+Mohammad+%E2%9D%A4%EF%B8%8F+Neon+Purple+%26+Red+Heartbeat+Panel;Real+Dual+VLESS+%2B+Trojan+on+Cloudflare+Workers;1-Click+Deploy+%7C+Single-File+_worker.js+%7C+Personal+Telegram+Bot;Universal+%2Fsub+for+v2rayNG+%7C+Hiddify+%7C+Clash+Meta+%7C+sing-box" alt="Typing SVG" />
+  <img src="https://readme-typing-svg.demolab.com?font=Outfit&weight=700&size=22&duration=3000&pause=900&color=D8B4FE&center=true&vCenter=true&width=720&lines=Pomp+Net+Mohammad+%E2%9D%A4%EF%B8%8F+Zeus+%2B+NovaWorker+Supreme+Edge+Panel;Real+Dual+VLESS+%2B+Trojan+Proxy+on+Cloudflare+Workers;Clean+IP+Radar+Pro+%7C+Single-File+_worker.js+%7C+Fail-Safe+Bot;Universal+%2Fsub+for+v2rayNG+%7C+Hiddify+%7C+Clash+Meta+%7C+sing-box" alt="Typing SVG" />
 </p>
 
 <p align="center">
@@ -30,89 +30,103 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Edge%20Runtime-Cloudflare%20Workers%20(%20cloudflare%3Asockets%20)-a855f7?style=flat-square" alt="Cloudflare Workers" />
-  <img src="https://img.shields.io/badge/Protocols-VLESS%20%2B%20Trojan%20%2B%20Fragment%20%2B%20WARP-9333ea?style=flat-square" alt="Protocols" />
-  <img src="https://img.shields.io/badge/Storage-KV%20(%20POMPNET__KV%20)%20%2B%20D1%20SQLite-7e22ce?style=flat-square" alt="Storage" />
-  <img src="https://img.shields.io/badge/Telegram%20Bot-Fail--Safe%20%26%20Self--Service-ff234b?style=flat-square" alt="Telegram Bot" />
+  <img src="https://img.shields.io/badge/Edge%20Engine-Cloudflare%20Workers%20(%20cloudflare%3Asockets%20)-a855f7?style=flat-square" alt="Cloudflare Workers" />
+  <img src="https://img.shields.io/badge/Core%20Protocols-VLESS%20%2B%20Trojan%20%2B%20Fragment%20%2B%20WARP-9333ea?style=flat-square" alt="Protocols" />
+  <img src="https://img.shields.io/badge/Storage-D1%20SQLite%20%2B%20KV%20Namespace-7e22ce?style=flat-square" alt="Storage" />
+  <img src="https://img.shields.io/badge/Panel%20Mode-Simple%20(Personal)%20%7C%20Advanced%20(Zeus)-ec4899?style=flat-square" alt="Panel Mode" />
+  <img src="https://img.shields.io/badge/Telegram%20Bot-Isolated%20%26%20Fail--Safe-ff234b?style=flat-square" alt="Telegram Bot" />
 </p>
 
 </div>
 
 ---
 
-## ❤️ معرفی پنل اختصاصی Pomp Net Mohammad
+## ❤️ معرفی پنل قدرتمند Pomp Net Mohammad (ترکیب زئوس + نوا + اپکس)
 
-**Pomp Net Mohammad** یک پنل تمام‌عیار، واقعی و فوق‌سریع روی لبه **Cloudflare Workers** (و قابل اجرا روی **Railway / VPS**) است که با تم **بنفش نئونی**، لوگوی متحرک **ضربان قلب قرمز و موج ECG** و پشتیبانی دوزبانه (**فارسی RTL + English**) طراحی شده است.
+**Pomp Net Mohammad** یک شاهکار مهندسی لبه (**Edge Panel**) با تلفیق کامل بهترین ویژگی‌های **پنل زئوس (Zeus Panel)**، **NovaWorker** و **Apex** است. این پروژه بدون نیاز به هیچ‌گونه سرور مجازی لینوکسی (کاملاً **Zero-VPS**)، تمامی ترافیک را از طریق شبکه ابری **Cloudflare Workers** و سوکت‌های لبه‌ای `cloudflare:sockets` عبور داده و با ذخیره‌سازی ابری هیبریدی **Cloudflare KV** و **D1 SQLite** مدیریت کاربران و کانفیگ‌ها را انجام می‌دهد.
 
-> **کدنویسی‌شده توسط تیم پمپ نت محمد** — بدون نیاز به سرور مجازی (Zero-VPS)، با هسته واقعی دوگانه **VLESS + Trojan** روی `cloudflare:sockets`، اسکنر زنده آی‌پی تمیز، دیپلوی تک‌کلیک روی کلودفلر و گیت‌هاب، خروجی تک‌فایل مستقل `_worker.js`، آینه گیت‌هاب و ربات اختصاصی تلگرام با عملکرد مستقل (بدون قفل شدن پنل).
+> **کدنویسی‌شده توسط تیم پمپ نت محمد** — طراحی لوکس بنفش نئونی (Obsidian-Violet)، نشان متحرک ضربان قلب سرخ و موج ECG، همراه با اسکنر آی‌پی تمیز لبه‌ای، خروجی مستقل `_worker.js` با پنل داخلی تعبیه‌شده، پشتیبان گیت‌هاب و ربات تلگرام کاملاً ایزوله که در صورت قطعی هرگز پنل را مسدود نمی‌کند.
 
 ---
 
-## ✨ Real Capabilities & Architecture
+## ⚡ ماتریس قابلیت‌های اصلی (Zeus + Nova Architecture)
 
-| Capability | Details |
+| قابلیت | توضیحات فنی و اجرایی |
 | :--- | :--- |
-| **🛡️ Real Dual VLESS + Trojan Edge** | Live `cloudflare:sockets` WebSocket proxy terminating both **VLESS** (binary UUID) and **Trojan** (SHA-224) streams with **ProxyIP failover pool** and **WebSocket Early Data (`?ed=2560`)** |
-| **🧩 Anti-DPI & Stealth Suite** | Real **TLS Fragment**, **Mux**, **WARP Routing**, **Bypass Iran**, **AdBlock**, **Emergency Kill Switch**, and **`PANEL_PATH` Camouflage Redirect** |
-| **📡 Clean IP Radar & Batch Generator** | Live browser latency scanner testing Cloudflare edge IPs + 1-click **Top 3 Fastest** batch VLESS/Trojan node generator |
-| **🚀 1-Click Cloudflare & GitHub Deploy** | Deploy directly from the UI via **Cloudflare API Token** or push full source + encrypted secrets to **GitHub Actions** |
-| **📦 Standalone `_worker.js` Exporter** | Export a single self-contained `_worker.js` file with a **built-in standalone web UI**—works even if pasted directly into Cloudflare Dashboard without `ASSETS` |
-| **🔗 Smart Universal `/sub/:token`** | Auto-detects client User-Agent and delivers **v2rayNG / Hiddify (Base64)**, **Clash Meta (YAML + `url-test` + Relay)**, **sing-box (JSON)**, or a **Branded Web Portal** |
-| **🪞 GitHub Raw Failover Mirror** | Syncs client Base64 subscriptions to `raw.githubusercontent.com` for censorship-resilient backup access |
-| **⛓️ Chain Proxy Relay (SOCKS5 / HTTP)** | Route edge profiles through an upstream SOCKS5/HTTP relay inside Clash Meta & sing-box configs |
-| **🤖 Personal Fail-Safe Telegram Bot** | Attach your own `@BotFather` token per panel with interactive buttons, Admin controls, and optional **Public Trial Config Builder** (never locks the panel if offline) |
-| **🗄️ Hybrid D1 SQLite + KV Persistence** | Zero-config **Cloudflare KV (`POMPNET_KV`)** and optional **Cloudflare D1 (`POMPNET_DB`)** via `schema.sql` |
+| **🛡️ هسته دوگانه VLESS + Trojan** | اتصال مستقیم از طریق `cloudflare:sockets` با پردازش باینری UUID برای VLESS و اعتبارسنجی هش SHA-224 خالص در ورکر برای Trojan |
+| **🧩 ماژول دورزدن فیلترینگ (Anti-DPI)** | تنظیم دقیق **TLS Fragmentation** (تقسیم بسته‌های ClientHello)، مالتی‌پلسینگ **Mux**، و ارسال داده اولیه **Early Data (`?ed=2560`)** |
+| **🌐 پایش و اسکنر آی‌پی تمیز (Radar Pro)** | اسکنر زنده پینگ و تأخیر درون مرورگری متصل به لبه کلودفلر (`/cdn-cgi/trace`) + تزریق خودکار ۳ آی‌پی برتر به نودها با یک کلیک |
+| **🎛️ انتخاب حالت پنل (Dual Mode)** | سوییچ آسان بین **حالت ساده (شخصی/خانوادگی)** با ۵ بخش ضروری و **حالت پیشرفته (زئوس)** برای مدیریت حرفه‌ای چندکاربره |
+| **👥 مدیریت دقیق کاربران و ترافیک** | تنظیم سقف حجم (Quota)، تاریخ انقضا، تعداد دستگاه‌های هم‌زمان (Max Connections)، گزارش دقیق آپلود/دانلود و کلید قطع اضطراری |
+| **🤖 ربات تلگرام اختصاصی و ضدقفل** | اتصال به ربات شخصی شما با منوی دکمه‌های شیشه‌ای، دستورات `/start`, `/new`, `/config`, `/sub`, `/status`, `/users` و ساخت کانفیگ تست عمومی |
+| **📦 خروجی مستقل `_worker.js`** | دانلود یا کپی باندل تک‌فایلی با حجم بهینه که دارای رابط وب مستقل تعبیه‌شده است و مستقیماً در داشبورد کلودفلر اجرا می‌شود |
+| **🔗 سیستم اشتراک هوشمند (`/sub/:token`)** | شناسایی خودکار کلاینت و ارائه فرمت‌های اختصاصی: **v2rayNG/Hiddify** (Base64), **Clash Meta** (YAML با تست سلامت خودکار), **sing-box** (JSON با Fragment) و پرتال وب |
+| **🪞 آینه پشتیبان گیت‌هاب (Failover Mirror)** | همگام‌سازی لینک‌های اشتراک روی مخزن شما در `raw.githubusercontent.com` برای زمان‌های اختلال شبکه |
+| **⛓️ زنجیره پروکسی رله (Chain Proxy)** | پشتیبانی از هدایت ترافیک لبه از طریق پراکسی بالادستی SOCKS5 یا HTTP برای تغییر آی‌پی خروجی در کلش و سینگ‌باکس |
+| **🗄️ ذخیره‌سازی ابری دوگانه (KV + D1)** | سازگاری خودکار با بایندینگ‌های پیش‌فرض `POMPNET_KV` و `KV` یا دیتابیس رابطه‌ای `POMPNET_DB` / `DB` |
 
 ---
 
-## 🏗️ Edge & Proxy Architecture
+## 🏗️ معماری شبکه و جریان ترافیک (Edge Architecture)
 
 ```text
-[ v2rayNG / Hiddify / Clash Meta / sing-box / Browser ]
-                         │
-                         ▼  TLS 1.3 · Clean Edge IP · Fragment
-            [ Cloudflare Global Edge Network ]
-                         │
-        ┌────────────────┼────────────────┬───────────────────────┐
-        ▼                ▼                ▼                       ▼
-  /<panelPath>     /sub/:token       /pompnet-ws          /api/telegram/webhook
-  Admin Console    Smart Sub         Dual VLESS + Trojan  Personal Telegram Bot
-  (React / UI)     Compiler          cloudflare:sockets   (Inline Keyboards)
-        │                │                │                       │
-        └────────────────┴────────────────┴───────────────────────┘
-                         │
-                         ▼
-          [ POMPNET_KV  /  POMPNET_DB (D1) ]
+┌─────────────────────────────────────────────────────────────┐
+│  کلاینت‌ها: v2rayNG · Hiddify · Clash Meta · sing-box · وب  │
+└──────────────────────────────┬──────────────────────────────┘
+                               │  TLS 1.3 / Clean Cloudflare IP / Fragment
+                               ▼
+            ┌──────────────────────────────────────┐
+            │   شبکه لبه جهانی Cloudflare Workers   │
+            └──────────────────┬───────────────────┘
+                               │
+         ┌─────────────────────┼─────────────────────┬─────────────────────┐
+         ▼                     ▼                     ▼                     ▼
+   /<panelPath>           /sub/:token           /pompnet-ws       /api/telegram/webhook
+  داشبورد وب مدیریت    موتور کامپایل ساب     تونل VLESS + Trojan     ربات اختصاصی ادمین
+  (تم بنفش و قلب سرخ)   (Clash/sing-box/B64)   cloudflare:sockets   (منوی دکمه‌ای شیشه‌ای)
+         │                     │                     │                     │
+         └─────────────────────┴─────────────────────┴─────────────────────┘
+                               │
+                               ▼
+            ┌──────────────────────────────────────┐
+            │  Cloudflare KV / Cloudflare D1 (SQL) │
+            │      ذخیره امن و ماندگار نشست‌ها     │
+            └──────────────────────────────────────┘
 ```
 
 ---
 
-## 🚀 Deployment Options
+## 🚀 روش‌های نصب و راه‌اندازی (Deployment Guide)
 
-### Option 1 · In-Panel One-Click Live Deploy (Easiest)
-1. Open **Cloudflare Deploy** inside the panel.
-2. Enter your **Cloudflare API Token** (with *Workers Scripts Edit* & *KV Storage Edit*) and choose **Direct Cloudflare** or **GitHub + Actions**.
-3. Set your desired **Admin Username**, **Admin Password**, and optional **Telegram Bot Token**.
-4. Click **Deploy** — the panel creates `POMPNET_KV`, seeds your hashed credentials, uploads the UI + `worker/index.ts`, registers the Telegram Webhook, and prints your live `*.workers.dev` URL.
+### روش اول · دیپلوی مستقیم با یک کلیک از داخل پنل (سریع‌ترین)
+1. وارد تب **«دیپلوی روی کلودفلر»** در پنل شوید.
+2. توکن **Cloudflare API Token** خود (با دسترسی‌های *Workers Scripts* و *KV Storage*) را وارد کنید.
+3. نام کاربری و رمز عبور دلخواه برای پنل و توکن ربات تلگرام خود را تعیین کنید.
+4. روی دکمه **شروع استقرار روی کلودفلر** کلیک کنید. پنل به‌طور خودکار فضای KV را ساخته، فایل‌ها را آپلود کرده و آدرس دامنه‌ی لایو شما را تحویل می‌دهد.
 
-### Option 2 · Single-File `_worker.js` (Zero-CLI Cloudflare Dashboard Paste)
-1. Go to **Cloudflare Deploy → Single-File `_worker.js`** and click **Download `_worker.js`** (or **Copy Code**).
-2. In Cloudflare Dashboard → **Workers & Pages → Create Worker**, paste the entire `_worker.js` bundle and **Deploy**.
-3. Bind a KV Namespace named **`POMPNET_KV`** (or D1 database **`POMPNET_DB`**) under **Settings → Bindings** so users and settings persist permanently.
-4. Open your Worker URL and complete **Initial Setup**—a full built-in standalone panel loads automatically!
+### روش دوم · خروجی تک‌فایل `_worker.js` (بدون نیاز به نصب هیچ ابزاری)
+1. در پنل به بخش **«کد تک‌فایل `_worker.js`»** بروید و روی **دانلود فایل `_worker.js`** کلیک کنید.
+2. وارد داشبورد کلودفلر خود شوید: **Workers & Pages → Create Worker**.
+3. کد دانلود شده را کاملاً داخل ویرایشگر کلودفلر جای‌گذاری (Paste) کرده و دکمه **Deploy** را بزنید.
+4. در تب **Settings → Variables and Secrets → KV Namespace Bindings** یک متغیر با نام **`POMPNET_KV`** بسازید و متصل کنید تا اطلاعات ذخیره شوند.
 
-### Option 3 · Automated CLI Deploy (`wrangler`)
-
+### روش سوم · استقرار خودکار از طریق Wrangler CLI
 ```bash
+# کلون مخزن رسمی شما
 git clone https://github.com/uxurx7rh7e7xr73uue73e8/Pomp-Net-Mohammad-Nexus-Cloudflare
 cd Pomp-Net-Mohammad-Nexus-Cloudflare
+
+# نصب وابستگی‌ها و لاگین در کلودفلر
 npm install
 npx wrangler login
-bash deploy-cloudflare.sh
+
+# ایجاد دیتابیس KV و دیپلوی
+npx wrangler kv namespace create POMPNET_KV
+npm run build
+npx wrangler deploy
 ```
 
-### Option 4 · Self-Host on Railway / VPS (Node.js + Express)
-
+### روش چهارم · اجرای خودمیزبان روی سرور مجازی یا Railway (Node.js)
 ```bash
 git clone https://github.com/uxurx7rh7e7xr73uue73e8/Pomp-Net-Mohammad-Nexus-Cloudflare
 cd Pomp-Net-Mohammad-Nexus-Cloudflare
@@ -121,59 +135,49 @@ npm run build
 npm start
 ```
 
-| Environment Variable | Default | Purpose |
-| :--- | :--- | :--- |
-| `ADMIN_USER` / `ADMIN_PASS` | *(set in Initial Setup UI)* | Optional hard-locked admin credentials |
-| `SERVER_HOST` | `pompnet-edge.workers.dev` | Public domain / Worker hostname for SNI & Host headers |
-| `WS_PATH` | `/pompnet-ws` | WebSocket path for VLESS & Trojan streams |
-| `PROXY_IP` | `cdn.xn--b6gac.eu.org` | Fallback ProxyIP pool for Cloudflare outbound connections |
-| `PANEL_PATH` | *(empty)* | Secret path prefix; hides root behind `camouflageUrl` |
-| `TELEGRAM_BOT_TOKEN` | *(set in Bot tab or Secrets)* | Personal `@BotFather` token |
-| `TELEGRAM_ADMIN_ID` | *(set in Bot tab or Secrets)* | Authorized numeric Telegram Admin ID(s) |
-
 ---
 
-## 🤖 Personal Telegram Bot Commands
+## 🤖 راهنمای ربات تلگرام شخصی (Personal Telegram Bot)
 
-Send `/start` to your personal bot after saving your token in the **Telegram Bot** tab:
+پس از ثبت توکن ربات دریافتی از `@BotFather` در تب ربات تلگرام، دستورات زیر در دسترس شما خواهند بود:
 
-| Command | Access | Function |
+| دستور | سطح دسترسی | عملکرد |
 | :--- | :---: | :--- |
-| `/start` | Everyone | Interactive inline keyboard menu |
-| `/new [name] [gb] [days]` | Admin / Public Trial | Create a new VLESS + Trojan client and return QR-ready links |
-| `/config [name]` | Admin | Retrieve full VLESS, Trojan, and `/sub` bundle for a user |
-| `/sub [name]` | Admin | Copy-ready universal subscription link |
-| `/status` | Admin | Live active clients, edge nodes, bandwidth & Kill Switch state |
-| `/users` | Admin | Quick summary of configured clients |
-| `/toggle <name>` | Admin | Instantly enable or disable a client |
+| `/start` | عمومی | نمایش منوی تعاملی و دکمه‌های شیشه‌ای همراه با وضعیت سرور |
+| `/new [نام] [گیگابایت] [روز]` | مدیر / عمومی | ساخت فوری کلاینت جدید VLESS و Trojan با تولید لینک ساب و QR |
+| `/config [نام]` | مدیر | دریافت فوری کانفیگ‌ها و لینک اختصاصی کاربر مورد نظر |
+| `/sub [نام]` | مدیر | کپی مستقیم لینک هوشمند ساب برای ارسال به کاربر |
+| `/status` | مدیر | مشاهده آمار بلادرنگ کاربران فعال، نودهای لبه، مصرف ترافیک و کیل‌سوئیچ |
+| `/users` | مدیر | لیست خلاصه تمامی کاربران، تاریخ انقضا و حجم باقی‌مانده |
+| `/toggle [نام]` | مدیر | قطع موقت یا اتصال مجدد دسترسی کاربر با یک دستور |
 
 ---
 
-## 📱 Universal `/sub/:token` Matrix
+## 📱 ماتریس خروجی لینک‌های اشتراک (`/sub/:token`)
 
-| Client App | Endpoint | Output Format |
+| نرم‌افزار هدف | پارامتر آدرس | ساختار خروجی |
 | :--- | :--- | :--- |
-| **Browser** | `/sub/<token>` | Branded **Pomp Net Mohammad** dark-purple client portal |
-| **v2rayNG / Hiddify / Streisand** | `/sub/<token>?format=v2rayng` | Base64 VLESS + Trojan URIs with Fragment & Early Data |
-| **Clash / Clash Meta / Mihomo** | `/sub/<token>?format=clash` | Full YAML with `url-test`, DNS, Iran Bypass, AdBlock & Chain Relay |
-| **sing-box (SFA / SFI)** | `/sub/<token>?format=singbox` | Complete JSON configuration with `tls_fragment` & `h2mux` |
-| **Raw URIs** | `/sub/<token>?format=raw` | Plain newline-separated VLESS / Trojan links |
+| **مرورگر اینترنت** | `/sub/<token>` | پرتال وب تاریک و بنفش Pomp Net Mohammad با قابلیت کپی فوری و کیو‌آرکد |
+| **v2rayNG / Hiddify / Streisand** | `/sub/<token>?format=v2rayng` | لیست کدگذاری‌شده Base64 شامل نودهای VLESS و Trojan با Fragment |
+| **Clash / Clash Meta / Mihomo** | `/sub/<token>?format=clash` | فایل کامل YAML همراه با گروه‌های انتخابی، آزمون تأخیر `url-test`، رول‌ست دورزدن ایران و AdBlock |
+| **sing-box (SFA / SFI)** | `/sub/<token>?format=singbox` | فایل استاندارد پیکربندی JSON سینگ‌باکس مجهز به `tls_fragment` و `h2mux` |
+| **کانفیگ‌های خام** | `/sub/<token>?format=raw` | رشته‌های متنی خام `vless://` و `trojan://` تفکیک‌شده با خط جدید |
 
 ---
 
-## 🤝 Official Community & Support
+## 🤝 کانال‌ها و پشتیبانی رسمی
 
 <div align="center">
 
-| Platform | Handle / Link | Purpose |
+| بستر ارتباطی | شناسه / آدرس | موضوع |
 | :---: | :---: | :--- |
-| **Telegram Channel** | [@pompnet](https://t.me/pompnet) | Clean IPs, releases & panel updates |
-| **Telegram Group** | [@pompnett](https://t.me/pompnett) | Community support & speed reports |
-| **Admin Support** | [@NovaTunneli](https://t.me/NovaTunneli) | Direct contact with **Pomp Net Mohammad** |
-| **GitHub** | [Pomp-Net-Mohammad-Nexus-Cloudflare](https://github.com/uxurx7rh7e7xr73uue73e8/Pomp-Net-Mohammad-Nexus-Cloudflare) | Official source repository |
+| **کانال رسمی تلگرام** | [@pompnet](https://t.me/pompnet) | انتشار آخرین نسخه‌ها، آی‌پی‌های تمیز و اخبار مهم |
+| **گروه گفتگو و تبادل نظر** | [@pompnett](https://t.me/pompnett) | گزارش سرعت، راهنمایی و حل مشکلات کاربران |
+| **پشتیبانی مستقیم ادمین** | [@NovaTunneli](https://t.me/NovaTunneli) | ارتباط مستقیم با **پمپ نت محمد** |
+| **مخزن رسمی گیت‌هاب** | [Pomp-Net-Mohammad-Nexus-Cloudflare](https://github.com/uxurx7rh7e7xr73uue73e8/Pomp-Net-Mohammad-Nexus-Cloudflare) | سورس‌کد کامل، گزارش باگ و مشارکت |
 
 <br />
 
-<sub>Crafted with ❤️ by <strong>Pomp Net Mohammad</strong> · Cloudflare Workers Edge · VLESS + Trojan</sub>
+<sub>طراحی و توسعه‌یافته با ❤️ توسط <strong>تیم پمپ نت محمد</strong> · معماری لبه Cloudflare Workers · VLESS + Trojan</sub>
 
 </div>

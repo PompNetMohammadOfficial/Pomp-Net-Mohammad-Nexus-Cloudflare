@@ -256,6 +256,17 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
                   : t.overview.stopped}
             </button>
 
+            <a
+              href={`https://t.me/proxy?server=${encodeURIComponent(settings.serverHost)}&port=443&secret=ee${'0'.repeat(30)}1`}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl bg-[#229ed9]/15 hover:bg-[#229ed9]/30 border border-[#229ed9]/35 text-xs font-semibold text-[#54c4ff] transition-all cursor-pointer whitespace-nowrap shrink-0"
+              title="اتصال مستقیم پروکسی تلگرام"
+            >
+              <Send className="w-3.5 h-3.5" />
+              <span>پروکسی تلگرام</span>
+            </a>
+
             <button
               type="button"
               onClick={() => onNavigateTab('cloudflare')}

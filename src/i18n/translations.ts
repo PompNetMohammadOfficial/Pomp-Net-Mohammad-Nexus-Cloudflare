@@ -210,6 +210,8 @@ export interface Translations {
     presetAntiBan: string;
     presetStealth: string;
     proxyIpPool: string;
+    egressRegion: string;
+    egressRegionDesc: string;
     chainTitle: string;
     chainSub: string;
     chainEnabled: string;
@@ -519,6 +521,8 @@ export const TRANSLATIONS: Record<PanelLang, Translations> = {
       presetAntiBan: 'ضد فیلتر و ضد بن پیشرفته',
       presetStealth: 'استتار کامل + WARP+',
       proxyIpPool: 'استخر چرخش خودکار ProxyIP (با کاما جدا کنید)',
+      egressRegion: 'ناحیه خروجی ورکر (Zeus Egress Region)',
+      egressRegionDesc: 'انتخاب مرکز داده دلخواه کلودفلر (فرانکفورت، آمستردام، لندن، توکیو یا خودکار)',
       chainTitle: 'زنجیره پروکسی و رله بالادست (Chain Proxy / Outbound Relay)',
       chainSub: 'عبور ترافیک خروجی از پروکسی دوم (SOCKS5 / HTTP) برای آی‌پی ثابت و ضد تشخیص',
       chainEnabled: 'فعال‌سازی Chain Proxy در خروجی Clash Meta و sing-box',
@@ -826,6 +830,8 @@ export const TRANSLATIONS: Record<PanelLang, Translations> = {
       presetAntiBan: 'Anti-Ban & Anti-DPI Pro',
       presetStealth: 'Stealth Camouflage + WARP+',
       proxyIpPool: 'Auto-Failover ProxyIP Pool (comma-separated)',
+      egressRegion: 'Worker Egress Region (Zeus Architecture)',
+      egressRegionDesc: 'Preferred Cloudflare edge egress data center (Frankfurt, Amsterdam, London, Tokyo, or Auto)',
       chainTitle: 'Chain Proxy / Upstream Relay (SOCKS5 / HTTP)',
       chainSub: 'Route outbound traffic through a secondary relay proxy in Clash Meta & sing-box',
       chainEnabled: 'Enable Chain Proxy Dialer / Detour',

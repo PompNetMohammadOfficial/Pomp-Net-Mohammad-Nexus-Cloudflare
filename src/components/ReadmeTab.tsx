@@ -1,8 +1,65 @@
 import React, {useMemo, useState} from 'react';
 import {Check, Copy, Download, FileText, Github, Send} from 'lucide-react';
 import type {PanelSettings} from '../types/panel.ts';
-import {buildPompNetReadme} from '../data/readmeTemplate.ts';
 import {copyText, telegramUrl} from '../utils/format.ts';
+
+export function buildPompNetReadme(settings?: PanelSettings): string {
+  const repoUrl =
+    settings?.githubUrl || 'https://github.com/uxurx7rh7e7xr73uue73e8/Pomp-Net-Mohammad-Nexus-Cloudflare';
+  const tgChannel = settings?.telegramChannel || '@pompnet';
+  const tgGroup = settings?.telegramGroup || '@pompnett';
+  const tgSupport = settings?.telegramSupport || '@NovaTunneli';
+
+  return `<div align="center">
+
+<!-- Animated Neon Purple & Red Heartbeat Header -->
+<img src="https://capsule-render.vercel.app/api?type=waving&color=0:06030d,40:581c87,75:9333ea,100:ff234b&height=225&section=header&text=Pomp%20Net%20Mohammad&fontSize=46&fontColor=ffffff&fontAlignY=37&desc=Cloudflare%20Edge%20VLESS%20%2B%20Trojan%20Panel%20%E2%9D%A4%EF%B8%8F%20Zeus%20%2B%20Nova%20Architecture&descAlignY=61&descSize=16&animation=fadeIn" alt="Pomp Net Mohammad Banner" width="100%" />
+
+<p align="center">
+  <img src="https://readme-typing-svg.demolab.com?font=Outfit&weight=700&size=22&duration=3000&pause=900&color=D8B4FE&center=true&vCenter=true&width=720&lines=Pomp+Net+Mohammad+%E2%9D%A4%EF%B8%8F+Zeus+%2B+NovaWorker+Supreme+Edge+Panel;Real+Dual+VLESS+%2B+Trojan+Proxy+on+Cloudflare+Workers;Clean+IP+Radar+Pro+%7C+Single-File+_worker.js+%7C+Fail-Safe+Bot;Universal+%2Fsub+for+v2rayNG+%7C+Hiddify+%7C+Clash+Meta+%7C+sing-box" alt="Typing SVG" />
+</p>
+
+<p align="center">
+  <a href="https://deploy.workers.cloudflare.com/?url=${encodeURIComponent(repoUrl)}">
+    <img src="https://deploy.workers.cloudflare.com/button" alt="Deploy to Cloudflare Workers" />
+  </a>
+</p>
+
+<!-- Official Community & Repository Badges -->
+<p align="center">
+  <a href="https://t.me/${tgChannel.replace('@', '')}">
+    <img src="https://img.shields.io/badge/Telegram%20Channel-${encodeURIComponent(tgChannel)}-9333EA?style=for-the-badge&logo=telegram&logoColor=white" alt="Telegram Channel" />
+  </a>
+  <a href="https://t.me/${tgGroup.replace('@', '')}">
+    <img src="https://img.shields.io/badge/Telegram%20Group-${encodeURIComponent(tgGroup)}-7E22CE?style=for-the-badge&logo=telegram&logoColor=white" alt="Telegram Group" />
+  </a>
+  <a href="https://t.me/${tgSupport.replace('@', '')}">
+    <img src="https://img.shields.io/badge/Admin%20Support-${encodeURIComponent(tgSupport)}-FF234B?style=for-the-badge&logo=telegram&logoColor=white" alt="Telegram Support" />
+  </a>
+  <a href="${repoUrl}">
+    <img src="https://img.shields.io/badge/GitHub-Source%20Code-140A26?style=for-the-badge&logo=github&logoColor=D8B4FE" alt="GitHub Repository" />
+  </a>
+</p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/Edge%20Engine-Cloudflare%20Workers%20(%20cloudflare%3Asockets%20)-a855f7?style=flat-square" alt="Cloudflare Workers" />
+  <img src="https://img.shields.io/badge/Core%20Protocols-VLESS%20%2B%20Trojan%20%2B%20Fragment%20%2B%20WARP-9333ea?style=flat-square" alt="Protocols" />
+  <img src="https://img.shields.io/badge/Storage-D1%20SQLite%20%2B%20KV%20Namespace-7e22ce?style=flat-square" alt="Storage" />
+  <img src="https://img.shields.io/badge/Panel%20Mode-Simple%20(Personal)%20%7C%20Advanced%20(Zeus)-ec4899?style=flat-square" alt="Panel Mode" />
+  <img src="https://img.shields.io/badge/Telegram%20Bot-Isolated%20%26%20Fail--Safe-ff234b?style=flat-square" alt="Telegram Bot" />
+</p>
+
+</div>
+
+---
+
+## ❤️ معرفی پنل قدرتمند Pomp Net Mohammad (ترکیب زئوس + نوا + اپکس)
+
+**Pomp Net Mohammad** یک شاهکار مهندسی لبه (**Edge Panel**) با تلفیق کامل بهترین ویژگی‌های **پنل زئوس (Zeus Panel)**، **NovaWorker** و **Apex** است. این پروژه بدون نیاز به هیچ‌گونه سرور مجازی لینوکسی (کاملاً **Zero-VPS**)، تمامی ترافیک را از طریق شبکه ابری **Cloudflare Workers** و سوکت‌های لبه‌ای \`cloudflare:sockets\` عبور داده و با ذخیره‌سازی ابری هیبریدی **Cloudflare KV** و **D1 SQLite** مدیریت کاربران و کانفیگ‌ها را انجام می‌دهد.
+
+> **کدنویسی‌شده توسط تیم پمپ نت محمد** — طراحی لوکس بنفش نئونی (Obsidian-Violet)، نشان متحرک ضربان قلب سرخ و موج ECG، همراه با اسکنر آی‌پی تمیز لبه‌ای، خروجی مستقل \`_worker.js\` با پنل داخلی تعبیه‌شده، پشتیبان گیت‌هاب و ربات تلگرام کاملاً ایزوله که در صورت قطعی هرگز پنل را مسدود نمی‌کند.
+`;
+}
 
 interface ReadmeTabProps {
   settings: PanelSettings;

@@ -51,6 +51,7 @@ export interface RoutingSettings {
   blockAds: boolean;
   warpEnabled: boolean;
   warpLicenseKey: string;
+  egressRegion?: string;
 }
 
 export interface ActivityLogEntry {

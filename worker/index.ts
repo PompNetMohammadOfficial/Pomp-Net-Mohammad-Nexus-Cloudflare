@@ -932,6 +932,7 @@ function renderClientSubHtml(
       <div class="stats">
         <div class="stat"><div class="stat-label">Traffic Used</div><div class="stat-value">${escapeHtml(usedLabel)}</div></div>
         <div class="stat"><div class="stat-label">Traffic Limit</div><div class="stat-value">${escapeHtml(quotaLabel)}</div></div>
+        <div class="stat"><div class="stat-label">Device Limit</div><div class="stat-value">${client.maxConnections || 2} Devices</div></div>
         <div class="stat"><div class="stat-label">Expiration</div><div class="stat-value">${escapeHtml(expiryLabel)}</div></div>
       </div>
       <div class="bar-bg"><div class="bar-fill"></div></div>
@@ -939,6 +940,7 @@ function renderClientSubHtml(
         <a class="btn btn-primary" href="${safeBaseUrl}?format=v2rayng">v2rayNG / Base64</a>
         <a class="btn" href="${safeBaseUrl}?format=clash">Clash Meta YAML</a>
         <a class="btn" href="${safeBaseUrl}?format=singbox">sing-box JSON</a>
+        <a class="btn" style="background:#229ed9;border-color:#229ed9;color:#fff;" href="https://t.me/proxy?server=${encodeURIComponent(db.settings.serverHost || 'pompnet.workers.dev')}&port=443&secret=ee${'0'.repeat(30)}1" target="_blank" rel="noreferrer">Telegram Proxy ✈️</a>
         <button class="btn" onclick="navigator.clipboard.writeText('${safeBaseUrl}'); this.textContent='Copied';">Copy Sub URL</button>
       </div>
       <div class="nodes">${nodeBlocks}</div>
@@ -2104,6 +2106,7 @@ export default {
             blockAds: Boolean(body.routing.blockAds),
             warpEnabled: Boolean(body.routing.warpEnabled),
             warpLicenseKey: String(body.routing.warpLicenseKey || '').slice(0, 64),
+            egressRegion: String(body.routing.egressRegion || 'auto').slice(0, 32),
           };
         }
         if (typeof body.telegramChannel === 'string' && body.telegramChannel.trim()) {

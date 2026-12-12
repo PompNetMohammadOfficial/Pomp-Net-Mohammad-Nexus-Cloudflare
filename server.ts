@@ -1,10 +1,13 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import http from 'node:http';
+import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import dotenv from 'dotenv';
 import express from 'express';
 import type {Request, Response, NextFunction} from 'express';
+import {WebSocketServer, WebSocket} from 'ws';
 import {
   buildSingleWorkerBundle,
   deployToCloudflareLive,
@@ -850,6 +853,7 @@ function renderClientSubscriptionHtml(
       <div class="stats">
         <div class="stat"><div class="stat-label">Traffic Used</div><div class="stat-value">${escapeHtml(usedLabel)}</div></div>
         <div class="stat"><div class="stat-label">Traffic Limit</div><div class="stat-value">${escapeHtml(quotaLabel)}</div></div>
+        <div class="stat"><div class="stat-label">Device Limit</div><div class="stat-value">${client.maxConnections || 2} Devices</div></div>
         <div class="stat"><div class="stat-label">Expiration</div><div class="stat-value">${escapeHtml(expiryLabel)}</div></div>
       </div>
       <div class="bar-bg"><div class="bar-fill"></div></div>
@@ -857,6 +861,7 @@ function renderClientSubscriptionHtml(
         <a class="btn btn-primary" href="${safeBaseUrl}?format=v2rayng">v2rayNG / Base64</a>
         <a class="btn" href="${safeBaseUrl}?format=clash">Clash Meta YAML</a>
         <a class="btn" href="${safeBaseUrl}?format=singbox">sing-box JSON</a>
+        <a class="btn" style="background:#229ed9;border-color:#229ed9;color:#fff;" href="https://t.me/proxy?server=${encodeURIComponent(db.settings.serverHost || 'pompnet.workers.dev')}&port=443&secret=ee${'0'.repeat(30)}1" target="_blank" rel="noreferrer">Telegram Proxy ✈️</a>
         <button class="btn" onclick="navigator.clipboard.writeText('${safeBaseUrl}'); this.textContent='Copied';">Copy Sub URL</button>
       </div>
       <div class="nodes">${nodeBlocks}</div>
@@ -876,6 +881,134 @@ function renderClientSubscriptionHtml(
   </script>
 </body>
 </html>`;
+}
+
+function parseUuidFromBuffer(buf: Buffer): string {
+  const hex = buf.toString('hex');
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20, 32)}`;
+}
+
+function parseSocksAddressNode(
+  buf: Buffer,
+  atypIndex: number,
+): {addressRemote: string; nextIndex: number} | null {
+  const atyp = buf[atypIndex];
+  let idx = atypIndex + 1;
+  let addressRemote = '';
+
+  if (atyp === 1) {
+    if (buf.length < idx + 4) return null;
+    addressRemote = `${buf[idx]}.${buf[idx + 1]}.${buf[idx + 2]}.${buf[idx + 3]}`;
+    idx += 4;
+  } else if (atyp === 3) {
+    if (buf.length < idx + 1) return null;
+    const domainLen = buf[idx];
+    idx += 1;
+    if (buf.length < idx + domainLen) return null;
+    addressRemote = buf.subarray(idx, idx + domainLen).toString('utf8');
+    idx += domainLen;
+  } else if (atyp === 4) {
+    if (buf.length < idx + 16) return null;
+    const parts: string[] = [];
+    for (let i = 0; i < 8; i++) {
+      parts.push(buf.readUInt16BE(idx + i * 2).toString(16));
+    }
+    addressRemote = parts.join(':');
+    idx += 16;
+  } else {
+    return null;
+  }
+
+  return {addressRemote, nextIndex: idx};
+}
+
+function parseTunnelHandshakeNode(
+  buf: Buffer,
+  dbInstance: PanelDatabase,
+): {
+  ok: boolean;
+  error?: string;
+  protocol?: 'vless' | 'trojan';
+  client?: VpnClient;
+  vlessVersion?: number;
+  isUdp?: boolean;
+  portRemote?: number;
+  addressRemote?: string;
+  rawDataIndex?: number;
+} {
+  // Check Trojan handshake: 56-byte ASCII hex SHA-224 + \r\n (bytes 56 == 13, 57 == 10)
+  if (buf.length >= 66 && buf[56] === 0x0d && buf[57] === 0x0a) {
+    if (!dbInstance.settings.enableTrojan) {
+      return {ok: false, error: 'Trojan protocol disabled'};
+    }
+    const receivedHash = buf.subarray(0, 56).toString('utf8').toLowerCase();
+    const matched = dbInstance.clients.find(
+      (c) =>
+        c.protocol !== 'vless' &&
+        crypto.createHash('sha224').update(c.uuid).digest('hex') === receivedHash,
+    );
+    if (!matched || !isClientActive(matched).active) {
+      return {ok: false, error: 'Unauthorized Trojan credential'};
+    }
+    const cmd = buf[58];
+    if (cmd !== 1 && cmd !== 3) {
+      return {ok: false, error: `Unsupported Trojan command ${cmd}`};
+    }
+    const addr = parseSocksAddressNode(buf, 59);
+    if (!addr || buf.length < addr.nextIndex + 4) {
+      return {ok: false, error: 'Invalid Trojan target address'};
+    }
+    const portRemote = buf.readUInt16BE(addr.nextIndex);
+    const rawDataIndex = addr.nextIndex + 4;
+    return {
+      ok: true,
+      protocol: 'trojan',
+      client: matched,
+      isUdp: cmd === 3,
+      portRemote,
+      addressRemote: addr.addressRemote,
+      rawDataIndex,
+    };
+  }
+
+  // Otherwise parse VLESS binary header
+  if (buf.length < 24) {
+    return {ok: false, error: 'Invalid VLESS header length'};
+  }
+  if (!dbInstance.settings.enableVless) {
+    return {ok: false, error: 'VLESS protocol disabled'};
+  }
+  const vlessVersion = buf[0];
+  const uuid = parseUuidFromBuffer(buf.subarray(1, 17));
+  const optLength = buf[17];
+  const command = buf[18 + optLength];
+  if (command !== 1 && command !== 2) {
+    return {ok: false, error: `Unsupported VLESS command: ${command}`};
+  }
+  const portIndex = 19 + optLength;
+  const portRemote = buf.readUInt16BE(portIndex);
+  const addr = parseSocksAddressNode(buf, portIndex + 2);
+  if (!addr || !addr.addressRemote) {
+    return {ok: false, error: 'Invalid VLESS target address'};
+  }
+
+  const matched = dbInstance.clients.find(
+    (c) => c.protocol !== 'trojan' && c.uuid.toLowerCase() === uuid.toLowerCase(),
+  );
+  if (!matched || !isClientActive(matched).active) {
+    return {ok: false, error: 'Unauthorized or quota exceeded'};
+  }
+
+  return {
+    ok: true,
+    protocol: 'vless',
+    client: matched,
+    vlessVersion,
+    isUdp: command === 2,
+    portRemote,
+    addressRemote: addr.addressRemote,
+    rawDataIndex: addr.nextIndex,
+  };
 }
 
 async function startServer(): Promise<void> {
@@ -1389,6 +1522,7 @@ async function startServer(): Promise<void> {
         blockAds: Boolean(body.routing.blockAds),
         warpEnabled: Boolean(body.routing.warpEnabled),
         warpLicenseKey: String(body.routing.warpLicenseKey || '').slice(0, 64),
+        egressRegion: String(body.routing.egressRegion || 'auto').slice(0, 32),
       };
     }
     if (typeof body.telegramChannel === 'string' && body.telegramChannel.trim()) {
@@ -1996,7 +2130,135 @@ async function startServer(): Promise<void> {
     });
   }
 
-  app.listen(PORT, '0.0.0.0', () => {
+  const httpServer = http.createServer(app);
+  const wss = new WebSocketServer({noServer: true});
+
+  httpServer.on('upgrade', (req, socket, head) => {
+    const rawUrl = req.url || '/';
+    const parsedPath = rawUrl.split('?')[0];
+    const wsPath = db.settings.wsPath || '/pompnet-ws';
+
+    if (parsedPath === wsPath || parsedPath.startsWith(`${wsPath}/`) || rawUrl.startsWith(wsPath)) {
+      if (!db.settings.xrayRunning || db.settings.killSwitch) {
+        socket.write('HTTP/1.1 503 Service Unavailable\r\n\r\n');
+        socket.destroy();
+        return;
+      }
+      wss.handleUpgrade(req, socket, head, (ws: any) => {
+        wss.emit('connection', ws, req);
+      });
+    }
+  });
+
+  wss.on('connection', (ws: any) => {
+    let targetSocket: net.Socket | null = null;
+    let authenticatedClient: VpnClient | null = null;
+    let sentVlessHeader = false;
+    let isVless = false;
+    let vlessResponseHeader: Buffer = Buffer.from([0, 0]);
+    let bytesReceived = 0;
+    let bytesSent = 0;
+
+    const cleanup = () => {
+      if (targetSocket) {
+        try {
+          targetSocket.destroy();
+        } catch {
+          // ignore
+        }
+        targetSocket = null;
+      }
+      if (authenticatedClient) {
+        authenticatedClient.usedBytes += bytesReceived + bytesSent;
+        authenticatedClient.uploadBytes += bytesReceived;
+        authenticatedClient.downloadBytes += bytesSent;
+        authenticatedClient.lastSeenAt = new Date().toISOString();
+        saveDatabase(db);
+        authenticatedClient = null;
+      }
+    };
+
+    ws.on('message', (data: unknown) => {
+      const chunk = Buffer.isBuffer(data) ? data : Buffer.from(data as ArrayBuffer);
+      bytesReceived += chunk.length;
+
+      if (!targetSocket) {
+        const parsed = parseTunnelHandshakeNode(chunk, db);
+        if (!parsed.ok || !parsed.client || !parsed.addressRemote || !parsed.portRemote) {
+          try {
+            ws.close(1008, parsed.error || 'Invalid handshake');
+          } catch {
+            // ignore
+          }
+          return;
+        }
+
+        authenticatedClient = parsed.client;
+        isVless = parsed.protocol === 'vless';
+        vlessResponseHeader = Buffer.from([parsed.vlessVersion || 0, 0]);
+        sentVlessHeader = !isVless;
+
+        const firstPayload = chunk.subarray(parsed.rawDataIndex || 0);
+
+        try {
+          const clientSock = net.connect(parsed.portRemote, parsed.addressRemote, () => {
+            if (firstPayload.length > 0) {
+              clientSock.write(firstPayload);
+            }
+          });
+
+          clientSock.on('data', (remoteData: Buffer) => {
+            bytesSent += remoteData.length;
+            if (ws.readyState === 1) { // OPEN
+              if (!sentVlessHeader) {
+                const combined = Buffer.concat([vlessResponseHeader, remoteData]);
+                ws.send(combined);
+                sentVlessHeader = true;
+              } else {
+                ws.send(remoteData);
+              }
+            }
+          });
+
+          clientSock.on('error', () => {
+            cleanup();
+            try {
+              ws.close(1011, 'Upstream TCP error');
+            } catch {
+              // ignore
+            }
+          });
+
+          clientSock.on('close', () => {
+            cleanup();
+            try {
+              ws.close(1000);
+            } catch {
+              // ignore
+            }
+          });
+
+          targetSocket = clientSock;
+        } catch {
+          cleanup();
+          try {
+            ws.close(1011, 'Connection failed');
+          } catch {
+            // ignore
+          }
+        }
+      } else {
+        if (targetSocket.writable) {
+          targetSocket.write(chunk);
+        }
+      }
+    });
+
+    ws.on('close', cleanup);
+    ws.on('error', cleanup);
+  });
+
+  httpServer.listen(PORT, '0.0.0.0', () => {
     console.log(`[Pomp Net Mohammad] Panel server listening on http://0.0.0.0:${PORT}`);
 
     const botCfg = db.settings.telegramBot;
