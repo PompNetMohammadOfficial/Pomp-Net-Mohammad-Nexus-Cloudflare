@@ -135,11 +135,11 @@ export interface LiveDeployResult {
 }
 
 export interface SystemMetrics {
-  uptimeSeconds: number;
+  uptimeSeconds: number | null;
   nodeVersion: string;
-  memoryUsedMb: number;
-  memoryTotalMb: number;
-  cpuLoadPercent: number;
+  memoryUsedMb: number | null;
+  memoryTotalMb: number | null;
+  cpuLoadPercent: number | null;
   xrayRunning: boolean;
   xrayVersion: string;
   activeClients: number;
@@ -147,7 +147,7 @@ export interface SystemMetrics {
   enabledNodes: number;
   totalTrafficBytes: number;
   totalQuotaBytes: number;
-  trafficSeries: Array<{
+  telemetryAvailable: boolean;\n  trafficSeries: Array<{
     label: string;
     uploadGb: number;
     downloadGb: number;
