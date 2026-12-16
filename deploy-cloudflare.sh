@@ -31,16 +31,6 @@ if [ "$WHOAMI_HTTP" != "200" ] || [ "$(jq -r '.success // false' /tmp/cf-whoami.
   exit 1
 fi
 
-echo "2) Checking access to the selected Cloudflare account..."
-ACCOUNT_HTTP=$(curl -sS -o /tmp/cf-account.json -w '%{http_code}' \
-  -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
-  "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID")
-if [ "$ACCOUNT_HTTP" != "200" ] || [ "$(jq -r '.success // false' /tmp/cf-account.json)" != "true" ]; then
-  echo "ERROR: Token cannot access the supplied Account ID (HTTP $ACCOUNT_HTTP)."
-  jq -r '.errors[]? | "Cloudflare: " + (.code|tostring) + " — " + .message' /tmp/cf-account.json || true
-  exit 1
-fi
-
 echo "3) Installing dependencies..."
 npm install
 
