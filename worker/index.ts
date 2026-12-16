@@ -420,7 +420,7 @@ async function createInitialDb(hostname: string, env: Env): Promise<PanelDatabas
         username: '',
         password: '',
       },
-      xrayVersion: 'Cloudflare Worker Native',
+      xrayVersion: 'Cloudflare Workers Edge Gateway',
       xrayRunning: true,
     },
     clients: [],
@@ -475,6 +475,8 @@ async function loadDb(env: Env, hostname: string): Promise<PanelDatabase> {
         githubMirror: {...defaults.settings.githubMirror!, ...(parsed.settings?.githubMirror || {})},
         chainProxy: {...defaults.settings.chainProxy!, ...(parsed.settings?.chainProxy || {})},
       };
+      // This deployment runs the native Cloudflare Worker gateway, not an Xray daemon.
+      parsed.settings.xrayVersion = 'Cloudflare Workers Edge Gateway';
       let communityLinksMigrated = false;
       if (parsed.settings.telegramChannel === '@pompnet' || !parsed.settings.telegramChannel) {
         parsed.settings.telegramChannel = '@NovaTunneli';
