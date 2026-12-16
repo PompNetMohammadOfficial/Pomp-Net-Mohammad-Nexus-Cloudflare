@@ -130,13 +130,13 @@ export const TelegramBotTab: React.FC<TelegramBotTabProps> = ({
   };
 
   const botCommands = [
-    {cmd: '/start', desc: 'Open interactive Inline Keyboard (Create Config, Status, Users)'},
-    {cmd: '/new <name> <gb> <days>', desc: 'Create client & get instant VLESS + Trojan + Sub URL'},
-    {cmd: '/config <name>', desc: 'Send ready-to-import vless:// and trojan:// links'},
-    {cmd: '/sub <name>', desc: 'Send universal subscription link for v2rayNG / Hiddify / Clash'},
-    {cmd: '/status', desc: 'Live panel metrics, traffic & Kill Switch status'},
-    {cmd: '/users', desc: 'List active clients and traffic usage'},
-    {cmd: '/toggle <name>', desc: 'Enable or disable any client remotely'},
+    {cmd: '/start', desc: 'نمایش منوی رسمی پمپ نت محمد و ساخت کانفیگ'},
+    {cmd: '/new <name> <gb> <days>', desc: 'ساخت کاربر و تولید لینک‌های VLESS، Trojan و اشتراک'},
+    {cmd: '/config <name>', desc: 'ارسال کانفیگ‌های آمادهٔ ورود به برنامه‌های سازگار'},
+    {cmd: '/sub <name>', desc: 'ارسال لینک اشتراک برای v2rayNG، Hiddify و Clash'},
+    {cmd: '/status', desc: 'نمایش آمار واقعی ثبت‌شده، کاربران و وضعیت Kill Switch'},
+    {cmd: '/users', desc: 'نمایش کاربران و حجم مصرف ثبت‌شده'},
+    {cmd: '/toggle <name>', desc: 'فعال یا غیرفعال‌کردن کاربر از راه دور'},
   ];
 
   return (
@@ -153,7 +153,7 @@ export const TelegramBotTab: React.FC<TelegramBotTabProps> = ({
           </div>
         </div>
         <span className="text-xs font-mono text-slate-200 shrink-0" dir="ltr">
-          {bot?.botTokenSet ? `Token: ${bot.botTokenPreview}` : 'No Bot Token Required'}
+          {bot?.botTokenSet ? `Token: ${bot.botTokenPreview}` : 'ربات هنوز به توکن واقعی متصل نشده'}
         </span>
       </div>
 
@@ -166,8 +166,8 @@ export const TelegramBotTab: React.FC<TelegramBotTabProps> = ({
           <div className="flex items-start gap-3 border-b border-slate-500/20 pb-4">
             <Bot className="w-5 h-5 text-[#ff234b] shrink-0 mt-0.5" />
             <div>
-              <h2 className="text-base font-bold text-white">{t.bot.title}</h2>
-              <p className="text-xs text-slate-300/75 mt-0.5">{t.bot.sub}</p>
+              <h2 className="text-base font-bold text-white">🤖 ربات رسمی POMP NET MOHAMMAD</h2>
+              <p className="text-xs text-slate-300/75 mt-0.5">مدیریت ربات اختصاصی مجموعه؛ ساخت کانفیگ، ارسال اشتراک و اعلان‌های پنل از طریق وب‌هوک امن تلگرام.</p>
             </div>
           </div>
 
