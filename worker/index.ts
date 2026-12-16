@@ -474,9 +474,20 @@ async function loadDb(env: Env, hostname: string): Promise<PanelDatabase> {
         githubMirror: {...defaults.settings.githubMirror!, ...(parsed.settings?.githubMirror || {})},
         chainProxy: {...defaults.settings.chainProxy!, ...(parsed.settings?.chainProxy || {})},
       };
-      if (parsed.settings.telegramChannel === '@pompnet' || !parsed.settings.telegramChannel) parsed.settings.telegramChannel = '@NovaTunneli';
-      if (parsed.settings.telegramGroup === '@pompnett' || !parsed.settings.telegramGroup) parsed.settings.telegramGroup = '@NovaTunneli';
-      if (!parsed.settings.telegramSupport) parsed.settings.telegramSupport = '@NovaTunneli';
+      let communityLinksMigrated = false;
+      if (parsed.settings.telegramChannel === '@pompnet' || !parsed.settings.telegramChannel) {
+        parsed.settings.telegramChannel = '@NovaTunneli';
+        communityLinksMigrated = true;
+      }
+      if (parsed.settings.telegramGroup === '@pompnett' || !parsed.settings.telegramGroup) {
+        parsed.settings.telegramGroup = '@NovaTunneli';
+        communityLinksMigrated = true;
+      }
+      if (!parsed.settings.telegramSupport) {
+        parsed.settings.telegramSupport = '@NovaTunneli';
+        communityLinksMigrated = true;
+      }
+      if (communityLinksMigrated) await saveDb(env, parsed);
       if (!Array.isArray(parsed.logs)) parsed.logs = defaults.logs;
       if (!Array.isArray(parsed.nodes)) parsed.nodes = [];
       const edgeSeeded = parsed.logs.some((entry) => entry.id === 'log_edge_seed_v1');
@@ -2193,8 +2204,7 @@ export default {
           enabled: Boolean(body.enabled),
           botTokenSet: Boolean(activeToken),
           botTokenPreview: activeToken ? `${activeToken.slice(0, 6)}...` : '',
-          adminChatId:
-            typeof body.adminChatId === 'string' ? body.adminChatId.trim().slice(0, 128) : currentBot.adminChatId,
+          adminChatId: requestedAdminId,
           webhookSecret,
           notifyLogins: typeof body.notifyLogins === 'boolean' ? body.notifyLogins : currentBot.notifyLogins,
           notifyNewClients:
