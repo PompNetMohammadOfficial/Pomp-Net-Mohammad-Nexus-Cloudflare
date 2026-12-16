@@ -1320,28 +1320,22 @@ async function requireAuth(request: Request, env: Env): Promise<{sub: string} | 
   return verifyToken(token, secret);
 }
 
-async function checkPasarGuardConnection(env: Env): Promise<Response> {
+async function callPasarGuard(
+  env: Env,
+  endpoint: string,
+  search = '',
+): Promise<{ok: boolean; status: number; data?: unknown; latencyMs: number; reason?: string}> {
   const configuredBase = (env.PASARGUARD_BASE_URL || '').trim();
   const apiKey = (env.PASARGUARD_API_KEY || '').trim();
   if (!configuredBase || !apiKey) {
-    return jsonResponse({
-      connected: false,
-      configured: false,
-      service: 'PasarGuard',
-      reason: 'missing_configuration',
-    }, 503);
+    return {ok: false, status: 503, latencyMs: 0, reason: 'missing_configuration'};
   }
 
   let base: URL;
   try {
     base = new URL(configuredBase);
   } catch {
-    return jsonResponse({
-      connected: false,
-      configured: false,
-      service: 'PasarGuard',
-      reason: 'invalid_base_url',
-    }, 503);
+    return {ok: false, status: 503, latencyMs: 0, reason: 'invalid_base_url'};
   }
 
   if (
@@ -1353,17 +1347,14 @@ async function checkPasarGuardConnection(env: Env): Promise<Response> {
     !base.hostname ||
     ['localhost', '127.0.0.1', '::1'].includes(base.hostname.toLowerCase())
   ) {
-    return jsonResponse({
-      connected: false,
-      configured: false,
-      service: 'PasarGuard',
-      reason: 'https_public_base_url_required',
-    }, 503);
+    return {ok: false, status: 503, latencyMs: 0, reason: 'https_public_base_url_required'};
   }
 
   const startedAt = Date.now();
   try {
-    const upstream = await fetch(new URL('/api/system/resources', base.origin), {
+    const target = new URL(endpoint, base.origin);
+    target.search = search;
+    const upstream = await fetch(target, {
       method: 'GET',
       headers: {
         Accept: 'application/json',
@@ -1372,37 +1363,69 @@ async function checkPasarGuardConnection(env: Env): Promise<Response> {
       redirect: 'manual',
       signal: AbortSignal.timeout(8000),
     });
-
+    const latencyMs = Date.now() - startedAt;
     if (!upstream.ok) {
-      return jsonResponse({
-        connected: false,
-        configured: true,
-        service: 'PasarGuard',
-        upstreamStatus: upstream.status,
+      return {
+        ok: false,
+        status: upstream.status,
+        latencyMs,
         reason: upstream.status === 401 || upstream.status === 403
-          ? 'api_key_rejected_or_missing_system_read_permission'
+          ? 'api_key_rejected_or_permission_missing'
           : 'upstream_request_failed',
-        latencyMs: Date.now() - startedAt,
-      }, 502);
+      };
     }
 
-    return jsonResponse({
-      connected: true,
-      configured: true,
-      service: 'PasarGuard',
-      endpoint: '/api/system/resources',
-      latencyMs: Date.now() - startedAt,
-      checkedAt: new Date().toISOString(),
-    });
+    const raw = await upstream.text();
+    try {
+      return {ok: true, status: upstream.status, data: JSON.parse(raw), latencyMs};
+    } catch {
+      return {ok: false, status: 502, latencyMs, reason: 'upstream_returned_non_json'};
+    }
   } catch {
+    return {ok: false, status: 502, latencyMs: Date.now() - startedAt, reason: 'upstream_unreachable_or_timeout'};
+  }
+}
+
+async function checkPasarGuardConnection(env: Env): Promise<Response> {
+  const result = await callPasarGuard(env, '/api/system/resources');
+  if (!result.ok) {
     return jsonResponse({
       connected: false,
-      configured: true,
+      configured: result.reason !== 'missing_configuration' &&
+        result.reason !== 'invalid_base_url' &&
+        result.reason !== 'https_public_base_url_required',
       service: 'PasarGuard',
-      reason: 'upstream_unreachable_or_timeout',
-      latencyMs: Date.now() - startedAt,
-    }, 502);
+      upstreamStatus: result.status,
+      reason: result.reason,
+      latencyMs: result.latencyMs,
+    }, result.status === 503 ? 503 : 502);
   }
+  return jsonResponse({
+    connected: true,
+    configured: true,
+    service: 'PasarGuard',
+    endpoint: '/api/system/resources',
+    latencyMs: result.latencyMs,
+    checkedAt: new Date().toISOString(),
+  });
+}
+
+async function readPasarGuardResource(
+  env: Env,
+  endpoint: string,
+  search: string,
+): Promise<Response> {
+  const result = await callPasarGuard(env, endpoint, search);
+  if (!result.ok) {
+    return jsonResponse({
+      ok: false,
+      service: 'PasarGuard',
+      upstreamStatus: result.status,
+      reason: result.reason,
+      latencyMs: result.latencyMs,
+    }, result.status === 503 ? 503 : 502);
+  }
+  return jsonResponse({ok: true, service: 'PasarGuard', data: result.data});
 }
 
 export default {
@@ -1876,6 +1899,18 @@ export default {
 
       if (pathname === '/api/integration/pasarguard/health' && request.method === 'GET') {
         return checkPasarGuardConnection(env);
+      }
+      if (request.method === 'GET') {
+        const readEndpoints: Record<string, string> = {
+          '/api/integration/pasarguard/users': '/api/users',
+          '/api/integration/pasarguard/nodes': '/api/nodes',
+          '/api/integration/pasarguard/inbounds': '/api/inbounds/details',
+          '/api/integration/pasarguard/resources': '/api/system/resources',
+        };
+        const upstreamPath = readEndpoints[pathname];
+        if (upstreamPath) {
+          return readPasarGuardResource(env, upstreamPath, url.search);
+        }
       }
 
       const db = await loadDb(env, url.hostname);
