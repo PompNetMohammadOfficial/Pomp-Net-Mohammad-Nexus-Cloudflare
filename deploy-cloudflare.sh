@@ -40,7 +40,7 @@ npm run lint
 echo "5) Building frontend..."
 npm run build
 
-echo "5) Finding or creating the POMPNET_KV namespace..."
+echo "6) Finding or creating the POMPNET_KV namespace..."
 KV_LIST_HTTP=$(curl -sS -o /tmp/cf-kv-list.json -w '%{http_code}' \
   -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
   "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/storage/kv/namespaces")
@@ -87,16 +87,16 @@ p.write_text(updated)
 PY
 
 echo "KV namespace is ready (ID: $KV_ID)."
-echo "6) Deploying Worker and static assets..."
+echo "7) Deploying Worker and static assets..."
 npx wrangler deploy 2>&1 | tee /tmp/pompnet-wrangler-deploy.log
 
-WORKER_URL=$(grep -Eo 'https://[a-zA-Z0-9.-]+\\.workers\\.dev' /tmp/pompnet-wrangler-deploy.log | tail -n1)
+WORKER_URL=$(grep -Eo 'https://[a-zA-Z0-9.-]+\.workers\.dev' /tmp/pompnet-wrangler-deploy.log | tail -n1)
 if [ -z "$WORKER_URL" ]; then
   echo "ERROR: Wrangler did not report a workers.dev URL; smoke tests cannot continue."
   exit 1
 fi
 
-echo "7) Running public Worker smoke tests at $WORKER_URL ..."
+echo "8) Running public Worker smoke tests at $WORKER_URL ..."
 HEALTH_JSON=$(curl -fsS --retry 5 --retry-all-errors --retry-delay 2 "$WORKER_URL/health")
 echo "$HEALTH_JSON" | jq -e '.ok == true and .service == "pomp-net-mohammad"' >/dev/null
 
