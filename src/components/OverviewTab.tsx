@@ -566,7 +566,7 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
                 <div className="min-w-0">
                   <h2 className="text-base font-bold text-white truncate">{t.overview.engineTitle}</h2>
                   <p className="text-xs text-slate-300/70 font-mono truncate" dir="ltr">
-                    v{settings.xrayVersion} · {settings.wsPath}
+                    {settings.xrayVersion} · {settings.wsPath}
                   </p>
                 </div>
               </div>
