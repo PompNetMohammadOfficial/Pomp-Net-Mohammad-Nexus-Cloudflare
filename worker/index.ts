@@ -25,6 +25,8 @@ export interface Env {
   PROXY_IP?: string;
   TELEGRAM_BOT_TOKEN?: string;
   TELEGRAM_ADMIN_ID?: string;
+  PASARGUARD_BASE_URL?: string;
+  PASARGUARD_API_KEY?: string;
 }
 
 interface StoredAdmin {
@@ -1318,6 +1320,91 @@ async function requireAuth(request: Request, env: Env): Promise<{sub: string} | 
   return verifyToken(token, secret);
 }
 
+async function checkPasarGuardConnection(env: Env): Promise<Response> {
+  const configuredBase = (env.PASARGUARD_BASE_URL || '').trim();
+  const apiKey = (env.PASARGUARD_API_KEY || '').trim();
+  if (!configuredBase || !apiKey) {
+    return jsonResponse({
+      connected: false,
+      configured: false,
+      service: 'PasarGuard',
+      reason: 'missing_configuration',
+    }, 503);
+  }
+
+  let base: URL;
+  try {
+    base = new URL(configuredBase);
+  } catch {
+    return jsonResponse({
+      connected: false,
+      configured: false,
+      service: 'PasarGuard',
+      reason: 'invalid_base_url',
+    }, 503);
+  }
+
+  if (
+    base.protocol !== 'https:' ||
+    base.username ||
+    base.password ||
+    base.search ||
+    base.hash ||
+    !base.hostname ||
+    ['localhost', '127.0.0.1', '::1'].includes(base.hostname.toLowerCase())
+  ) {
+    return jsonResponse({
+      connected: false,
+      configured: false,
+      service: 'PasarGuard',
+      reason: 'https_public_base_url_required',
+    }, 503);
+  }
+
+  const startedAt = Date.now();
+  try {
+    const upstream = await fetch(new URL('/api/system/resources', base.origin), {
+      method: 'GET',
+      headers: {
+        Accept: 'application/json',
+        'X-Api-Key': apiKey,
+      },
+      redirect: 'manual',
+      signal: AbortSignal.timeout(8000),
+    });
+
+    if (!upstream.ok) {
+      return jsonResponse({
+        connected: false,
+        configured: true,
+        service: 'PasarGuard',
+        upstreamStatus: upstream.status,
+        reason: upstream.status === 401 || upstream.status === 403
+          ? 'api_key_rejected_or_missing_system_read_permission'
+          : 'upstream_request_failed',
+        latencyMs: Date.now() - startedAt,
+      }, 502);
+    }
+
+    return jsonResponse({
+      connected: true,
+      configured: true,
+      service: 'PasarGuard',
+      endpoint: '/api/system/resources',
+      latencyMs: Date.now() - startedAt,
+      checkedAt: new Date().toISOString(),
+    });
+  } catch {
+    return jsonResponse({
+      connected: false,
+      configured: true,
+      service: 'PasarGuard',
+      reason: 'upstream_unreachable_or_timeout',
+      latencyMs: Date.now() - startedAt,
+    }, 502);
+  }
+}
+
 export default {
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     try {
@@ -1786,6 +1873,10 @@ export default {
     if (pathname.startsWith('/api/')) {
       const user = await requireAuth(request, env);
       if (!user) return jsonResponse({error: 'Authentication required'}, 401);
+
+      if (pathname === '/api/integration/pasarguard/health' && request.method === 'GET') {
+        return checkPasarGuardConnection(env);
+      }
 
       const db = await loadDb(env, url.hostname);
       const envUser = (env.ADMIN_USER || '').trim();
