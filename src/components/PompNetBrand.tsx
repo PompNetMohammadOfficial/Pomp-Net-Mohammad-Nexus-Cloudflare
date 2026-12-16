@@ -40,7 +40,7 @@ export const PompNetBrand: React.FC<PompNetBrandProps> = ({
   return (
     <div className={`inline-flex items-center ${dimensions.gap} select-none min-w-0`}>
       <div
-        className={`relative ${dimensions.box} bg-gradient-to-br from-[#231044] via-[#15092b] to-[#1a081b] border border-purple-400/35 flex items-center justify-center shrink-0 shadow-[0_0_26px_rgba(168,85,247,0.34),inset_0_1px_0_rgba(255,255,255,0.14)]`}
+        className={`relative ${dimensions.box} bg-gradient-to-br from-[#231044] via-[#15092b] to-[#1a081b] border border-slate-400/35 flex items-center justify-center shrink-0 shadow-[0_0_26px_rgba(168,85,247,0.34),inset_0_1px_0_rgba(255,255,255,0.14)]`}
       >
         {/* Outer expanding crimson heartbeat halo */}
         <span
@@ -50,7 +50,7 @@ export const PompNetBrand: React.FC<PompNetBrandProps> = ({
         {/* Subtle inner violet corner sheen */}
         <span
           aria-hidden="true"
-          className="absolute inset-[3px] rounded-[inherit] border border-purple-300/10 pointer-events-none"
+          className="absolute inset-[3px] rounded-[inherit] border border-slate-300/10 pointer-events-none"
         />
         {/* Animated Red Heart */}
         <svg
