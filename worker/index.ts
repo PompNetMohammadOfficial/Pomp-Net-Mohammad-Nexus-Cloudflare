@@ -821,7 +821,7 @@ function renderClientSubHtml(
 ): string {
   const status = isClientActive(db, client);
   const usedLabel = formatBytes(client.usedBytes);
-  const quotaLabel = client.quotaBytes > 0 ? formatBytes(client.quotaBytes) : 'Unlimited';
+  const quotaLabel = client.quotaBytes > 0 ? formatBytes(client.quotaBytes) : 'نامحدود';
   const pct =
     client.quotaBytes > 0 ? Math.min(100, Math.round((client.usedBytes / client.quotaBytes) * 100)) : 12;
   const expiryLabel = client.expiresAt
@@ -830,7 +830,7 @@ function renderClientSubHtml(
         month: 'short',
         day: 'numeric',
       })
-    : 'Never Expires';
+    : 'بدون انقضا';
 
   const safeName = escapeHtml(client.name);
   const safeBrand = escapeHtml(db.settings.brandName);
@@ -848,13 +848,13 @@ function renderClientSubHtml(
       return `<div class="node-row">
         <span class="node-index">#${i + 1}</span>
         <code class="node-uri">${safeUri}</code>
-        <button class="copy-btn" data-uri="${safeUri}" onclick="copyUri(this)">Copy</button>
+        <button class="copy-btn" data-uri="${safeUri}" onclick="copyUri(this)">کپی</button>
       </div>`;
     })
     .join('');
 
   return `<!doctype html>
-<html lang="en">
+<html lang="fa" dir="rtl">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -863,12 +863,12 @@ function renderClientSubHtml(
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
       font-family: system-ui, -apple-system, sans-serif;
-      background: radial-gradient(circle at top right, rgba(168, 85, 247, 0.22), transparent 45%), #080510;
-      color: #f3effc; min-height: 100vh; padding: 32px 16px;
+      background: radial-gradient(circle at top right, rgba(148, 163, 184, 0.12), transparent 45%), #07090d;
+      color: #eef1f5; min-height: 100vh; padding: 32px 16px;
     }
     .container { max-width: 780px; margin: 0 auto; }
     .card {
-      background: #120b22; border: 1px solid rgba(168, 85, 247, 0.28);
+      background: #11161d; border: 1px solid rgba(148, 163, 184, 0.22);
       border-radius: 16px; padding: 28px; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
     }
     .header { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; margin-bottom: 24px; }
@@ -876,24 +876,24 @@ function renderClientSubHtml(
     .heart { width: 28px; height: 28px; color: #ff2a4b; animation: beat 1.25s infinite ease-in-out; }
     @keyframes beat { 0%, 100% { transform: scale(1); } 18% { transform: scale(1.22); } 36% { transform: scale(1); } 54% { transform: scale(1.14); } }
     h1 { font-size: 22px; font-weight: 700; }
-    .sub-meta { font-size: 13px; color: #a799c9; margin-top: 4px; }
+    .sub-meta { font-size: 13px; color: #b8c2ce; margin-top: 4px; }
     .status { font-size: 13px; font-weight: 600; color: ${status.active ? '#4ade80' : '#f87171'}; }
     .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 14px; margin-bottom: 22px; }
-    .stat { background: #19112d; border: 1px solid rgba(168, 85, 247, 0.16); border-radius: 12px; padding: 14px; }
-    .stat-label { font-size: 12px; color: #9c8ec0; margin-bottom: 6px; }
+    .stat { background: #171c24; border: 1px solid rgba(148, 163, 184, 0.14); border-radius: 12px; padding: 14px; }
+    .stat-label { font-size: 12px; color: #aab4c0; margin-bottom: 6px; }
     .stat-value { font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; }
-    .bar-bg { height: 8px; background: #1e1538; border-radius: 999px; overflow: hidden; margin-bottom: 24px; }
-    .bar-fill { height: 100%; width: ${pct}%; background: linear-gradient(90deg, #9333ea, #c084fc, #ff2a4b); }
+    .bar-bg { height: 8px; background: #252b34; border-radius: 999px; overflow: hidden; margin-bottom: 24px; }
+    .bar-fill { height: 100%; width: ${pct}%; background: linear-gradient(90deg, #64748b, #cbd5e1, #ff2a4b); }
     .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 24px; }
-    .btn { padding: 10px 16px; border-radius: 10px; border: 1px solid rgba(168, 85, 247, 0.35); background: #1d1336; color: #f3effc; text-decoration: none; font-size: 13px; font-weight: 600; cursor: pointer; }
-    .btn-primary { background: #9333ea; border-color: #a855f7; color: #fff; }
+    .btn { padding: 10px 16px; border-radius: 10px; border: 1px solid rgba(148, 163, 184, 0.3); background: #1b222b; color: #eef1f5; text-decoration: none; font-size: 13px; font-weight: 600; cursor: pointer; }
+    .btn-primary { background: #64748b; border-color: #94a3b8; color: #fff; }
     .nodes { display: flex; flex-direction: column; gap: 10px; }
     .node-row { display: flex; align-items: center; gap: 12px; background: #0d0818; border: 1px solid rgba(168, 85, 247, 0.18); border-radius: 10px; padding: 10px 12px; }
-    .node-index { font-size: 12px; color: #c084fc; font-weight: 600; }
-    .node-uri { flex: 1; font-size: 12px; color: #c7bce2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .copy-btn { background: rgba(168, 85, 247, 0.18); border: 1px solid rgba(168, 85, 247, 0.35); color: #e9d5ff; padding: 6px 12px; border-radius: 8px; font-size: 12px; font-weight: 600; cursor: pointer; }
-    .footer { margin-top: 22px; padding-top: 16px; border-top: 1px solid rgba(168, 85, 247, 0.16); font-size: 13px; color: #a799c9; display: flex; flex-wrap: wrap; gap: 16px; }
-    .footer a { color: #d8b4fe; text-decoration: none; }
+    .node-index { font-size: 12px; color: #cbd5e1; font-weight: 600; }
+    .node-uri { flex: 1; font-size: 12px; color: #cbd5e1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .copy-btn { background: rgba(168, 85, 247, 0.18); border: 1px solid rgba(148, 163, 184, 0.3); color: #f1f5f9; padding: 6px 12px; border-radius: 8px; font-size: 12px; font-weight: 600; cursor: pointer; }
+    .footer { margin-top: 22px; padding-top: 16px; border-top: 1px solid rgba(148, 163, 184, 0.14); font-size: 13px; color: #b8c2ce; display: flex; flex-wrap: wrap; gap: 16px; }
+    .footer a { color: #ff8296; text-decoration: none; }\n    .dev-credit { flex-basis: 100%; text-align: center; padding-top: 12px; color: #cbd5e1; border-top: 1px solid rgba(148,163,184,.14); margin-top: 4px; }\n    .dev-credit strong { color: #ff536f; }
   </style>
 </head>
 <body>
@@ -906,16 +906,16 @@ function renderClientSubHtml(
           </svg>
           <div>
             <h1>${safeBrand}</h1>
-            <div class="sub-meta">Client: ${safeName} · VLESS + Trojan Cloudflare Edge</div>
+            <div class="sub-meta">کاربر: ${safeName} · درگاه ابری POMP NET MOHAMMAD</div>
           </div>
         </div>
-        <div class="status">${status.active ? 'Active Subscription' : `Inactive (${escapeHtml(status.reason)})`}</div>
+        <div class="status">${status.active ? 'اشتراک فعال' : `اشتراک غیرفعال (${escapeHtml(status.reason)})`}</div>
       </div>
       <div class="stats">
-        <div class="stat"><div class="stat-label">Traffic Used</div><div class="stat-value">${escapeHtml(usedLabel)}</div></div>
-        <div class="stat"><div class="stat-label">Traffic Limit</div><div class="stat-value">${escapeHtml(quotaLabel)}</div></div>
-        <div class="stat"><div class="stat-label">Device Limit</div><div class="stat-value">${client.maxConnections || 2} Devices</div></div>
-        <div class="stat"><div class="stat-label">Expiration</div><div class="stat-value">${escapeHtml(expiryLabel)}</div></div>
+        <div class="stat"><div class="stat-label">حجم مصرف‌شده</div><div class="stat-value">${escapeHtml(usedLabel)}</div></div>
+        <div class="stat"><div class="stat-label">سقف حجم</div><div class="stat-value">${escapeHtml(quotaLabel)}</div></div>
+        <div class="stat"><div class="stat-label">محدودیت دستگاه</div><div class="stat-value">${client.maxConnections || 2} دستگاه</div></div>
+        <div class="stat"><div class="stat-label">تاریخ انقضا</div><div class="stat-value">${escapeHtml(expiryLabel)}</div></div>
       </div>
       <div class="bar-bg"><div class="bar-fill"></div></div>
       <div class="actions">
@@ -923,13 +923,14 @@ function renderClientSubHtml(
         <a class="btn" href="${safeBaseUrl}?format=clash">Clash Meta YAML</a>
         <a class="btn" href="${safeBaseUrl}?format=singbox">sing-box JSON</a>
         <a class="btn" style="background:#229ed9;border-color:#229ed9;color:#fff;" href="https://t.me/proxy?server=${encodeURIComponent(db.settings.serverHost || 'pompnet.workers.dev')}&port=443&secret=ee${'0'.repeat(30)}1" target="_blank" rel="noreferrer">Telegram Proxy ✈️</a>
-        <button class="btn" onclick="navigator.clipboard.writeText('${safeBaseUrl}'); this.textContent='Copied';">Copy Sub URL</button>
+        <button class="btn" onclick="navigator.clipboard.writeText('${safeBaseUrl}'); this.textContent='Copied';">کپی لینک اشتراک</button>
       </div>
       <div class="nodes">${nodeBlocks}</div>
       <div class="footer">
-        <span>Channel: <a href="https://t.me/${safeChannelHandle}" target="_blank" rel="noreferrer">${safeChannel}</a></span>
-        <span>Group: <a href="https://t.me/${safeGroupHandle}" target="_blank" rel="noreferrer">${safeGroup}</a></span>
-        <span>Support: <a href="https://t.me/${safeSupportHandle}" target="_blank" rel="noreferrer">${safeSupport}</a></span>
+        <span>کانال: <a href="https://t.me/${safeChannelHandle}" target="_blank" rel="noreferrer">${safeChannel}</a></span>
+        <span>گروه: <a href="https://t.me/${safeGroupHandle}" target="_blank" rel="noreferrer">${safeGroup}</a></span>
+        <span>پشتیبانی: <a href="https://t.me/${safeSupportHandle}" target="_blank" rel="noreferrer">${safeSupport}</a></span>
+        <span class="dev-credit">کدنویسی و توسعه توسط تیم <strong>POMP NET MOHAMMAD</strong></span>
       </div>
     </div>
   </div>
