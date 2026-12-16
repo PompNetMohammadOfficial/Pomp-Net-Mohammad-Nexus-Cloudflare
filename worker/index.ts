@@ -524,6 +524,15 @@ function escapeHtml(value: string): string {
     .replaceAll("'", '&#39;');
 }
 
+function base64Utf8(value: string): string {
+  const bytes = new TextEncoder().encode(value);
+  let binary = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  }
+  return btoa(binary);
+}
+
 function formatBytes(bytes: number): string {
   if (bytes <= 0) return '0 B';
   const units = ['B', 'KB', 'MB', 'GB', 'TB'];
@@ -582,11 +591,11 @@ function buildClientUris(db: PanelDatabase, client: VpnClient, nodes: ProxyNode[
 function buildClashYaml(client: VpnClient, nodes: ProxyNode[], defaultHost: string, settings: PanelSettings): string {
   const proxies = nodes.map((node) => {
     const nodeProto = node.protocol || 'vless';
-    const safeName = `💠 POMP NET MOHAMMAD • ${nodeProto.toUpperCase()} • ${client.name} • ${node.name}`.replace(/[\r\n\"]/g, ' ').trim();
+    const safeName = `💠 POMP NET MOHAMMAD • ${nodeProto.toUpperCase()} • ${client.name} • ${node.name}`.replace(/[\r\n]/g, ' ').trim();
     const host = node.host || defaultHost;
     const sni = node.sni || defaultHost;
     const lines = [
-      `  - name: "${safeName}"`,
+      `  - name: ${JSON.stringify(safeName)}`,
       `    type: ${nodeProto}`,
       `    server: ${node.address}`,
       `    port: ${node.port}`,
@@ -1419,7 +1428,7 @@ export default {
         'Subscription-Userinfo',
         `upload=${client.uploadBytes}; download=${client.downloadBytes}; total=${client.quotaBytes}; expire=${expireUnix}`,
       );
-      headers.set('Profile-Title', `base64:${btoa(`${db.settings.brandName} · ${client.name}`)}`);
+      headers.set('Profile-Title', `base64:${base64Utf8(`💎 ${db.settings.brandName} · ${client.name}`)}`);
       headers.set('Profile-Update-Interval', '6');
 
       const format = (url.searchParams.get('format') || '').toLowerCase();
@@ -1936,7 +1945,7 @@ export default {
         };
         const rawIps = typeof body.ips === 'string' ? body.ips : '';
         const port = typeof body.port === 'number' && body.port > 0 && body.port <= 65535 ? body.port : 443;
-        const prefix = typeof body.prefix === 'string' && body.prefix.trim() ? body.prefix.trim() : 'PompNet-CF';
+        const prefix = typeof body.prefix === 'string' && body.prefix.trim() ? body.prefix.trim() : '💠 POMP NET MOHAMMAD';
         const proto: ProxyProtocol = body.protocol === 'trojan' ? 'trojan' : 'vless';
         const addresses = rawIps
           .split(/[\n,;]+/)
