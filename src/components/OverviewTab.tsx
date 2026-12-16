@@ -31,7 +31,6 @@ interface OverviewTabProps {
   clients: VpnClient[];
   logs: ActivityLogEntry[];
   t: Translations;
-  onToggleXray: () => Promise<void>;
   onNavigateTab: (
     tab: 'clients' | 'nodes' | 'tuning' | 'bot' | 'cloudflare' | 'settings' | 'readme',
   ) => void;
@@ -43,10 +42,8 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
   clients,
   logs,
   t,
-  onToggleXray,
   onNavigateTab,
 }) => {
-  const [togglingXray, setTogglingXray] = useState(false);
   const [copiedEndpoint, setCopiedEndpoint] = useState(false);
   const [hoveredDayIdx, setHoveredDayIdx] = useState<number | null>(null);
   const [edgePingMs, setEdgePingMs] = useState<number | null>(null);
@@ -100,15 +97,6 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
       ? `${totalLinePath} L ${points[points.length - 1].x} ${chartH - padY} L ${points[0].x} ${chartH - padY} Z`
       : '';
   const uploadLinePath = buildSmoothPath(points.map((p) => ({x: p.x, y: p.yUpload})));
-
-  const handleToggle = async () => {
-    setTogglingXray(true);
-    try {
-      await onToggleXray();
-    } finally {
-      setTogglingXray(false);
-    }
-  };
 
   const handleCopyEndpoint = async () => {
     const endpoint = `https://${settings.serverHost}${settings.wsPath}`;
@@ -238,23 +226,13 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
               </span>
             </button>
 
-            <button
-              type="button"
-              disabled={togglingXray}
-              onClick={handleToggle}
-              className={`inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs font-semibold transition-all cursor-pointer whitespace-nowrap shrink-0 ${
-                metrics.xrayRunning
-                  ? 'bg-emerald-500/15 border border-emerald-400/35 text-emerald-300 hover:bg-emerald-500/25'
-                  : 'bg-red-500/15 border border-red-400/35 text-red-300 hover:bg-red-500/25'
-              }`}
+            <div
+              className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs font-semibold bg-slate-500/10 border border-slate-400/25 text-slate-200 whitespace-nowrap shrink-0"
+              title="این پروژه روی Cloudflare Workers اجرا می‌شود و Xray daemon روی VPS متصل نیست"
             >
-              <Power className="w-3.5 h-3.5" />
-              {togglingXray
-                ? t.overview.updating
-                : metrics.xrayRunning
-                  ? t.overview.running
-                  : t.overview.stopped}
-            </button>
+              <Server className="w-3.5 h-3.5" />
+              Cloudflare Edge • No VPS Xray
+            </div>
 
             <button
               type="button"
