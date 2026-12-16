@@ -63,7 +63,7 @@ const INITIAL_BRAND: PublicBrandInfo = {
   telegramGroup: '@NovaTunneli',
   telegramSupport: '@NovaTunneli',
   githubUrl: 'https://github.com/PompNetMohammadOfficial/Pomp-Net-Mohammad-Nexus-Cloudflare',
-  xrayVersion: '1.8.24',
+  xrayVersion: 'Cloudflare Workers Edge Gateway',
 };
 
 export default function App() {
