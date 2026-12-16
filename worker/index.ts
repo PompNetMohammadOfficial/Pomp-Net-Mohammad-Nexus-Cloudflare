@@ -1316,7 +1316,11 @@ async function requireAuth(request: Request, env: Env): Promise<{sub: string} | 
 
 export default {
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
-    const url = new URL(request.url);
+    try {
+      const url = new URL(request.url);
+      if (url.pathname === '/health' && request.method === 'GET') {
+        return jsonResponse({ok: true, service: 'pomp-net-mohammad', timestamp: new Date().toISOString()});
+      }
     const pathname = url.pathname;
     const wsPath = sanitizeWorkerWsPath(env.WS_PATH);
 
@@ -2340,7 +2344,13 @@ export default {
       return new Response('404 Not Found', {status: 404});
     }
 
-    return servePanelAsset(request);
+      return servePanelAsset(request);
+    } catch (error) {
+      const incidentId = toHex(crypto.getRandomValues(new Uint8Array(8)));
+      const detail = error instanceof Error ? error.message : String(error);
+      console.error('[POMPNET_WORKER_EXCEPTION]', {incidentId, path: new URL(request.url).pathname, error: detail, stack: error instanceof Error ? error.stack : undefined});
+      return jsonResponse({error: 'Worker request failed', incidentId, message: 'A server-side exception was caught. Check Worker logs using this incident ID.'}, 500, {'Cache-Control': 'no-store'});
+    }
   },
 };
 
