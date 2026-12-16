@@ -430,7 +430,7 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
               </div>
             ) : (
               <div className="mb-2 flex items-center justify-between text-xs font-mono tabular-nums text-purple-300/70" dir="ltr">
-                <span>7D Peak: {maxChartGb.toFixed(1)} GB</span>
+                <span>{metrics.telemetryAvailable ? `7D Peak: ${maxChartGb.toFixed(1)} GB` : 'تاریخچهٔ هفتگی هنوز ثبت نشده'}</span>
                 <span>Hover day for breakdown</span>
               </div>
             )}
@@ -597,7 +597,7 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
                   {t.overview.uptime}
                 </dt>
                 <dd className="font-mono text-xs text-white tabular-nums" dir="ltr">
-                  {formatUptime(metrics.uptimeSeconds)}
+                  {metrics.uptimeSeconds === null ? '—' : formatUptime(metrics.uptimeSeconds)}
                 </dd>
               </div>
               <div className="py-2.5 flex items-center justify-between">
@@ -605,7 +605,7 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
                   <Cpu className="w-3.5 h-3.5 text-purple-400" />
                   {t.overview.cpuLoad}
                 </dt>
-                <dd className="font-mono text-xs text-white tabular-nums">{metrics.cpuLoadPercent}%</dd>
+                <dd className="font-mono text-xs text-white tabular-nums">{metrics.cpuLoadPercent === null ? '—' : `${metrics.cpuLoadPercent}%`}</dd>
               </div>
               <div className="py-2.5 flex items-center justify-between">
                 <dt className="text-xs text-purple-300/75 inline-flex items-center gap-2">
@@ -613,7 +613,7 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
                   {t.overview.memory}
                 </dt>
                 <dd className="font-mono text-xs text-white tabular-nums" dir="ltr">
-                  {metrics.memoryUsedMb} MB / {metrics.memoryTotalMb} MB
+                  {metrics.memoryUsedMb === null || metrics.memoryTotalMb === null ? '—' : `${metrics.memoryUsedMb} MB / ${metrics.memoryTotalMb} MB`}
                 </dd>
               </div>
               <div className="py-2.5 flex items-center justify-between">
