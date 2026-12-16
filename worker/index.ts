@@ -1596,7 +1596,7 @@ export default {
           .split(/[\s,;]+/)
           .map((s) => s.trim())
           .filter(Boolean);
-        const isAdmin = allowedAdmins.length === 0 || allowedAdmins.includes(chatId);
+        const isAdmin = allowedAdmins.length > 0 && allowedAdmins.includes(chatId);
         const allowPublic = Boolean(botCfg.allowPublicConfigCreation);
 
         const defaultHost = db.settings.serverHost || url.hostname;
@@ -1606,22 +1606,22 @@ export default {
           const subUrl = `${url.origin}/sub/${client.subToken}`;
           const uriLines =
             uris.length > 0
-              ? `\n\n⚡ <b>Ready Configs:</b>\n${uris.map((u) => `<code>${escapeHtml(u)}</code>`).join('\n\n')}`
+              ? `\n\n⚡ <b>کانفیگ‌های آماده:</b>\n${uris.map((u) => `<code>${escapeHtml(u)}</code>`).join('\n\n')}`
               : '';
           await sendTg(
             chatId,
-            `${headerTitle}\n🔗 <b>Subscription Link:</b>\n<code>${escapeHtml(subUrl)}</code>${uriLines}`,
+            `${headerTitle}\n🔗 <b>لینک اشتراک:</b>\n<code>${escapeHtml(subUrl)}</code>${uriLines}`,
           );
         };
 
         const buildStartKeyboard = () => ({
           inline_keyboard: [
-            [{text: '⚡ ساخت کانفیگ فوری | Create Config', callback_data: 'btn:create_config'}],
+            [{text: '💎 ساخت کانفیگ اختصاصی پمپ نت محمد', callback_data: 'btn:create_config'}],
             ...(isAdmin
               ? [
                   [
-                    {text: '📊 وضعیت سرور | Status', callback_data: 'btn:status'},
-                    {text: '👥 کاربران | Users', callback_data: 'btn:users'},
+                    {text: '📊 وضعیت سرویس', callback_data: 'btn:status'},
+                    {text: '👥 مدیریت کاربران', callback_data: 'btn:users'},
                   ],
                 ]
               : []),
@@ -1636,21 +1636,21 @@ export default {
           action === 'btn:create_config';
 
         if (!isAdmin && (!allowPublic || !isPublicAllowedCommand)) {
-          await sendTg(chatId, '⛔ Unauthorized chat ID. Only configured admins can run this command.');
+          await sendTg(chatId, '⛔ این شناسه اجازهٔ مدیریت ربات را ندارد. مدیر باید شناسهٔ تلگرام خود را در پنل ثبت کند.');
           return jsonResponse({ok: true});
         }
 
         if (action.startsWith('/start') || action.startsWith('/menu') || action.startsWith('/help')) {
           const cmdSummary = isAdmin
             ? [
-                '• /new &lt;name&gt; &lt;gb&gt; &lt;days&gt; — Create client + configs',
-                '• /config &lt;name&gt; — Send VLESS/Trojan configs',
-                '• /sub &lt;name&gt; — Get subscription link',
-                '• /toggle &lt;name&gt; — Enable/disable client',
-                '• /status — Live server stats',
-                '• /users — Recent clients list',
+                '• /new &lt;name&gt; &lt;gb&gt; &lt;days&gt; — ساخت کاربر و کانفیگ اختصاصی',
+                '• /config &lt;name&gt; — ارسال کانفیگ‌های VLESS و Trojan',
+                '• /sub &lt;name&gt; — دریافت لینک اشتراک',
+                '• /toggle &lt;name&gt; — فعال یا غیرفعال‌کردن کاربر',
+                '• /status — وضعیت واقعی پنل و سرویس',
+                '• /users — فهرست کاربران',
               ].join('\n')
-            : 'Tap the button below or send /new to generate your personal config.';
+            : 'به ربات رسمی POMP NET MOHAMMAD خوش آمدی. برای دریافت کانفیگ اختصاصی، دکمهٔ ساخت کانفیگ را انتخاب کن.';
           await sendTgRich(
             chatId,
             `❤️ <b>${escapeHtml(db.settings.brandName)}</b>\n${cmdSummary}`,
@@ -1667,7 +1667,7 @@ export default {
             .slice(0, 12)
             .map((c) => `• <code>${escapeHtml(c.name)}</code> — ${formatBytes(c.usedBytes)} (${isClientActive(db, c).reason})`)
             .join('\n');
-          await sendTg(chatId, `👥 <b>Clients:</b>\n${list || 'No clients yet'}`);
+          await sendTg(chatId, `👥 <b>Clients:</b>\n${list || 'هنوز کاربری ثبت نشده است.'}`);
         } else if (action === 'btn:create_config' || action.startsWith('/new')) {
           const parts = action.startsWith('/new') ? action.split(/\s+/) : [];
           const senderTag =
@@ -1711,7 +1711,7 @@ export default {
           const query = action.split(/\s+/).slice(1).join(' ').toLowerCase();
           const found = query ? db.clients.find((c) => c.name.toLowerCase().includes(query)) : db.clients[0];
           if (!found) {
-            await sendTg(chatId, '❌ Client not found.');
+            await sendTg(chatId, '❌ کاربر موردنظر پیدا نشد.');
           } else {
             await sendConfigBundle(found, `⚙️ <b>${escapeHtml(found.name)}</b>`);
           }
@@ -1719,7 +1719,7 @@ export default {
           const query = action.split(/\s+/).slice(1).join(' ').toLowerCase();
           const found = query ? db.clients.find((c) => c.name.toLowerCase().includes(query)) : db.clients[0];
           if (!found) {
-            await sendTg(chatId, '❌ Client not found.');
+            await sendTg(chatId, '❌ کاربر موردنظر پیدا نشد.');
           } else {
             await sendTg(
               chatId,
@@ -1730,7 +1730,7 @@ export default {
           const query = action.split(/\s+/).slice(1).join(' ').toLowerCase();
           const found = query ? db.clients.find((c) => c.name.toLowerCase().includes(query)) : undefined;
           if (!found) {
-            await sendTg(chatId, '❌ Specify client name: /toggle &lt;name&gt;');
+            await sendTg(chatId, '❌ نام کاربر را مشخص کن: /toggle &lt;name&gt;');
           } else {
             found.enabled = !found.enabled;
             appendLog(db, 'client', `Telegram Bot toggled "${found.name}" (${found.enabled ? 'ON' : 'OFF'})`);
