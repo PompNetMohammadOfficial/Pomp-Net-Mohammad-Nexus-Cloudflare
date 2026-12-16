@@ -2,7 +2,10 @@ import React, {useCallback, useEffect, useState} from 'react';
 import {
   Bot,
   CloudLightning,
+  Contact,
   FileText,
+  HeartHandshake,
+  Megaphone,
   Globe,
   Heart,
   Languages,
@@ -17,6 +20,7 @@ import {
 } from 'lucide-react';
 import {AnimatePresence, motion} from 'motion/react';
 import {ClientsTab} from './components/ClientsTab.tsx';
+import {AnnouncementsTab, AnnouncementSpotlight, CommunityTab, ProjectSupportTab} from './components/BrandPages.tsx';
 import {CloudflareDeployTab} from './components/CloudflareDeployTab.tsx';
 import {CommunityDock} from './components/CommunityDock.tsx';
 import {LoginScreen} from './components/LoginScreen.tsx';
@@ -48,12 +52,15 @@ type ActiveTab =
   | 'bot'
   | 'cloudflare'
   | 'settings'
-  | 'readme';
+  | 'readme'
+  | 'community'
+  | 'support'
+  | 'announcements';
 
 const INITIAL_BRAND: PublicBrandInfo = {
   brandName: 'Pomp Net Mohammad',
-  telegramChannel: '@pompnet',
-  telegramGroup: '@pompnett',
+  telegramChannel: '@NovaTunneli',
+  telegramGroup: '@NovaTunneli',
   telegramSupport: '@NovaTunneli',
   githubUrl: 'https://github.com/PompNetMohammadOfficial/Pomp-Net-Mohammad-Nexus-Cloudflare',
   xrayVersion: '1.8.24',
@@ -98,7 +105,7 @@ export default function App() {
     const p = params.get('p');
     if (p) {
       const clean = p.replace(/^\//, '') as ActiveTab;
-      if (['overview', 'clients', 'nodes', 'tuning', 'bot', 'cloudflare', 'settings', 'readme'].includes(clean)) {
+      if (['overview', 'clients', 'nodes', 'tuning', 'bot', 'cloudflare', 'settings', 'readme', 'community', 'support', 'announcements'].includes(clean)) {
         setActiveTab(clean);
       }
     }
@@ -409,6 +416,9 @@ export default function App() {
     {id: 'cloudflare', label: t.nav.cloudflare, icon: CloudLightning, simple: true},
     {id: 'settings', label: t.nav.settings, icon: Settings, simple: true},
     {id: 'readme', label: t.nav.readme, icon: FileText},
+    {id: 'community', label: 'ارتباط با ما', icon: Contact, simple: true},
+    {id: 'support', label: 'حمایت از پروژه', icon: HeartHandshake, simple: true},
+    {id: 'announcements', label: 'اطلاعیه‌ها', icon: Megaphone, simple: true},
   ];
   const navItems = panelMode === 'simple' ? allNavItems.filter((n) => n.simple) : allNavItems;
 
@@ -662,6 +672,8 @@ export default function App() {
                 exit={{opacity: 0, y: -4}}
                 transition={{duration: 0.16}}
               >
+                {activeTab === 'overview' && <AnnouncementSpotlight onOpen={() => setActiveTab('announcements')} />}
+
                 {activeTab === 'overview' && (
                   <OverviewTab
                     settings={panelData.settings}
@@ -750,6 +762,9 @@ export default function App() {
                 )}
 
                 {activeTab === 'readme' && <ReadmeTab settings={panelData.settings} />}
+                {activeTab === 'community' && <CommunityTab />}
+                {activeTab === 'support' && <ProjectSupportTab />}
+                {activeTab === 'announcements' && <AnnouncementsTab />}
               </motion.div>
             </AnimatePresence>
           ) : null}
