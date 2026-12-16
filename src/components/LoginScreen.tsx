@@ -225,7 +225,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                     type={showPassword ? 'text' : 'password'}
                     dir="ltr"
                     autoComplete={mode === 'setup' ? 'new-password' : 'current-password'}
-                    minLength={4}
+                    minLength={mode === 'setup' ? 12 : 1}
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="Enter password"
