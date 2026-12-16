@@ -712,37 +712,31 @@ function buildSingBoxJson(client: VpnClient, nodes: ProxyNode[], defaultHost: st
 function computeMetrics(): SystemMetrics {
   const totalMem = Math.round(os.totalmem() / (1024 * 1024));
   const usedMem = Math.round(process.memoryUsage().rss / (1024 * 1024));
-  const loadAvg = os.loadavg()[0] || 0.24;
+  const loadAvg = Math.max(0, os.loadavg()[0] || 0);
   const cpuCount = Math.max(1, os.cpus().length);
-  const cpuPercent = Math.min(98, Math.max(4, Math.round((loadAvg / cpuCount) * 100) || 14));
+  const cpuPercent = Math.min(100, Math.max(0, Math.round((loadAvg / cpuCount) * 100)));
 
   const activeClients = db.clients.filter((c) => isClientActive(c).active).length;
   const totalTrafficBytes = db.clients.reduce((acc, c) => acc + c.usedBytes, 0);
   const totalQuotaBytes = db.clients.reduce((acc, c) => acc + (c.quotaBytes || 0), 0);
 
-  const dayLabels = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Today'];
-  const baseGb = Math.max(8, totalTrafficBytes / 1024 ** 3 / 7);
-  const factors = [0.68, 0.84, 0.92, 0.79, 1.12, 1.24, 1.05];
-  const trafficSeries = dayLabels.map((label, idx) => ({
-    label,
-    uploadGb: Number((baseGb * factors[idx] * 0.2).toFixed(2)),
-    downloadGb: Number((baseGb * factors[idx] * 0.8).toFixed(2)),
-  }));
+
 
   return {
-    uptimeSeconds: Math.floor((Date.now() - SERVER_START_TIME) / 1000) + 86400 * 14,
+    uptimeSeconds: Math.floor((Date.now() - SERVER_START_TIME) / 1000),
     nodeVersion: process.version,
     memoryUsedMb: usedMem,
     memoryTotalMb: totalMem,
     cpuLoadPercent: cpuPercent,
-    xrayRunning: db.settings.xrayRunning && !db.settings.killSwitch,
+    xrayRunning: false,
     xrayVersion: db.settings.xrayVersion,
     activeClients,
     totalClients: db.clients.length,
     enabledNodes: db.nodes.filter((n) => n.enabled).length,
     totalTrafficBytes,
     totalQuotaBytes,
-    trafficSeries,
+    telemetryAvailable: true,
+    trafficSeries: [],
   };
 }
 
