@@ -1,5 +1,5 @@
 import React from 'react';
-import {ArrowUpRight, Github, HeartHandshake, Send, Users} from 'lucide-react';
+import {ArrowUpRight, Github, HeartHandshake, Instagram, Send, Users, Youtube} from 'lucide-react';
 import {motion} from 'motion/react';
 import type {Translations} from '../i18n/translations.ts';
 import type {PublicBrandInfo} from '../types/panel.ts';
@@ -50,6 +50,26 @@ export const CommunityDock: React.FC<CommunityDockProps> = ({brand, t}) => {
       handleTone: 'text-rose-200/95',
     },
     {
+      id: 'instagram',
+      href: 'https://instagram.com/mohammad_panel_pomp_net',
+      title: 'Instagram',
+      handle: '@mohammad_panel_pomp_net',
+      icon: Instagram,
+      glow: 'hover:border-rose-400/60 hover:shadow-[0_6px_22px_rgba(255,35,75,0.2)]',
+      iconTone: 'text-rose-300 bg-rose-500/10 border-rose-400/25',
+      handleTone: 'text-rose-200/90',
+    },
+    {
+      id: 'youtube',
+      href: 'https://youtube.com/@pompnetmohammad_m',
+      title: 'YouTube',
+      handle: '@pompnetmohammad_m',
+      icon: Youtube,
+      glow: 'hover:border-red-400/60 hover:shadow-[0_6px_22px_rgba(255,35,75,0.2)]',
+      iconTone: 'text-red-300 bg-red-500/10 border-red-400/25',
+      handleTone: 'text-red-200/90',
+    },
+    {
       id: 'github',
       href: brand.githubUrl,
       title: t.login.github,
@@ -66,7 +86,7 @@ export const CommunityDock: React.FC<CommunityDockProps> = ({brand, t}) => {
       aria-label={t.dock.title}
       className="mt-7 rounded-2xl neon-panel-surface p-2"
     >
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
         {items.map((item) => {
           const Icon = item.icon;
           return (
@@ -78,7 +98,7 @@ export const CommunityDock: React.FC<CommunityDockProps> = ({brand, t}) => {
               whileHover={{y: -2}}
               whileTap={{scale: 0.98}}
               transition={{duration: 0.14}}
-              className={`group flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl bg-[#0e071d]/90 border border-slate-500/20 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] transition-all min-w-0 ${item.glow}`}
+              className={`group flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl bg-[#11161d]/90 border border-slate-500/20 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] transition-all min-w-0 ${item.glow}`}
             >
               <div className="flex items-center gap-2.5 min-w-0">
                 <span
