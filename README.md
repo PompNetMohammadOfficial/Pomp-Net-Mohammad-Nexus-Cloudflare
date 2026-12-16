@@ -167,6 +167,17 @@ npm start
 
 ---
 
+
+
+## 🌐 آدرس عمومی رسمی و پایش سلامت
+
+- **آدرس عمومی پنل:** https://pomp-net-mohammad.mobailebartar-app179.workers.dev
+- **Health Check:** https://pomp-net-mohammad.mobailebartar-app179.workers.dev/health
+- **وضعیت استقرار:** آخرین استقرار موفق ثبت‌شده در GitHub Actions، Worker با نام `pomp-net-mohammad` را در Cloudflare منتشر کرده و همین URL را در خروجی Wrangler گزارش کرده است.
+- **بررسی سلامت:** مسیر `GET /health` در سورس Worker پیاده‌سازی شده و پاسخ JSON با فیلدهای `ok`, `service` و `timestamp` برمی‌گرداند. پاسخ زندهٔ HTTP از محیط این بررسی قابل دریافت نبود؛ بنابراین سلامت لحظه‌ای Endpoint را تأییدشده اعلام نمی‌کنیم.
+
+[باز کردن پنل عمومی](https://pomp-net-mohammad.mobailebartar-app179.workers.dev) · [بررسی Health](https://pomp-net-mohammad.mobailebartar-app179.workers.dev/health)
+
 ## 🤝 کانال‌ها و پشتیبانی رسمی
 
 <div align="center">
