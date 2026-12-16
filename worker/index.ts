@@ -2165,11 +2165,20 @@ export default {
           webhookBaseUrl?: unknown;
         };
         const newToken = typeof body.botToken === 'string' ? body.botToken.trim() : '';
+        const currentBot = db.settings.telegramBot!;
+        const requestedAdminId =
+          typeof body.adminChatId === 'string' ? body.adminChatId.trim().slice(0, 128) : currentBot.adminChatId;
+        const existingToken = await getBotToken(env);
+        if (body.enabled === true && !newToken && !existingToken) {
+          return jsonResponse({error: 'برای فعال‌سازی ربات، توکن واقعی BotFather را وارد کنید.'}, 400);
+        }
+        if (body.enabled === true && !requestedAdminId) {
+          return jsonResponse({error: 'برای مدیریت امن ربات، شناسه عددی مدیر تلگرام را ثبت کنید.'}, 400);
+        }
         if (newToken && !newToken.includes('...')) {
           await saveBotToken(env, newToken);
         }
         const activeToken = await getBotToken(env);
-        const currentBot = db.settings.telegramBot!;
         const webhookSecret = currentBot.webhookSecret || toHex(crypto.getRandomValues(new Uint8Array(12)));
         const trialQuotaGb =
           typeof body.trialQuotaGb === 'number' && Number.isFinite(body.trialQuotaGb)
