@@ -427,18 +427,18 @@ export default function App() {
   const activeTitle = allNavItems.find((n) => n.id === activeTab)?.label || t.nav.overview;
   const sidebarPosition =
     lang === 'fa'
-      ? 'lg:right-0 border-l border-purple-500/20'
-      : 'lg:left-0 border-r border-purple-500/20';
+      ? 'lg:right-0 border-l border-slate-500/20'
+      : 'lg:left-0 border-r border-slate-500/20';
   const mobileDrawerPosition =
     lang === 'fa'
-      ? 'right-0 border-l border-purple-500/25'
-      : 'left-0 border-r border-purple-500/25';
+      ? 'right-0 border-l border-slate-500/25'
+      : 'left-0 border-r border-slate-500/25';
   const mainPadding = lang === 'fa' ? 'lg:pr-68' : 'lg:pl-68';
 
   const renderSidebarContent = (isMobile = false) => (
     <>
       <div className="space-y-5">
-        <div className="space-y-3 pb-4 border-b border-purple-500/15">
+        <div className="space-y-3 pb-4 border-b border-slate-500/15">
           <div className="flex items-center justify-between gap-2" dir="ltr">
             <PompNetBrand
               brandName={panelData?.settings.brandName || brandInfo.brandName}
@@ -449,19 +449,19 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setMobileMenuOpen(false)}
-                className="p-2 rounded-xl bg-purple-950/80 border border-purple-500/25 text-purple-200 shrink-0"
+                className="p-2 rounded-xl bg-slate-950/80 border border-slate-500/25 text-slate-200 shrink-0"
                 aria-label="Close navigation menu"
               >
                 <X className="w-4 h-4" />
               </button>
             )}
           </div>
-          <div className="rounded-xl bg-[#110822]/90 border border-purple-500/15 px-3 py-2.5 space-y-1">
-            <div className="flex items-center gap-1.5 text-[11px] font-semibold text-purple-200">
+          <div className="rounded-xl bg-[#110822]/90 border border-slate-500/15 px-3 py-2.5 space-y-1">
+            <div className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-200">
               <Heart className="w-3 h-3 text-[#ff234b] fill-[#ff234b] shrink-0" />
               <span className="truncate">{t.teamBanner.badge}</span>
             </div>
-            <p className="text-[10.5px] leading-relaxed text-purple-300/65 line-clamp-2">
+            <p className="text-[10.5px] leading-relaxed text-slate-300/65 line-clamp-2">
               {t.teamBanner.quote}
             </p>
           </div>
@@ -482,19 +482,19 @@ export default function App() {
                 className={`relative w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
                   isActive
                     ? 'text-white'
-                    : 'text-purple-200/70 hover:text-white hover:bg-purple-500/10'
+                    : 'text-slate-200/70 hover:text-white hover:bg-slate-500/10'
                 }`}
               >
                 {isActive && (
                   <motion.span
                     layoutId={isMobile ? 'activeNavMobile' : 'activeNavDesktop'}
                     transition={{type: 'spring', stiffness: 420, damping: 34}}
-                    className="absolute inset-0 rounded-xl bg-gradient-to-r from-purple-600/35 via-fuchsia-600/20 to-[#ff234b]/25 border border-purple-400/40 shadow-[0_6px_22px_rgba(147,51,234,0.26),inset_0_1px_0_rgba(255,255,255,0.12)]"
+                    className="absolute inset-0 rounded-xl bg-gradient-to-r from-slate-600/35 via-red-600/20 to-[#ff234b]/25 border border-slate-400/40 shadow-[0_6px_22px_rgba(147,51,234,0.26),inset_0_1px_0_rgba(255,255,255,0.12)]"
                   />
                 )}
                 <Icon
                   className={`relative z-10 w-4 h-4 shrink-0 ${
-                    isActive ? 'text-[#ff234b]' : 'text-purple-400/80'
+                    isActive ? 'text-[#ff234b]' : 'text-slate-400/80'
                   }`}
                 />
                 <span className="relative z-10 truncate">{item.label}</span>
@@ -504,15 +504,15 @@ export default function App() {
         </nav>
       </div>
 
-      <div className="pt-4 border-t border-purple-500/15 space-y-2.5">
-        <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-[#070310] border border-purple-500/20">
+      <div className="pt-4 border-t border-slate-500/15 space-y-2.5">
+        <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-[#070310] border border-slate-500/20">
           <button
             type="button"
             onClick={() => switchPanelMode('simple')}
             className={`py-1.5 px-2 rounded-lg text-[11px] font-semibold transition-all cursor-pointer truncate ${
               panelMode === 'simple'
-                ? 'bg-purple-600/80 text-white shadow'
-                : 'text-purple-300/70 hover:text-white'
+                ? 'bg-slate-600/80 text-white shadow'
+                : 'text-slate-300/70 hover:text-white'
             }`}
           >
             {t.nav.simpleMode}
@@ -522,8 +522,8 @@ export default function App() {
             onClick={() => switchPanelMode('advanced')}
             className={`py-1.5 px-2 rounded-lg text-[11px] font-semibold transition-all cursor-pointer truncate ${
               panelMode === 'advanced'
-                ? 'bg-gradient-to-r from-purple-600 to-[#ff234b] text-white shadow'
-                : 'text-purple-300/70 hover:text-white'
+                ? 'bg-gradient-to-r from-slate-600 to-[#ff234b] text-white shadow'
+                : 'text-slate-300/70 hover:text-white'
             }`}
           >
             {t.nav.advancedMode}
@@ -537,7 +537,7 @@ export default function App() {
             setPanelData(null);
             if (isMobile) setMobileMenuOpen(false);
           }}
-          className="w-full flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl bg-[#130a26] hover:bg-red-500/15 border border-purple-500/25 hover:border-red-400/40 text-xs font-semibold text-purple-100 transition-colors cursor-pointer"
+          className="w-full flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl bg-[#130a26] hover:bg-red-500/15 border border-slate-500/25 hover:border-red-400/40 text-xs font-semibold text-slate-100 transition-colors cursor-pointer"
         >
           <LogOut className="w-4 h-4 text-[#ff4769]" />
           <span className="truncate">
@@ -591,21 +591,21 @@ export default function App() {
       {/* Main Content Shell */}
       <div className={`flex-1 ${mainPadding} flex flex-col min-w-0 relative z-10`}>
         {/* Clean Single-Row Top Bar */}
-        <header className="sticky top-0 z-20 h-14 bg-[#070310]/85 backdrop-blur-xl border-b border-purple-500/20 px-4 sm:px-8 flex items-center justify-between gap-4">
+        <header className="sticky top-0 z-20 h-14 bg-[#070310]/85 backdrop-blur-xl border-b border-slate-500/20 px-4 sm:px-8 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
               onClick={() => setMobileMenuOpen(true)}
-              className="lg:hidden p-2 rounded-xl bg-purple-950/75 border border-purple-500/25 text-purple-200 shrink-0"
+              className="lg:hidden p-2 rounded-xl bg-slate-950/75 border border-slate-500/25 text-slate-200 shrink-0"
               aria-label="Open navigation menu"
             >
               <Menu className="w-4 h-4" />
             </button>
             <div className="flex items-center gap-2 text-xs sm:text-sm font-semibold text-white min-w-0">
-              <span className="text-purple-300/75 hidden sm:inline whitespace-nowrap">
+              <span className="text-slate-300/75 hidden sm:inline whitespace-nowrap">
                 {panelData?.settings.brandName || brandInfo.brandName}
               </span>
-              <span className="text-purple-500/60 hidden sm:inline">/</span>
+              <span className="text-slate-500/60 hidden sm:inline">/</span>
               <span className="truncate">{activeTitle}</span>
             </div>
           </div>
@@ -614,7 +614,7 @@ export default function App() {
             <button
               type="button"
               onClick={() => setActiveTab('cloudflare')}
-              className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-purple-600 via-fuchsia-600/85 to-[#ff234b]/90 hover:brightness-110 text-xs font-semibold text-white shadow-[0_6px_18px_rgba(168,85,247,0.3)] transition-all whitespace-nowrap shrink-0 cursor-pointer"
+              className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-slate-600 via-red-600/85 to-[#ff234b]/90 hover:brightness-110 text-xs font-semibold text-white shadow-[0_6px_18px_rgba(168,85,247,0.3)] transition-all whitespace-nowrap shrink-0 cursor-pointer"
             >
               <Rocket className="w-3.5 h-3.5" />
               {t.nav.cloudflare}
@@ -622,7 +622,7 @@ export default function App() {
             <button
               type="button"
               onClick={toggleLang}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#130a26] hover:bg-[#1c1036] border border-purple-500/30 text-xs font-semibold text-purple-100 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#130a26] hover:bg-[#1c1036] border border-slate-500/30 text-xs font-semibold text-slate-100 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               <Languages className="w-3.5 h-3.5 text-[#ff234b]" />
               {t.switchLangLabel}
