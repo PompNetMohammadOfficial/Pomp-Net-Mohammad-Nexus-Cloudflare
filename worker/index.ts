@@ -1610,7 +1610,7 @@ export default {
               : '';
           await sendTg(
             chatId,
-            `${headerTitle}\n🔗 <b>لینک اشتراک:</b>\n<code>${escapeHtml(subUrl)}</code>${uriLines}`,
+            `💠 <b>${escapeHtml(db.settings.brandName)}</b>\n${headerTitle}\n🔗 <b>لینک اشتراک:</b>\n<code>${escapeHtml(subUrl)}</code>${uriLines}`,
           );
         };
 
