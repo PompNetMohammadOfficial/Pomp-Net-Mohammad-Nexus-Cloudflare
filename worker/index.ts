@@ -327,8 +327,6 @@ function sanitizeWorkerHost(raw: string | undefined, fallbackHostname: string): 
 
 async function createInitialDb(hostname: string, env: Env): Promise<PanelDatabase> {
   const defaultCreds = await hashPassword('admin');
-  const now = Date.now();
-  const dayMs = 24 * 60 * 60 * 1000;
   const effectiveHost = sanitizeWorkerHost(env.SERVER_HOST, hostname);
   const wsPath = sanitizeWorkerWsPath(env.WS_PATH);
   const envBotToken = (env.TELEGRAM_BOT_TOKEN || '').trim();
@@ -342,7 +340,7 @@ async function createInitialDb(hostname: string, env: Env): Promise<PanelDatabas
       isDefault: true,
     },
     settings: {
-      brandName: 'Pomp Net Mohammad',
+      brandName: 'POMP NET MOHAMMAD',
       serverHost: effectiveHost,
       inboundPort: 443,
       wsPath,
@@ -371,10 +369,10 @@ async function createInitialDb(hostname: string, env: Env): Promise<PanelDatabas
       },
       railwayMonthlyCreditUsd: 5.0,
       railwayUsedCreditUsd: 0.0,
-      telegramChannel: '@pompnet',
-      telegramGroup: '@pompnett',
+      telegramChannel: '@NovaTunneli',
+      telegramGroup: '@NovaTunneli',
       telegramSupport: '@NovaTunneli',
-      githubUrl: 'https://github.com/uxurx7rh7e7xr73uue73e8/Pomp-Net-Mohammad-Nexus-Cloudflare',
+      githubUrl: 'https://github.com/PompNetMohammadOfficial/Pomp-Net-Mohammad-Nexus-Cloudflare',
       telegramBot: {
         enabled: Boolean(envBotToken),
         botTokenSet: Boolean(envBotToken),
@@ -403,92 +401,8 @@ async function createInitialDb(hostname: string, env: Env): Promise<PanelDatabas
       xrayVersion: '1.8.24',
       xrayRunning: true,
     },
-    clients: [
-      {
-        id: 'cli_mohammad_vip',
-        name: 'Mohammad-VIP',
-        uuid: '8f4c12a0-7d3e-4b9a-9c12-4e7a8b10f301',
-        subToken: 'pompnet_vip_mohammad01',
-        enabled: true,
-        quotaBytes: 150 * 1024 ** 3,
-        usedBytes: 0,
-        uploadBytes: 0,
-        downloadBytes: 0,
-        expiresAt: new Date(now + 30 * dayMs).toISOString(),
-        maxConnections: 4,
-        createdAt: new Date(now).toISOString(),
-        lastSeenAt: null,
-        note: 'Cloudflare Worker Edge VIP Line',
-        protocol: 'both',
-      },
-      {
-        id: 'cli_novatunnel_pro',
-        name: 'NovaTunneli-Pro',
-        uuid: 'c70e5411-9a22-4f88-81e3-55d20f9b6144',
-        subToken: 'novatunneli_pro_9921',
-        enabled: true,
-        quotaBytes: 0,
-        usedBytes: 0,
-        uploadBytes: 0,
-        downloadBytes: 0,
-        expiresAt: null,
-        maxConnections: 6,
-        createdAt: new Date(now).toISOString(),
-        lastSeenAt: null,
-        note: 'Unlimited Admin Edge Tunnel',
-        protocol: 'both',
-      },
-    ],
-    nodes: [
-      {
-        id: 'node_cf_edge_443',
-        name: 'PompNet-CF-Turbo-443',
-        address: '104.16.132.229',
-        port: 443,
-        tls: true,
-        sni: effectiveHost,
-        host: effectiveHost,
-        path: wsPath,
-        transport: 'ws',
-        fingerprint: 'chrome',
-        alpn: 'h2,http/1.1',
-        enabled: true,
-        tag: 'Cloudflare',
-        protocol: 'vless',
-      },
-      {
-        id: 'node_cf_trojan_2053',
-        name: 'PompNet-Trojan-2053',
-        address: '104.17.24.18',
-        port: 2053,
-        tls: true,
-        sni: effectiveHost,
-        host: effectiveHost,
-        path: wsPath,
-        transport: 'ws',
-        fingerprint: 'firefox',
-        alpn: 'h2,http/1.1',
-        enabled: true,
-        tag: 'Cloudflare',
-        protocol: 'trojan',
-      },
-      {
-        id: 'node_cf_worker_direct',
-        name: 'PompNet-Worker-Domain',
-        address: effectiveHost,
-        port: 443,
-        tls: true,
-        sni: effectiveHost,
-        host: effectiveHost,
-        path: wsPath,
-        transport: 'ws',
-        fingerprint: 'randomized',
-        alpn: 'h2,http/1.1',
-        enabled: true,
-        tag: 'Worker',
-        protocol: 'vless',
-      },
-    ],
+    clients: [],
+    nodes: [],
     logs: [
       {
         id: 'log_cf_boot',
@@ -505,6 +419,11 @@ async function loadDb(env: Env, hostname: string): Promise<PanelDatabase> {
   if (raw) {
     try {
       const parsed = JSON.parse(raw) as PanelDatabase;
+      const demoClientIds = new Set(['cli_mohammad_vip', 'cli_novatunnel_pro']);
+      const demoNodeIds = new Set(['node_cf_edge_443', 'node_cf_trojan_2053', 'node_cf_worker_direct']);
+      parsed.clients = (Array.isArray(parsed.clients) ? parsed.clients : []).filter((item) => !demoClientIds.has(item.id));
+      parsed.nodes = (Array.isArray(parsed.nodes) ? parsed.nodes : []).filter((item) => !demoNodeIds.has(item.id));
+      if (parsed.settings?.brandName === 'Pomp Net Mohammad') parsed.settings.brandName = 'POMP NET MOHAMMAD';
       const defaults = await createInitialDb(hostname, env);
       const token = await getBotToken(env);
       const prevBot = parsed.settings?.telegramBot;
@@ -2439,6 +2358,7 @@ function renderStandaloneWorkerPanelHtml(db: PanelDatabase, env: Env, origin: st
         </div>
       </div>
       <div style="display:flex;gap:8px;align-items:center;">
+        <button id="noticeBtn" class="btn hidden" type="button" aria-controls="noticeCard" aria-expanded="false">اطلاعیه‌ها</button>
         <button id="signOutBtn" class="btn hidden" type="button">خروج</button>
       </div>
     </div>
@@ -2507,6 +2427,20 @@ function renderStandaloneWorkerPanelHtml(db: PanelDatabase, env: Env, origin: st
       </div>
     </div>
 
+    <section id="noticeCard" class="card hidden" style="border:1px solid rgba(214,170,92,.35);background:linear-gradient(145deg,rgba(214,170,92,.10),rgba(15,18,24,.94));">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+        <div><span class="muted">POMP NET MOHAMMAD · اطلاعیه رسمی</span><h2 style="font-size:20px;margin:8px 0;">از یک ایده تا تجربه‌ای مستقل و ماندگار</h2></div>
+        <span class="btn" style="pointer-events:none;">قلب تپنده پمپ نت</span>
+      </div>
+      <article style="line-height:2.05;color:var(--text,#e8e8e8);">
+        <p><strong>پمپ نت محمد</strong> مجموعه‌ای مستقل با تمرکز بر ساخت ابزارهای ارتباطی، مدیریت هوشمند سرویس‌ها و تجربه‌ای ساده، امن و قابل اتکا برای کاربران است. هدف ما فقط ساخت یک صفحه مدیریتی نیست؛ می‌خواهیم مجموعه‌ای منسجم از ابزارها ارائه کنیم که هر بخش آن با دقت طراحی، آزمایش و نگهداری شود.</p>
+        <p>در این پنل، طراحی اختصاصی، مدیریت کاربران، اشتراک‌ها، تنظیمات ارتباطی، گزارش فعالیت‌ها و ابزارهای مدیریتی در یک محیط یکپارچه گرد هم آمده‌اند. ظاهر پنل با هویت بصری اختصاصی پمپ نت ساخته می‌شود؛ در حالی که هر قابلیت باید به سرویس واقعی متصل باشد و وضعیت‌های نمایشی یا آمار ساختگی جای داده واقعی را نگیرند.</p>
+        <p>قلب تپنده این مجموعه، تعهد به شفافیت و پایداری است: هر کاربر باید وضعیت اشتراک خود را روشن ببیند، مدیر باید بتواند تغییرات را کنترل کند و هر اعلان مهم باید از همین بخش اطلاعیه‌ها قابل پیگیری باشد. قابلیت‌هایی که به اتصال یا زیرساخت بیرونی نیاز دارند، تا زمان اتصال واقعی با وضعیت روشن مشخص می‌شوند.</p>
+        <p>ما به طراحی زیبا در کنار عملکرد واقعی باور داریم؛ به همین دلیل، مسیر توسعه بر پایه امنیت حساب مدیر، نگهداری پایدار اطلاعات، مدیریت دقیق دسترسی‌ها، پشتیبان‌گیری و بهبود مستمر تجربه موبایل دنبال می‌شود.</p>
+        <p><strong>پمپ نت محمد؛ ارتباط هوشمند، مدیریت شفاف، تجربه‌ای با هویت مستقل.</strong></p>
+      </article>
+      <div class="muted" style="border-top:1px solid rgba(255,255,255,.12);padding-top:10px;">این اطلاعیه معرفی مجموعه است؛ وضعیت فنی سرویس‌ها و آمار عملیاتی فقط پس از دریافت داده معتبر نمایش داده می‌شود.</div>
+    </section>
     <div class="card links">
       <a class="link-card" href="https://t.me/${safeChannelHandle}" target="_blank" rel="noreferrer"><span>کانال تلگرام</span><span class="mono">${safeChannel}</span></a>
       <a class="link-card" href="https://t.me/${safeGroupHandle}" target="_blank" rel="noreferrer"><span>گروه همگانی</span><span class="mono">${safeGroup}</span></a>
@@ -2523,6 +2457,8 @@ function renderStandaloneWorkerPanelHtml(db: PanelDatabase, env: Env, origin: st
       var authCard = document.getElementById('authCard');
       var dashCard = document.getElementById('dashCard');
       var signOutBtn = document.getElementById('signOutBtn');
+      var noticeBtn = document.getElementById('noticeBtn');
+      var noticeCard = document.getElementById('noticeCard');
       var authErr = document.getElementById('authErr');
       var authTitle = document.getElementById('authTitle');
       var authBtn = document.getElementById('authBtn');
@@ -2589,6 +2525,7 @@ function renderStandaloneWorkerPanelHtml(db: PanelDatabase, env: Env, origin: st
           authCard.classList.add('hidden');
           dashCard.classList.remove('hidden');
           signOutBtn.classList.remove('hidden');
+          noticeBtn.classList.remove('hidden');
           document.getElementById('proxyIpInput').value = (res.data.settings && res.data.settings.proxyIp) || '';
           document.getElementById('botAdminInput').value = (res.data.settings && res.data.settings.telegramBot && res.data.settings.telegramBot.adminChatId) || '';
           renderClients(res.data.clients || []);
@@ -2639,10 +2576,19 @@ function renderStandaloneWorkerPanelHtml(db: PanelDatabase, env: Env, origin: st
         });
       };
 
+      noticeBtn.onclick = function () {
+        var open = noticeCard.classList.toggle('hidden') === false;
+        noticeBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+        noticeBtn.textContent = open ? 'بستن اطلاعیه‌ها' : 'اطلاعیه‌ها';
+      };
+
       signOutBtn.onclick = function () {
         token = '';
         dashCard.classList.add('hidden');
         signOutBtn.classList.add('hidden');
+        noticeBtn.classList.add('hidden');
+        noticeCard.classList.add('hidden');
+        noticeBtn.setAttribute('aria-expanded', 'false');
         authCard.classList.remove('hidden');
       };
     })();
