@@ -34,7 +34,10 @@ fi
 echo "3) Installing dependencies..."
 npm install
 
-echo "4) Building frontend..."
+echo "4) Type-checking frontend..."
+npm run lint
+
+echo "5) Building frontend..."
 npm run build
 
 echo "5) Finding or creating the POMPNET_KV namespace..."
@@ -85,5 +88,25 @@ PY
 
 echo "KV namespace is ready (ID: $KV_ID)."
 echo "6) Deploying Worker and static assets..."
-npx wrangler deploy
-echo "SUCCESS: Wrangler completed the deployment command."
+npx wrangler deploy 2>&1 | tee /tmp/pompnet-wrangler-deploy.log
+
+WORKER_URL=$(grep -Eo 'https://[a-zA-Z0-9.-]+\\.workers\\.dev' /tmp/pompnet-wrangler-deploy.log | tail -n1)
+if [ -z "$WORKER_URL" ]; then
+  echo "ERROR: Wrangler did not report a workers.dev URL; smoke tests cannot continue."
+  exit 1
+fi
+
+echo "7) Running public Worker smoke tests at $WORKER_URL ..."
+HEALTH_JSON=$(curl -fsS --retry 5 --retry-all-errors --retry-delay 2 "$WORKER_URL/health")
+echo "$HEALTH_JSON" | jq -e '.ok == true and .service == "pomp-net-mohammad"' >/dev/null
+
+BRAND_JSON=$(curl -fsS --retry 5 --retry-all-errors --retry-delay 2 "$WORKER_URL/api/public/brand")
+echo "$BRAND_JSON" | jq -e '.brandName == "POMP NET MOHAMMAD"' >/dev/null
+
+AUTH_JSON=$(curl -fsS --retry 5 --retry-all-errors --retry-delay 2 "$WORKER_URL/api/auth/status")
+echo "$AUTH_JSON" | jq -e 'has("needsSetup") and has("envLocked")' >/dev/null
+
+echo "HEALTH: $HEALTH_JSON"
+echo "BRAND: $(echo "$BRAND_JSON" | jq -c '{brandName, telegramChannel, telegramGroup, telegramSupport}')"
+echo "AUTH STATUS: $(echo "$AUTH_JSON" | jq -c '{needsSetup, envLocked}')"
+echo "SUCCESS: Worker deployment and public runtime smoke tests passed."
