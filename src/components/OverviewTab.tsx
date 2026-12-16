@@ -12,7 +12,6 @@ import {
   Globe,
   HardDrive,
   HeartPulse,
-  Power,
   Rocket,
   Send,
   Server,
