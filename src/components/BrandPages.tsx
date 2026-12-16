@@ -37,7 +37,7 @@ function SocialCard({href, title, handle, detail, icon: Icon, tone}: {href: stri
 
 export function CommunityTab() {
   return <div className="space-y-5">
-    <PageHeading eyebrow="OFFICIAL COMMUNITY · {BRAND}" title="ارتباط با ما" description="راه‌های ارتباطی رسمی مجموعهٔ پمپ نت محمد؛ برای پشتیبانی، اطلاع از تازه‌ترین خبرها و دنبال‌کردن آموزش‌ها از پیوندهای زیر استفاده کن." icon={Send}/>
+    <PageHeading eyebrow="OFFICIAL COMMUNITY · POMP NET MOHAMMAD" title="ارتباط با ما" description="راه‌های ارتباطی رسمی مجموعهٔ پمپ نت محمد؛ برای پشتیبانی، اطلاع از تازه‌ترین خبرها و دنبال‌کردن آموزش‌ها از پیوندهای زیر استفاده کن." icon={Send}/>
     <div dir="rtl" className="grid gap-3 sm:grid-cols-2">
       <SocialCard href={LINKS.telegram} title="تلگرام · کانال و ارتباط" handle="@NovaTunneli" detail="خبرها و ارتباط مستقیم با مجموعه" icon={Send} tone="border-sky-400/25 bg-sky-400/10 text-sky-300"/>
       <SocialCard href={LINKS.instagram} title="اینستاگرام رسمی" handle="@mohammad_panel_pomp_net" detail="معرفی پروژه و محتوای تصویری" icon={Instagram} tone="border-rose-400/25 bg-rose-400/10 text-rose-300"/>
@@ -52,7 +52,7 @@ export function CommunityTab() {
 
 export function ProjectSupportTab() {
   return <div className="space-y-5">
-    <PageHeading eyebrow="SUPPORT THE PROJECT · {BRAND}" title="حمایت از پروژه" description="پمپ نت محمد با توسعه و نگهداری ابزارهای اختصاصی ادامه پیدا می‌کند. حمایت تو می‌تواند با معرفی پروژه، گزارش دقیق ایرادها، پیشنهاد قابلیت‌های کاربردی و همراهی در جامعهٔ رسمی انجام شود." icon={HeartHandshake}/>
+    <PageHeading eyebrow="SUPPORT THE PROJECT · POMP NET MOHAMMAD" title="حمایت از پروژه" description="پمپ نت محمد با توسعه و نگهداری ابزارهای اختصاصی ادامه پیدا می‌کند. حمایت تو می‌تواند با معرفی پروژه، گزارش دقیق ایرادها، پیشنهاد قابلیت‌های کاربردی و همراهی در جامعهٔ رسمی انجام شود." icon={HeartHandshake}/>
     <div dir="rtl" className="grid gap-3 sm:grid-cols-2">
       <div className="rounded-2xl border border-[#ff234b]/25 bg-gradient-to-br from-[#211018] to-[#11161d] p-5">
         <Sparkles className="h-6 w-6 text-[#ff536f]"/>
@@ -76,7 +76,7 @@ export function ProjectSupportTab() {
 
 export function AnnouncementsTab() {
   return <div className="space-y-5">
-    <PageHeading eyebrow="OFFICIAL BULLETIN · {BRAND}" title="اطلاعیه‌های مجموعه پمپ نت محمد" description="پیام رسمی مجموعه درباره مسیر توسعه، امنیت حساب‌ها و نحوه استفاده از پنل اختصاصی." icon={Megaphone}/>
+    <PageHeading eyebrow="OFFICIAL BULLETIN · POMP NET MOHAMMAD" title="اطلاعیه‌های مجموعه پمپ نت محمد" description="پیام رسمی مجموعه درباره مسیر توسعه، امنیت حساب‌ها و نحوه استفاده از پنل اختصاصی." icon={Megaphone}/>
     <article dir="rtl" className="overflow-hidden rounded-3xl border border-[#ff234b]/20 bg-[#11161d]">
       <div className="border-b border-slate-400/10 bg-gradient-to-l from-[#32101a] via-[#1b1820] to-[#151a21] p-5 sm:p-7">
         <div className="flex flex-wrap items-center gap-2 text-[10px] font-bold text-[#ff8296]"><span className="rounded-full border border-[#ff536f]/30 bg-[#ff234b]/10 px-2.5 py-1">اطلاعیه رسمی</span><span>مجموعه POMP NET MOHAMMAD</span></div>
