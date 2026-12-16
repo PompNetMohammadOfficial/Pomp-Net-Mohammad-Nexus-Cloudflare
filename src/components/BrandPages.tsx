@@ -38,7 +38,7 @@ export function CommunityTab() {
   return <div className="space-y-5">
     <PageHeading eyebrow="OFFICIAL COMMUNITY · POMP NET MOHAMMAD" title="ارتباط با ما" description="راه‌های ارتباطی رسمی مجموعهٔ پمپ نت محمد؛ برای پشتیبانی، اطلاع از تازه‌ترین خبرها و دنبال‌کردن آموزش‌ها از پیوندهای زیر استفاده کن." icon={Send}/>
     <div dir="rtl" className="grid gap-3 sm:grid-cols-2">
-      <SocialCard href={LINKS.telegram} title="تلگرام · کانال و ارتباط" handle="@NovaTunneli" detail="خبرها و ارتباط مستقیم با مجموعه" icon={Send} tone="border-sky-400/25 bg-sky-400/10 text-sky-300"/>
+      <SocialCard href={LINKS.telegram} title="تلگرام رسمی · گپ و پشتیبانی" handle="@NovaTunneli" detail="گفت‌وگو و ارتباط مستقیم با مجموعه" icon={Send} tone="border-sky-400/25 bg-sky-400/10 text-sky-300"/>
       <SocialCard href={LINKS.instagram} title="اینستاگرام رسمی" handle="@mohammad_panel_pomp_net" detail="معرفی پروژه و محتوای تصویری" icon={Instagram} tone="border-rose-400/25 bg-rose-400/10 text-rose-300"/>
       <SocialCard href={LINKS.youtube} title="یوتیوب رسمی" handle="@pompnetmohammad_m" detail="ویدئوها و آموزش‌های مجموعه" icon={Youtube} tone="border-red-400/25 bg-red-400/10 text-red-300"/>
       <SocialCard href={LINKS.github} title="مخزن رسمی پروژه" handle="PompNetMohammadOfficial" detail="کد و تغییرات پروژه پنل" icon={Github} tone="border-slate-300/25 bg-slate-300/10 text-slate-200"/>
