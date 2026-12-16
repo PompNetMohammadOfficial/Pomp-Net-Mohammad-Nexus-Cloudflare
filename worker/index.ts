@@ -327,26 +327,6 @@ function sanitizeWorkerHost(raw: string | undefined, fallbackHostname: string): 
   return fallbackHostname || 'pompnet.workers.dev';
 }
 
-function createDefaultWorkerNodes(host: string, path: string): ProxyNode[] {
-  const base = {
-    address: host,
-    port: 443,
-    tls: true,
-    sni: host,
-    host,
-    path,
-    transport: 'ws' as const,
-    fingerprint: 'chrome' as const,
-    alpn: 'h2,http/1.1',
-    enabled: true,
-    tag: 'Worker' as const,
-  };
-  return [
-    {...base, id: 'node_pompnet_edge_vless', name: '💎 POMP NET MOHAMMAD • EDGE • VLESS', protocol: 'vless'},
-    {...base, id: 'node_pompnet_edge_trojan', name: '👑 POMP NET MOHAMMAD • EDGE • TROJAN', protocol: 'trojan'},
-  ];
-}
-
 async function createInitialDb(hostname: string, env: Env): Promise<PanelDatabase> {
   const now = Date.now();
   const bootstrapSecret = toBase64Url(crypto.getRandomValues(new Uint8Array(32)));
@@ -426,14 +406,8 @@ async function createInitialDb(hostname: string, env: Env): Promise<PanelDatabas
       xrayRunning: false,
     },
     clients: [],
-    nodes: createDefaultWorkerNodes(effectiveHost, wsPath),
+    nodes: [],
     logs: [
-      {
-        id: 'log_edge_seed_v1',
-        timestamp: new Date(now).toISOString(),
-        type: 'system',
-        message: 'POMP NET MOHAMMAD Worker Edge endpoints initialized (VLESS + Trojan).',
-      },
       {
         id: 'log_cf_boot',
         timestamp: new Date(now).toISOString(),
@@ -450,7 +424,7 @@ async function loadDb(env: Env, hostname: string): Promise<PanelDatabase> {
     try {
       const parsed = JSON.parse(raw) as PanelDatabase;
       const demoClientIds = new Set(['cli_mohammad_vip', 'cli_novatunnel_pro']);
-      const demoNodeIds = new Set(['node_cf_edge_443', 'node_cf_trojan_2053', 'node_cf_worker_direct']);
+      const demoNodeIds = new Set(['node_cf_edge_443', 'node_cf_trojan_2053', 'node_cf_worker_direct', 'node_pompnet_edge_vless', 'node_pompnet_edge_trojan']);
       parsed.clients = (Array.isArray(parsed.clients) ? parsed.clients : []).filter((item) => !demoClientIds.has(item.id));
       parsed.nodes = (Array.isArray(parsed.nodes) ? parsed.nodes : []).filter((item) => !demoNodeIds.has(item.id));
       if (parsed.settings?.brandName === 'Pomp Net Mohammad') parsed.settings.brandName = 'POMP NET MOHAMMAD';
@@ -507,17 +481,6 @@ async function loadDb(env: Env, hostname: string): Promise<PanelDatabase> {
       }
       if (!Array.isArray(parsed.logs)) parsed.logs = defaults.logs;
       if (!Array.isArray(parsed.nodes)) parsed.nodes = [];
-      const edgeSeeded = parsed.logs.some((entry) => entry.id === 'log_edge_seed_v1');
-      if (parsed.nodes.length === 0 && !edgeSeeded) {
-        parsed.nodes = createDefaultWorkerNodes(parsed.settings.serverHost || hostname, parsed.settings.wsPath);
-        parsed.logs.unshift({
-          id: 'log_edge_seed_v1',
-          timestamp: new Date().toISOString(),
-          type: 'system',
-          message: 'POMP NET MOHAMMAD Worker Edge endpoints initialized (VLESS + Trojan).',
-        });
-        await saveDb(env, parsed);
-      }
       return parsed;
     } catch {
       // fall through
