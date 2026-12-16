@@ -346,6 +346,7 @@ function createDefaultWorkerNodes(host: string, path: string): ProxyNode[] {
 }
 
 async function createInitialDb(hostname: string, env: Env): Promise<PanelDatabase> {
+  const now = Date.now();
   const bootstrapSecret = toBase64Url(crypto.getRandomValues(new Uint8Array(32)));
   const defaultCreds = await hashPassword(bootstrapSecret);
   const effectiveHost = sanitizeWorkerHost(env.SERVER_HOST, hostname);
