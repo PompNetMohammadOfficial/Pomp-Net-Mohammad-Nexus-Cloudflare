@@ -1,35 +1,99 @@
 #!/usr/bin/env bash
-set -euo pipefail
+set -Eeuo pipefail
 
 echo "=================================================="
 echo "  Pomp Net Mohammad — Cloudflare Workers Deploy   "
 echo "=================================================="
 
-if ! command -v npx >/dev/null 2>&1; then
-  echo "Error: Node.js / npx is required."
+for cmd in node npm npx curl jq; do
+  command -v "$cmd" >/dev/null 2>&1 || {
+    echo "ERROR: Required command '$cmd' is not installed."
+    exit 1
+  }
+done
+
+: "${CLOUDFLARE_API_TOKEN:?ERROR: GitHub Environment secret CLOUDFLARE_API_TOKEN is missing.}"
+: "${CLOUDFLARE_ACCOUNT_ID:?ERROR: GitHub Environment secret CLOUDFLARE_ACCOUNT_ID is missing.}"
+
+if ! [[ "$CLOUDFLARE_ACCOUNT_ID" =~ ^[a-fA-F0-9]{32}$ ]]; then
+  echo "ERROR: CLOUDFLARE_ACCOUNT_ID must be the 32-character Cloudflare Account ID."
   exit 1
 fi
 
-echo "1) Installing dependencies..."
-npm install
-
-echo "2) Building frontend SPA..."
-npm run build
-
-if grep -q "REPLACE_WITH_YOUR_KV_NAMESPACE_ID" wrangler.toml; then
-  echo "3) Creating POMPNET_KV namespace on Cloudflare..."
-  KV_OUTPUT=$(npx wrangler kv namespace create POMPNET_KV)
-  echo "$KV_OUTPUT"
-  KV_ID=$(echo "$KV_OUTPUT" | grep -oE 'id = "[a-f0-9]+"' | head -n1 | cut -d'"' -f2 || true)
-  if [ -n "$KV_ID" ]; then
-    sed -i.bak "s/REPLACE_WITH_YOUR_KV_NAMESPACE_ID/$KV_ID/g" wrangler.toml && rm -f wrangler.toml.bak
-    echo "Updated wrangler.toml with KV ID: $KV_ID"
-  else
-    echo "Please copy the generated KV id into wrangler.toml before deploying."
-    exit 1
-  fi
+echo "1) Verifying Cloudflare API token and account access..."
+WHOAMI_HTTP=$(curl -sS -o /tmp/cf-whoami.json -w '%{http_code}' \
+  -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+  "https://api.cloudflare.com/client/v4/user/tokens/verify")
+if [ "$WHOAMI_HTTP" != "200" ] || [ "$(jq -r '.success // false' /tmp/cf-whoami.json)" != "true" ]; then
+  echo "ERROR: Cloudflare rejected the API token (HTTP $WHOAMI_HTTP)."
+  jq -r '.errors[]? | "Cloudflare: " + (.code|tostring) + " — " + .message' /tmp/cf-whoami.json || true
+  echo "Create a new token with the required Workers and Workers KV permissions."
+  exit 1
 fi
 
-echo "4) Deploying Worker + Static Assets + VLESS Edge to Cloudflare..."
+echo "2) Checking access to the selected Cloudflare account..."
+ACCOUNT_HTTP=$(curl -sS -o /tmp/cf-account.json -w '%{http_code}' \
+  -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+  "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID")
+if [ "$ACCOUNT_HTTP" != "200" ] || [ "$(jq -r '.success // false' /tmp/cf-account.json)" != "true" ]; then
+  echo "ERROR: Token cannot access the supplied Account ID (HTTP $ACCOUNT_HTTP)."
+  jq -r '.errors[]? | "Cloudflare: " + (.code|tostring) + " — " + .message' /tmp/cf-account.json || true
+  exit 1
+fi
+
+echo "3) Installing dependencies..."
+npm install
+
+echo "4) Building frontend..."
+npm run build
+
+echo "5) Finding or creating the POMPNET_KV namespace..."
+KV_LIST_HTTP=$(curl -sS -o /tmp/cf-kv-list.json -w '%{http_code}' \
+  -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+  "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/storage/kv/namespaces")
+if [ "$KV_LIST_HTTP" != "200" ] || [ "$(jq -r '.success // false' /tmp/cf-kv-list.json)" != "true" ]; then
+  echo "ERROR: Cannot list Cloudflare KV namespaces (HTTP $KV_LIST_HTTP)."
+  jq -r '.errors[]? | "Cloudflare: " + (.code|tostring) + " — " + .message' /tmp/cf-kv-list.json || true
+  echo "The token needs Account > Workers KV Storage > Read and Edit."
+  exit 1
+fi
+
+KV_ID=$(jq -r '.result[]? | select(.title == "POMPNET_KV") | .id' /tmp/cf-kv-list.json | head -n1)
+if [ -z "$KV_ID" ]; then
+  echo "No existing POMPNET_KV namespace found; creating it once..."
+  CREATE_HTTP=$(curl -sS -o /tmp/cf-kv-create.json -w '%{http_code}' \
+    -X POST \
+    -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+    -H "Content-Type: application/json" \
+    --data '{"title":"POMPNET_KV"}' \
+    "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/storage/kv/namespaces")
+  if [ "$CREATE_HTTP" != "200" ] || [ "$(jq -r '.success // false' /tmp/cf-kv-create.json)" != "true" ]; then
+    echo "ERROR: Could not create POMPNET_KV (HTTP $CREATE_HTTP)."
+    jq -r '.errors[]? | "Cloudflare: " + (.code|tostring) + " — " + .message' /tmp/cf-kv-create.json || true
+    exit 1
+  fi
+  KV_ID=$(jq -r '.result.id // empty' /tmp/cf-kv-create.json)
+fi
+
+if [ -z "$KV_ID" ]; then
+  echo "ERROR: Cloudflare did not return a KV namespace ID."
+  exit 1
+fi
+
+export KV_ID
+python3 - <<'PY'
+import os, re
+from pathlib import Path
+p = Path("wrangler.toml")
+s = p.read_text()
+pattern = r'(?m)(\[\[kv_namespaces\]\]\s*\nbinding\s*=\s*"POMPNET_KV"\s*\nid\s*=\s*")[^"]+(")'
+updated, count = re.subn(pattern, lambda m: m.group(1) + os.environ["KV_ID"] + m.group(2), s, count=1)
+if count != 1:
+    raise SystemExit("ERROR: Could not safely locate the POMPNET_KV binding in wrangler.toml.")
+p.write_text(updated)
+PY
+
+echo "KV namespace is ready (ID: $KV_ID)."
+echo "6) Deploying Worker and static assets..."
 npx wrangler deploy
-echo "Done! Your Pomp Net Mohammad panel is live on Cloudflare Workers."
+echo "SUCCESS: Wrangler completed the deployment command."
