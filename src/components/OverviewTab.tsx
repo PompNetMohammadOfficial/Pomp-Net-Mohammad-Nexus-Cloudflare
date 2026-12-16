@@ -14,7 +14,6 @@ import {
   HeartPulse,
   Power,
   Rocket,
-  Send,
   Server,
   ShieldCheck,
   Terminal,
@@ -255,17 +254,6 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
                   ? t.overview.running
                   : t.overview.stopped}
             </button>
-
-            <a
-              href={`https://t.me/proxy?server=${encodeURIComponent(settings.serverHost)}&port=443&secret=ee${'0'.repeat(30)}1`}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl bg-[#ff234b]/15 hover:bg-[#ff234b]/30 border border-[#ff234b]/35 text-xs font-semibold text-[#ff8296] transition-all cursor-pointer whitespace-nowrap shrink-0"
-              title="اتصال مستقیم پروکسی تلگرام"
-            >
-              <Send className="w-3.5 h-3.5" />
-              <span>پروکسی تلگرام</span>
-            </a>
 
             <button
               type="button"
