@@ -80,13 +80,13 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
   return (
     <div
       dir={t.dir}
-      className="min-h-screen w-full bg-[#06030d] relative flex flex-col justify-between px-4 sm:px-6 py-5 overflow-hidden"
+      className="min-h-screen w-full bg-[#07090d] relative flex flex-col justify-between px-4 sm:px-6 py-5 overflow-hidden"
     >
-      {/* Precision Architectural Grid + Neon Purple & Crimson Aurora */}
+      {/* POMP NET MOHAMMAD — obsidian steel and crimson login atmosphere */}
       <div aria-hidden="true" className="pointer-events-none fixed inset-0 cyber-grid-bg opacity-80" />
       <div
         aria-hidden="true"
-        className="pointer-events-none fixed inset-0 bg-[radial-gradient(ellipse_65%_50%_at_50%_0%,rgba(147,51,234,0.28),transparent_62%),radial-gradient(circle_at_15%_85%,rgba(255,35,75,0.16),transparent_45%),radial-gradient(circle_at_85%_85%,rgba(126,34,206,0.14),transparent_45%)]"
+        className="pointer-events-none fixed inset-0 bg-[radial-gradient(ellipse_65%_50%_at_50%_0%,rgba(148,163,184,0.13),transparent_62%),radial-gradient(circle_at_15%_85%,rgba(255,35,75,0.16),transparent_45%),radial-gradient(circle_at_85%_85%,rgba(148,163,184,0.08),transparent_45%)]"
       />
 
       {/* Minimal Top Bar */}
@@ -99,7 +99,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
         <button
           type="button"
           onClick={onToggleLang}
-          className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#140b27]/90 hover:bg-[#1e1138] border border-slate-500/30 text-xs font-semibold text-slate-100 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+          className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#171b22]/90 hover:bg-[#242a33] border border-slate-500/30 text-xs font-semibold text-slate-100 transition-colors cursor-pointer whitespace-nowrap shrink-0"
         >
           <Languages className="w-4 h-4 text-[#ff234b]" />
           {t.switchLangLabel} ({lang === 'fa' ? 'EN' : 'FA'})
@@ -125,7 +125,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
           onSubmit={handleSubmit}
           className="neon-panel-surface neon-panel-glow rounded-2xl overflow-hidden"
         >
-          {/* Top Specular Crimson-Violet Light Line */}
+          {/* Signature crimson heartbeat light line */}
           <div
             aria-hidden="true"
             className="h-[2px] w-full bg-gradient-to-r from-slate-600/20 via-[#ff234b] to-slate-500/20"
@@ -174,7 +174,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                   }}
                   className={`py-2 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
                     mode === 'login'
-                      ? 'bg-slate-600/80 text-white shadow-[0_4px_14px_rgba(147,51,234,0.3)]'
+                      ? 'bg-slate-600/80 text-white shadow-[0_4px_14px_rgba(148,163,184,0.12)]'
                       : 'text-slate-200/75 hover:text-white'
                   }`}
                 >
@@ -252,7 +252,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
               type="submit"
               disabled={loading}
               whileTap={{scale: 0.99}}
-              className="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-slate-600 via-red-600 to-[#ff234b] hover:brightness-110 text-white text-sm font-semibold shadow-[0_10px_28px_rgba(168,85,247,0.42)] transition-all disabled:opacity-60 cursor-pointer"
+              className="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-slate-600 via-red-600 to-[#ff234b] hover:brightness-110 text-white text-sm font-semibold shadow-[0_10px_28px_rgba(255,35,75,0.16)] transition-all disabled:opacity-60 cursor-pointer"
             >
               {loading
                 ? t.login.submitting
@@ -268,6 +268,11 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
       <div className="relative z-10 max-w-5xl w-full mx-auto">
         <CommunityDock brand={brand} t={t} />
       </div>
+
+      <footer dir="rtl" className="relative z-10 max-w-5xl w-full mx-auto mt-5 pt-4 border-t border-slate-400/15 text-center">
+        <div className="text-xs font-semibold tracking-wide text-slate-100/85">کدنویسی و توسعه توسط تیم <span className="text-[#ff234b]">POMP NET MOHAMMAD</span></div>
+        <div className="mt-1 text-[10px] tracking-[0.18em] text-slate-400/65">PRIVATE EDGE CONTROL · BUILT WITH PRECISION</div>
+      </footer>
     </div>
   );
 };
