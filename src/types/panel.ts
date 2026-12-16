@@ -147,7 +147,8 @@ export interface SystemMetrics {
   enabledNodes: number;
   totalTrafficBytes: number;
   totalQuotaBytes: number;
-  telemetryAvailable: boolean;\n  trafficSeries: Array<{
+  telemetryAvailable: boolean;
+  trafficSeries: Array<{
     label: string;
     uploadGb: number;
     downloadGb: number;
