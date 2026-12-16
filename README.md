@@ -1,7 +1,7 @@
 <div align="center">
 
 <!-- Animated Neon Purple & Red Heartbeat Header -->
-<img src="https://capsule-render.vercel.app/api?type=waving&color=0:06030d,40:581c87,75:9333ea,100:ff234b&height=225&section=header&text=Pomp%20Net%20Mohammad&fontSize=46&fontColor=ffffff&fontAlignY=37&desc=Cloudflare%20Edge%20VLESS%20%2B%20Trojan%20Panel%20%E2%9D%A4%EF%B8%8F%20Professional%20%2B%20Nova%20Architecture&descAlignY=61&descSize=16&animation=fadeIn" alt="Pomp Net Mohammad Banner" width="100%" />
+<img src="https://capsule-render.vercel.app/api?type=waving&color=0:06030d,40:581c87,75:9333ea,100:ff234b&height=225&section=header&text=Pomp%20Net%20Mohammad&fontSize=46&fontColor=ffffff&fontAlignY=37&desc=Cloudflare%20Edge%20VLESS%20%2B%20Trojan%20Panel%20%E2%9D%A4%EF%B8%8F%20Professional%20Edge%20Gateway&descAlignY=61&descSize=16&animation=fadeIn" alt="Pomp Net Mohammad Banner" width="100%" />
 
 <p align="center">
   <img src="https://readme-typing-svg.demolab.com?font=Outfit&weight=700&size=22&duration=3000&pause=900&color=D8B4FE&center=true&vCenter=true&width=720&lines=Pomp+Net+Mohammad+%E2%9D%A4%EF%B8%8F+Professional+%2B+POMP NET MOHAMMAD+Supreme+Edge+Panel;Real+Dual+VLESS+%2B+Trojan+Proxy+on+Cloudflare+Workers;Clean+IP+Radar+Pro+%7C+Single-File+_worker.js+%7C+Fail-Safe+Bot;Universal+%2Fsub+for+v2rayNG+%7C+Hiddify+%7C+Clash+Meta+%7C+sing-box" alt="Typing SVG" />
@@ -15,10 +15,10 @@
 
 <!-- Official Community & Repository Badges -->
 <p align="center">
-  <a href="https://t.me/pompnet">
+  <a href="https://t.me/NovaTunneli">
     <img src="https://img.shields.io/badge/Telegram%20Channel-%40pompnet-9333EA?style=for-the-badge&logo=telegram&logoColor=white" alt="Telegram Channel" />
   </a>
-  <a href="https://t.me/pompnett">
+  <a href="https://t.me/NovaTunnelit">
     <img src="https://img.shields.io/badge/Telegram%20Group-%40pompnett-7E22CE?style=for-the-badge&logo=telegram&logoColor=white" alt="Telegram Group" />
   </a>
   <a href="https://t.me/NovaTunneli">
@@ -40,6 +40,8 @@
 </div>
 
 ---
+
+> **وضعیت فنی شفاف:** این مخزن یک پنل مستقل Cloudflare Workers است و به پایگاه‌داده یا API پنل Nahan متصل نیست. دو ورودی پیش‌فرض VLESS/Trojan، ورودی‌های Edge روی Worker هستند و نباید به‌عنوان VPS/Xray Node فیزیکی معرفی شوند. تست نهایی اتصال با v2rayNG و یکپارچه‌سازی با PasarGuard/Nahan باید جداگانه انجام و تأیید شود. تا پیش از آن، اتصال VPN و همگام‌سازی با پنل‌های دیگر «تأییدنشده» محسوب می‌شود.
 
 ## ❤️ معرفی پنل قدرتمند Pomp Net Mohammad (ترکیب حرفه‌ای + POMP NET MOHAMMAD)
 
@@ -184,8 +186,8 @@ npm start
 
 | بستر ارتباطی | شناسه / آدرس | موضوع |
 | :---: | :---: | :--- |
-| **کانال رسمی تلگرام** | [@pompnet](https://t.me/pompnet) | انتشار آخرین نسخه‌ها، آی‌پی‌های تمیز و اخبار مهم |
-| **گروه گفتگو و تبادل نظر** | [@pompnett](https://t.me/pompnett) | گزارش سرعت، راهنمایی و حل مشکلات کاربران |
+| **کانال رسمی تلگرام** | [@NovaTunneli](https://t.me/NovaTunneli) | انتشار آخرین نسخه‌ها، آی‌پی‌های تمیز و اخبار مهم |
+| **گروه گفتگو و تبادل نظر** | [@NovaTunnelit](https://t.me/NovaTunnelit) | گزارش سرعت، راهنمایی و حل مشکلات کاربران |
 | **پشتیبانی مستقیم ادمین** | [@NovaTunneli](https://t.me/NovaTunneli) | ارتباط مستقیم با **پمپ نت محمد** |
 | **مخزن رسمی گیت‌هاب** | [Pomp-Net-Mohammad-Nexus-Cloudflare](https://github.com/PompNetMohammadOfficial/Pomp-Net-Mohammad-Nexus-Cloudflare) | سورس‌کد کامل، گزارش باگ و مشارکت |
 
