@@ -24,7 +24,7 @@
   <a href="https://t.me/NovaTunneli">
     <img src="https://img.shields.io/badge/Admin%20Support-%40NovaTunneli-FF234B?style=for-the-badge&logo=telegram&logoColor=white" alt="Telegram Support" />
   </a>
-  <a href="https://github.com/uxurx7rh7e7xr73uue73e8/Pomp-Net-Mohammad-Nexus-Cloudflare">
+  <a href="https://github.com/PompNetMohammadOfficial/Pomp-Net-Mohammad-Nexus-Cloudflare">
     <img src="https://img.shields.io/badge/GitHub-Source%20Code-140A26?style=for-the-badge&logo=github&logoColor=D8B4FE" alt="GitHub Repository" />
   </a>
 </p>
@@ -98,11 +98,13 @@
 
 ## 🚀 روش‌های نصب و راه‌اندازی (Deployment Guide)
 
-### روش اول · دیپلوی مستقیم با یک کلیک از داخل پنل (سریع‌ترین)
-1. وارد تب **«دیپلوی روی کلودفلر»** در پنل شوید.
-2. توکن **Cloudflare API Token** خود (با دسترسی‌های *Workers Scripts* و *KV Storage*) را وارد کنید.
-3. نام کاربری و رمز عبور دلخواه برای پنل و توکن ربات تلگرام خود را تعیین کنید.
-4. روی دکمه **شروع استقرار روی کلودفلر** کلیک کنید. پنل به‌طور خودکار فضای KV را ساخته، فایل‌ها را آپلود کرده و آدرس دامنه‌ی لایو شما را تحویل می‌دهد.
+### روش اول · استقرار خودکار پیشنهادی از GitHub Actions
+1. مخزن رسمی را باز کنید و وارد **Settings → Secrets and variables → Actions** شوید.
+2. دو Secret با نام‌های `CLOUDFLARE_API_TOKEN` و `CLOUDFLARE_ACCOUNT_ID` تنظیم کنید؛ مقدار واقعی را فقط در GitHub ثبت کنید و هرگز داخل README یا کد قرار ندهید.
+3. هر بار که به شاخهٔ `main` تغییر ثبت شود، Workflow فایل `deploy-cloudflare.yml` فضای KV را پیدا/ایجاد می‌کند، شناسهٔ واقعی را در محیط موقت Build قرار می‌دهد و Worker را منتشر می‌کند.
+4. نتیجه را از زبانهٔ **Actions** و Workflow با نام **Deploy Pomp Net Mohammad to Cloudflare Workers** بررسی کنید.
+
+> نکتهٔ امنیتی: استقرار مستقیم از Cloudflare Workers Builds که فقط `npx wrangler deploy` اجرا می‌کند، با شناسهٔ جایگزین KV در `wrangler.toml` کار نمی‌کند. برای این مخزن از GitHub Actions استفاده کنید یا پیش از Deploy دستی شناسهٔ واقعی KV را در تنظیمات محلی Wrangler قرار دهید.
 
 ### روش دوم · خروجی تک‌فایل `_worker.js` (بدون نیاز به نصب هیچ ابزاری)
 1. در پنل به بخش **«کد تک‌فایل `_worker.js`»** بروید و روی **دانلود فایل `_worker.js`** کلیک کنید.
@@ -113,7 +115,7 @@
 ### روش سوم · استقرار خودکار از طریق Wrangler CLI
 ```bash
 # کلون مخزن رسمی شما
-git clone https://github.com/uxurx7rh7e7xr73uue73e8/Pomp-Net-Mohammad-Nexus-Cloudflare
+git clone https://github.com/PompNetMohammadOfficial/Pomp-Net-Mohammad-Nexus-Cloudflare
 cd Pomp-Net-Mohammad-Nexus-Cloudflare
 
 # نصب وابستگی‌ها و لاگین در کلودفلر
@@ -128,7 +130,7 @@ npx wrangler deploy
 
 ### روش چهارم · اجرای خودمیزبان روی سرور مجازی یا Railway (Node.js)
 ```bash
-git clone https://github.com/uxurx7rh7e7xr73uue73e8/Pomp-Net-Mohammad-Nexus-Cloudflare
+git clone https://github.com/PompNetMohammadOfficial/Pomp-Net-Mohammad-Nexus-Cloudflare
 cd Pomp-Net-Mohammad-Nexus-Cloudflare
 npm install
 npm run build
@@ -174,7 +176,7 @@ npm start
 | **کانال رسمی تلگرام** | [@pompnet](https://t.me/pompnet) | انتشار آخرین نسخه‌ها، آی‌پی‌های تمیز و اخبار مهم |
 | **گروه گفتگو و تبادل نظر** | [@pompnett](https://t.me/pompnett) | گزارش سرعت، راهنمایی و حل مشکلات کاربران |
 | **پشتیبانی مستقیم ادمین** | [@NovaTunneli](https://t.me/NovaTunneli) | ارتباط مستقیم با **پمپ نت محمد** |
-| **مخزن رسمی گیت‌هاب** | [Pomp-Net-Mohammad-Nexus-Cloudflare](https://github.com/uxurx7rh7e7xr73uue73e8/Pomp-Net-Mohammad-Nexus-Cloudflare) | سورس‌کد کامل، گزارش باگ و مشارکت |
+| **مخزن رسمی گیت‌هاب** | [Pomp-Net-Mohammad-Nexus-Cloudflare](https://github.com/PompNetMohammadOfficial/Pomp-Net-Mohammad-Nexus-Cloudflare) | سورس‌کد کامل، گزارش باگ و مشارکت |
 
 <br />
 
