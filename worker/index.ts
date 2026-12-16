@@ -326,7 +326,8 @@ function sanitizeWorkerHost(raw: string | undefined, fallbackHostname: string): 
 }
 
 async function createInitialDb(hostname: string, env: Env): Promise<PanelDatabase> {
-  const bootstrapSecret = toBase64Url(crypto.getRandomValues(new Uint8Array(32)));\n  const defaultCreds = await hashPassword(bootstrapSecret);
+  const bootstrapSecret = toBase64Url(crypto.getRandomValues(new Uint8Array(32)));
+  const defaultCreds = await hashPassword(bootstrapSecret);
   const effectiveHost = sanitizeWorkerHost(env.SERVER_HOST, hostname);
   const wsPath = sanitizeWorkerWsPath(env.WS_PATH);
   const envBotToken = (env.TELEGRAM_BOT_TOKEN || '').trim();
