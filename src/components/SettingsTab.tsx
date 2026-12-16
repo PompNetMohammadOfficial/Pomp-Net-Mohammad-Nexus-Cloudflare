@@ -1,5 +1,5 @@
 import React, {useState} from 'react';
-import {Download, KeyRound, Save, ShieldAlert, Sliders} from 'lucide-react';
+import {CheckCircle2, Download, KeyRound, RefreshCw, Save, Server, ShieldAlert, Sliders, XCircle} from 'lucide-react';
 import type {Translations} from '../i18n/translations.ts';
 import type {PanelSettings} from '../types/panel.ts';
 
@@ -42,6 +42,36 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
   const [credError, setCredError] = useState('');
   const [credSuccess, setCredSuccess] = useState('');
   const [savingCreds, setSavingCreds] = useState(false);
+
+  const [pasarGuardState, setPasarGuardState] = useState<'idle' | 'checking' | 'connected' | 'failed'>('idle');
+  const [pasarGuardMessage, setPasarGuardMessage] = useState('');
+
+  const handlePasarGuardCheck = async () => {
+    setPasarGuardState('checking');
+    setPasarGuardMessage('');
+    try {
+      const res = await fetch('/api/integration/pasarguard/health', {
+        headers: {Authorization: `Bearer ${authToken}`},
+      });
+      const data = (await res.json()) as {connected?: boolean; reason?: string; latencyMs?: number};
+      if (res.ok && data.connected) {
+        setPasarGuardState('connected');
+        setPasarGuardMessage(`اتصال برقرار است · ${data.latencyMs ?? 0} ms`);
+      } else {
+        setPasarGuardState('failed');
+        const messages: Record<string, string> = {
+          missing_configuration: 'کلید API در Cloudflare هنوز ثبت نشده است.',
+          api_key_rejected_or_permission_missing: 'کلید API نامعتبر است یا دسترسی system/read ندارد.',
+          upstream_unreachable_or_timeout: 'سرور PasarGuard از Worker قابل دسترسی نیست.',
+          https_public_base_url_required: 'آدرس عمومی HTTPS برای PasarGuard معتبر نیست.',
+        };
+        setPasarGuardMessage(messages[data.reason || ''] || `اتصال ناموفق · ${data.reason || res.status}`);
+      }
+    } catch {
+      setPasarGuardState('failed');
+      setPasarGuardMessage('خطا در بررسی ارتباط با PasarGuard.');
+    }
+  };
 
   const handleSettingsSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -128,6 +158,40 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      <section className="lg:col-span-12 neon-panel-surface rounded-2xl p-5 sm:p-6 space-y-3">
+        <div className="flex items-center justify-between gap-3 flex-wrap">
+          <div className="flex items-center gap-3">
+            <Server className="w-5 h-5 text-[#ff234b]" />
+            <div>
+              <h2 className="text-sm font-bold text-white">اتصال واقعی به PasarGuard</h2>
+              <p className="text-xs text-slate-300/70">ارتباط امن Worker با API پنل و دریافت وضعیت سرور</p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={handlePasarGuardCheck}
+            disabled={pasarGuardState === 'checking'}
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-slate-700 hover:bg-slate-600 border border-slate-400/20 text-xs font-semibold text-white disabled:opacity-60"
+          >
+            <RefreshCw className={`w-4 h-4 ${pasarGuardState === 'checking' ? 'animate-spin' : ''}`} />
+            تست اتصال
+          </button>
+        </div>
+        <div className="flex items-center gap-2 text-xs">
+          {pasarGuardState === 'connected' ? (
+            <><CheckCircle2 className="w-4 h-4 text-emerald-400" /><span className="text-emerald-300">{pasarGuardMessage}</span></>
+          ) : pasarGuardState === 'failed' ? (
+            <><XCircle className="w-4 h-4 text-rose-400" /><span className="text-rose-300">{pasarGuardMessage}</span></>
+          ) : pasarGuardState === 'checking' ? (
+            <span className="text-slate-300">در حال بررسی ارتباط...</span>
+          ) : (
+            <span className="text-slate-300/70">وضعیت اتصال هنوز بررسی نشده است.</span>
+          )}
+        </div>
+        <p className="text-[11px] leading-5 text-slate-400/80">
+          کلید API فقط باید به‌صورت Secret در تنظیمات Worker ذخیره شود؛ آن را در این پنل یا گفت‌وگو وارد نکن.
+        </p>
+      </section>
       <form
         onSubmit={handleSettingsSubmit}
         className="lg:col-span-7 neon-panel-surface rounded-2xl p-6 space-y-5"
