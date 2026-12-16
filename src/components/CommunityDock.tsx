@@ -1,5 +1,5 @@
 import React from 'react';
-import {ArrowUpRight, Github, HeartHandshake, Instagram, Send, Users, Youtube} from 'lucide-react';
+import {ArrowUpRight, Github, Instagram, Send, Youtube} from 'lucide-react';
 import {motion} from 'motion/react';
 import type {Translations} from '../i18n/translations.ts';
 import type {PublicBrandInfo} from '../types/panel.ts';
@@ -22,32 +22,12 @@ export const CommunityDock: React.FC<CommunityDockProps> = ({brand, t}) => {
     {
       id: 'channel',
       href: telegramUrl(brand.telegramChannel),
-      title: t.login.channel,
+      title: 'گپ و ارتباط در تلگرام',
       handle: brand.telegramChannel,
       icon: Send,
       glow: 'hover:border-slate-400/60 hover:shadow-[0_6px_22px_rgba(168,85,247,0.28)]',
       iconTone: 'text-slate-300 bg-slate-500/15 border-slate-400/25',
       handleTone: 'text-slate-200/90',
-    },
-    {
-      id: 'group',
-      href: telegramUrl(brand.telegramGroup),
-      title: t.login.group,
-      handle: brand.telegramGroup,
-      icon: Users,
-      glow: 'hover:border-violet-400/60 hover:shadow-[0_6px_22px_rgba(139,92,246,0.28)]',
-      iconTone: 'text-violet-300 bg-violet-500/15 border-violet-400/25',
-      handleTone: 'text-violet-200/90',
-    },
-    {
-      id: 'support',
-      href: telegramUrl(brand.telegramSupport),
-      title: t.login.support,
-      handle: brand.telegramSupport,
-      icon: HeartHandshake,
-      glow: 'border-[#ff234b]/30 hover:border-[#ff4769]/80 hover:shadow-[0_6px_22px_rgba(255,35,75,0.3)]',
-      iconTone: 'text-[#ff4769] bg-[#ff234b]/15 border-[#ff234b]/30',
-      handleTone: 'text-rose-200/95',
     },
     {
       id: 'instagram',
@@ -86,7 +66,7 @@ export const CommunityDock: React.FC<CommunityDockProps> = ({brand, t}) => {
       aria-label={t.dock.title}
       className="mt-7 rounded-2xl neon-panel-surface p-2"
     >
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
         {items.map((item) => {
           const Icon = item.icon;
           return (
