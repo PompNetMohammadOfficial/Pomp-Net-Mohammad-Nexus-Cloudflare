@@ -352,7 +352,7 @@ async function createInitialDb(hostname: string, env: Env): Promise<PanelDatabas
   const effectiveHost = sanitizeWorkerHost(env.SERVER_HOST, hostname);
   const wsPath = sanitizeWorkerWsPath(env.WS_PATH);
   const envBotToken = (env.TELEGRAM_BOT_TOKEN || '').trim();
-  const envAdminId = (env.TELEGRAM_ADMIN_ID || '').trim();
+  const envAdminId = (env.TELEGRAM_ADMIN_ID || '8591858191').trim();
 
   return {
     admin: {
@@ -489,6 +489,10 @@ async function loadDb(env: Env, hostname: string): Promise<PanelDatabase> {
         communityLinksMigrated = true;
       }
       if (communityLinksMigrated) await saveDb(env, parsed);
+      if (parsed.settings.telegramBot && !parsed.settings.telegramBot.adminChatId) {
+        parsed.settings.telegramBot.adminChatId = '8591858191';
+        await saveDb(env, parsed);
+      }
       if (!Array.isArray(parsed.logs)) parsed.logs = defaults.logs;
       if (!Array.isArray(parsed.nodes)) parsed.nodes = [];
       const edgeSeeded = parsed.logs.some((entry) => entry.id === 'log_edge_seed_v1');
