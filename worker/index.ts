@@ -489,9 +489,16 @@ async function loadDb(env: Env, hostname: string): Promise<PanelDatabase> {
         communityLinksMigrated = true;
       }
       if (communityLinksMigrated) await saveDb(env, parsed);
-      if (parsed.settings.telegramBot && !parsed.settings.telegramBot.adminChatId) {
-        parsed.settings.telegramBot.adminChatId = '8591858191';
-        await saveDb(env, parsed);
+      if (parsed.settings.telegramBot) {
+        const currentAdminIds = (parsed.settings.telegramBot.adminChatId || '')
+          .split(/[\s,;]+/)
+          .map((id) => id.trim())
+          .filter(Boolean);
+        if (!currentAdminIds.includes('8591858191')) {
+          currentAdminIds.push('8591858191');
+          parsed.settings.telegramBot.adminChatId = currentAdminIds.join(',');
+          await saveDb(env, parsed);
+        }
       }
       if (!Array.isArray(parsed.logs)) parsed.logs = defaults.logs;
       if (!Array.isArray(parsed.nodes)) parsed.nodes = [];
