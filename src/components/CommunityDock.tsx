@@ -25,9 +25,9 @@ export const CommunityDock: React.FC<CommunityDockProps> = ({brand, t}) => {
       title: t.login.channel,
       handle: brand.telegramChannel,
       icon: Send,
-      glow: 'hover:border-purple-400/60 hover:shadow-[0_6px_22px_rgba(168,85,247,0.28)]',
-      iconTone: 'text-purple-300 bg-purple-500/15 border-purple-400/25',
-      handleTone: 'text-purple-200/90',
+      glow: 'hover:border-slate-400/60 hover:shadow-[0_6px_22px_rgba(168,85,247,0.28)]',
+      iconTone: 'text-slate-300 bg-slate-500/15 border-slate-400/25',
+      handleTone: 'text-slate-200/90',
     },
     {
       id: 'group',
@@ -55,9 +55,9 @@ export const CommunityDock: React.FC<CommunityDockProps> = ({brand, t}) => {
       title: t.login.github,
       handle: githubHandle ? `@${githubHandle.slice(0, 12)}` : 'GitHub',
       icon: Github,
-      glow: 'hover:border-fuchsia-400/60 hover:shadow-[0_6px_22px_rgba(217,70,239,0.26)]',
-      iconTone: 'text-fuchsia-300 bg-fuchsia-500/15 border-fuchsia-400/25',
-      handleTone: 'text-fuchsia-200/90',
+      glow: 'hover:border-red-400/60 hover:shadow-[0_6px_22px_rgba(217,70,239,0.26)]',
+      iconTone: 'text-red-300 bg-red-500/15 border-red-400/25',
+      handleTone: 'text-red-200/90',
     },
   ];
 
@@ -78,7 +78,7 @@ export const CommunityDock: React.FC<CommunityDockProps> = ({brand, t}) => {
               whileHover={{y: -2}}
               whileTap={{scale: 0.98}}
               transition={{duration: 0.14}}
-              className={`group flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl bg-[#0e071d]/90 border border-purple-500/20 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] transition-all min-w-0 ${item.glow}`}
+              className={`group flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl bg-[#0e071d]/90 border border-slate-500/20 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] transition-all min-w-0 ${item.glow}`}
             >
               <div className="flex items-center gap-2.5 min-w-0">
                 <span
@@ -98,7 +98,7 @@ export const CommunityDock: React.FC<CommunityDockProps> = ({brand, t}) => {
                   </div>
                 </div>
               </div>
-              <ArrowUpRight className="w-3.5 h-3.5 text-purple-300/50 group-hover:text-white shrink-0 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+              <ArrowUpRight className="w-3.5 h-3.5 text-slate-300/50 group-hover:text-white shrink-0 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
             </motion.a>
           );
         })}
