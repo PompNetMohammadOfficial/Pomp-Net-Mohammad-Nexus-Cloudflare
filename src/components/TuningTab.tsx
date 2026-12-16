@@ -187,7 +187,7 @@ export const TuningTab: React.FC<TuningTabProps> = ({settings, t, onSaveTuning})
             <Sparkles className="w-5 h-5 text-[#ff234b] shrink-0" />
             <div>
               <h2 className="text-base font-bold text-white">{t.tuning.title}</h2>
-              <p className="text-xs text-purple-300/75 mt-0.5">{t.tuning.sub}</p>
+              <p className="text-xs text-slate-300/75 mt-0.5">{t.tuning.sub}</p>
             </div>
           </div>
           <div className="flex items-center gap-3">
@@ -195,7 +195,7 @@ export const TuningTab: React.FC<TuningTabProps> = ({settings, t, onSaveTuning})
             <button
               type="submit"
               disabled={saving}
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-purple-600 to-[#ff234b] hover:brightness-110 text-white text-xs font-semibold transition-all disabled:opacity-60 cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-slate-600 to-[#ff234b] hover:brightness-110 text-white text-xs font-semibold transition-all disabled:opacity-60 cursor-pointer whitespace-nowrap"
             >
               <Save className="w-4 h-4" />
               {t.tuning.saveBtn}
@@ -204,13 +204,13 @@ export const TuningTab: React.FC<TuningTabProps> = ({settings, t, onSaveTuning})
         </div>
 
         {/* One-Click Speed & Anti-Ban Presets */}
-        <div className="pt-3 border-t border-purple-500/20">
-          <div className="text-xs font-semibold text-purple-200/85 mb-2.5">{t.tuning.presetsTitle}</div>
+        <div className="pt-3 border-t border-slate-500/20">
+          <div className="text-xs font-semibold text-slate-200/85 mb-2.5">{t.tuning.presetsTitle}</div>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <button
               type="button"
               onClick={() => applyPreset('speed')}
-              className="flex items-center gap-2.5 px-4 py-3 rounded-xl bg-[#0a0614] hover:bg-purple-600/20 border border-purple-500/30 text-xs font-semibold text-white transition-colors cursor-pointer"
+              className="flex items-center gap-2.5 px-4 py-3 rounded-xl bg-[#0a0614] hover:bg-slate-600/20 border border-slate-500/30 text-xs font-semibold text-white transition-colors cursor-pointer"
             >
               <Zap className="w-4 h-4 text-amber-400 shrink-0" />
               <span>{t.tuning.presetSpeed}</span>
@@ -226,18 +226,18 @@ export const TuningTab: React.FC<TuningTabProps> = ({settings, t, onSaveTuning})
             <button
               type="button"
               onClick={() => applyPreset('stealth')}
-              className="flex items-center gap-2.5 px-4 py-3 rounded-xl bg-[#0a0614] hover:bg-purple-600/20 border border-purple-500/30 text-xs font-semibold text-white transition-colors cursor-pointer"
+              className="flex items-center gap-2.5 px-4 py-3 rounded-xl bg-[#0a0614] hover:bg-slate-600/20 border border-slate-500/30 text-xs font-semibold text-white transition-colors cursor-pointer"
             >
-              <Flame className="w-4 h-4 text-purple-400 shrink-0" />
+              <Flame className="w-4 h-4 text-slate-400 shrink-0" />
               <span>{t.tuning.presetStealth}</span>
             </button>
           </div>
         </div>
 
         {/* Zeus Iranian Operator Profiles */}
-        <div className="pt-3 border-t border-purple-500/20">
+        <div className="pt-3 border-t border-slate-500/20">
           <div className="flex items-center justify-between mb-2.5">
-            <div className="text-xs font-semibold text-purple-200/85">
+            <div className="text-xs font-semibold text-slate-200/85">
               پروفایل‌های هوشمند اپراتورهای ایران (Zeus Operator Presets)
             </div>
             <span className="text-[10px] text-[#ff234b] font-mono">1-Click Optimize</span>
@@ -260,7 +260,7 @@ export const TuningTab: React.FC<TuningTabProps> = ({settings, t, onSaveTuning})
             <button
               type="button"
               onClick={() => applyPreset('rightel')}
-              className="flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl bg-[#090512] hover:bg-purple-500/20 border border-purple-500/30 text-xs font-semibold text-purple-200 transition-colors cursor-pointer"
+              className="flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl bg-[#090512] hover:bg-slate-500/20 border border-slate-500/30 text-xs font-semibold text-slate-200 transition-colors cursor-pointer"
             >
               <span>رایتل (RighTel)</span>
             </button>
@@ -278,31 +278,31 @@ export const TuningTab: React.FC<TuningTabProps> = ({settings, t, onSaveTuning})
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Fragment & 0-RTT Acceleration */}
         <div className="lg:col-span-6 neon-panel-surface rounded-2xl p-6 space-y-4">
-          <div className="flex items-center gap-2.5 border-b border-purple-500/20 pb-3">
-            <Wifi className="w-5 h-5 text-purple-400" />
+          <div className="flex items-center gap-2.5 border-b border-slate-500/20 pb-3">
+            <Wifi className="w-5 h-5 text-slate-400" />
             <div>
               <h3 className="text-base font-bold text-white">{t.tuning.fragmentTitle}</h3>
-              <p className="text-xs text-purple-300/70">{t.tuning.fragmentSub}</p>
+              <p className="text-xs text-slate-300/70">{t.tuning.fragmentSub}</p>
             </div>
           </div>
 
-          <label className="flex items-center justify-between p-3.5 rounded-xl bg-[#0a0614] border border-purple-500/25 cursor-pointer">
-            <span className="text-xs font-medium text-purple-100">{t.tuning.enableFragment}</span>
+          <label className="flex items-center justify-between p-3.5 rounded-xl bg-[#0a0614] border border-slate-500/25 cursor-pointer">
+            <span className="text-xs font-medium text-slate-100">{t.tuning.enableFragment}</span>
             <input
               type="checkbox"
               checked={fragEnabled}
               onChange={(e) => setFragEnabled(e.target.checked)}
-              className="w-4 h-4 accent-purple-500"
+              className="w-4 h-4 accent-slate-500"
             />
           </label>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
-              <label className="block text-xs text-purple-200/80 mb-1.5">{t.tuning.packets}</label>
+              <label className="block text-xs text-slate-200/80 mb-1.5">{t.tuning.packets}</label>
               <select
                 value={fragPackets}
                 onChange={(e) => setFragPackets(e.target.value)}
-                className="w-full px-3 py-2.5 rounded-xl bg-[#090512] border border-purple-500/30 text-xs font-mono text-white"
+                className="w-full px-3 py-2.5 rounded-xl bg-[#090512] border border-slate-500/30 text-xs font-mono text-white"
               >
                 <option value="tlshello">tlshello</option>
                 <option value="1-3">1-3</option>
@@ -310,56 +310,56 @@ export const TuningTab: React.FC<TuningTabProps> = ({settings, t, onSaveTuning})
               </select>
             </div>
             <div>
-              <label className="block text-xs text-purple-200/80 mb-1.5">{t.tuning.length}</label>
+              <label className="block text-xs text-slate-200/80 mb-1.5">{t.tuning.length}</label>
               <input
                 type="text"
                 dir="ltr"
                 value={fragLength}
                 onChange={(e) => setFragLength(e.target.value)}
-                className="w-full px-3 py-2.5 rounded-xl bg-[#090512] border border-purple-500/30 text-xs font-mono text-white"
+                className="w-full px-3 py-2.5 rounded-xl bg-[#090512] border border-slate-500/30 text-xs font-mono text-white"
               />
             </div>
             <div>
-              <label className="block text-xs text-purple-200/80 mb-1.5">{t.tuning.interval}</label>
+              <label className="block text-xs text-slate-200/80 mb-1.5">{t.tuning.interval}</label>
               <input
                 type="text"
                 dir="ltr"
                 value={fragInterval}
                 onChange={(e) => setFragInterval(e.target.value)}
-                className="w-full px-3 py-2.5 rounded-xl bg-[#090512] border border-purple-500/30 text-xs font-mono text-white"
+                className="w-full px-3 py-2.5 rounded-xl bg-[#090512] border border-slate-500/30 text-xs font-mono text-white"
               />
             </div>
           </div>
 
-          <label className="flex items-start justify-between gap-3 p-3.5 rounded-xl bg-[#0a0614] border border-purple-500/25 cursor-pointer">
+          <label className="flex items-start justify-between gap-3 p-3.5 rounded-xl bg-[#0a0614] border border-slate-500/25 cursor-pointer">
             <div>
-              <div className="text-xs font-semibold text-purple-100">{t.tuning.wsEarlyData}</div>
-              <div className="text-[11px] text-purple-300/70 mt-0.5">{t.tuning.wsEarlyDataDesc}</div>
+              <div className="text-xs font-semibold text-slate-100">{t.tuning.wsEarlyData}</div>
+              <div className="text-[11px] text-slate-300/70 mt-0.5">{t.tuning.wsEarlyDataDesc}</div>
             </div>
             <input
               type="checkbox"
               checked={wsEarlyData}
               onChange={(e) => setWsEarlyData(e.target.checked)}
-              className="mt-1 w-4 h-4 accent-purple-500 shrink-0"
+              className="mt-1 w-4 h-4 accent-slate-500 shrink-0"
             />
           </label>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
-            <label className="flex items-center justify-between p-3 rounded-xl bg-[#0a0614] border border-purple-500/20 cursor-pointer">
-              <span className="text-xs text-purple-100">{t.tuning.muxEnabled}</span>
+            <label className="flex items-center justify-between p-3 rounded-xl bg-[#0a0614] border border-slate-500/20 cursor-pointer">
+              <span className="text-xs text-slate-100">{t.tuning.muxEnabled}</span>
               <input
                 type="checkbox"
                 checked={muxEnabled}
                 onChange={(e) => setMuxEnabled(e.target.checked)}
-                className="w-4 h-4 accent-purple-500"
+                className="w-4 h-4 accent-slate-500"
               />
             </label>
             <div>
-              <label className="block text-xs text-purple-200/80 mb-1">{t.tuning.defaultFingerprint}</label>
+              <label className="block text-xs text-slate-200/80 mb-1">{t.tuning.defaultFingerprint}</label>
               <select
                 value={defaultFingerprint}
                 onChange={(e) => setDefaultFingerprint(e.target.value as TlsFingerprint)}
-                className="w-full px-3 py-2.5 rounded-xl bg-[#090512] border border-purple-500/30 text-xs font-mono text-white"
+                className="w-full px-3 py-2.5 rounded-xl bg-[#090512] border border-slate-500/30 text-xs font-mono text-white"
               >
                 <option value="chrome">chrome (Recommended)</option>
                 <option value="randomized">randomized (Anti-Ban)</option>
@@ -373,46 +373,46 @@ export const TuningTab: React.FC<TuningTabProps> = ({settings, t, onSaveTuning})
 
         {/* Routing, DNS & WARP + ProxyIP Pool */}
         <div className="lg:col-span-6 neon-panel-surface rounded-2xl p-6 space-y-4">
-          <div className="flex items-center gap-2.5 border-b border-purple-500/20 pb-3">
-            <Globe2 className="w-5 h-5 text-purple-400" />
+          <div className="flex items-center gap-2.5 border-b border-slate-500/20 pb-3">
+            <Globe2 className="w-5 h-5 text-slate-400" />
             <div>
               <h3 className="text-base font-bold text-white">{t.tuning.routingTitle}</h3>
-              <p className="text-xs text-purple-300/70">{t.tuning.routingSub}</p>
+              <p className="text-xs text-slate-300/70">{t.tuning.routingSub}</p>
             </div>
           </div>
 
           <div>
-            <label className="block text-xs text-purple-200/80 mb-1.5">{t.tuning.remoteDns}</label>
+            <label className="block text-xs text-slate-200/80 mb-1.5">{t.tuning.remoteDns}</label>
             <input
               type="text"
               value={remoteDns}
               onChange={(e) => setRemoteDns(e.target.value)}
               dir="ltr"
-              className="w-full px-3.5 py-2.5 rounded-xl bg-[#090512] border border-purple-500/30 text-xs font-mono text-white"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-[#090512] border border-slate-500/30 text-xs font-mono text-white"
             />
           </div>
 
           <div>
-            <label className="block text-xs text-purple-200/80 mb-1.5">{t.tuning.proxyIpPool}</label>
+            <label className="block text-xs text-slate-200/80 mb-1.5">{t.tuning.proxyIpPool}</label>
             <input
               type="text"
               value={proxyIpPool}
               onChange={(e) => setProxyIpPool(e.target.value)}
               dir="ltr"
               placeholder="cdn.xn--b6gac.eu.org, workers.cloudflare.cyou"
-              className="w-full px-3.5 py-2.5 rounded-xl bg-[#090512] border border-purple-500/30 text-xs font-mono text-white"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-[#090512] border border-slate-500/30 text-xs font-mono text-white"
             />
           </div>
 
           <div>
             <div className="flex items-center justify-between mb-1.5">
-              <label className="block text-xs text-purple-200/80">{t.tuning.egressRegion}</label>
-              <span className="text-[10px] text-purple-400 font-mono">Zeus Engine</span>
+              <label className="block text-xs text-slate-200/80">{t.tuning.egressRegion}</label>
+              <span className="text-[10px] text-slate-400 font-mono">Zeus Engine</span>
             </div>
             <select
               value={egressRegion}
               onChange={(e) => setEgressRegion(e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-xl bg-[#090512] border border-purple-500/30 text-xs text-white"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-[#090512] border border-slate-500/30 text-xs text-white"
             >
               <option value="auto">Auto Anycast (Fastest Edge / سریع‌ترین لبه)</option>
               <option value="fra">Frankfurt, Germany (FRA) - فرانکفورت آلمان</option>
@@ -424,49 +424,49 @@ export const TuningTab: React.FC<TuningTabProps> = ({settings, t, onSaveTuning})
               <option value="lax">Los Angeles, USA (LAX) - لوس آنجلس آمریکا</option>
               <option value="zrh">Zurich, Switzerland (ZRH) - زوریخ سوئیس</option>
             </select>
-            <p className="text-[11px] text-purple-300/60 mt-1">{t.tuning.egressRegionDesc}</p>
+            <p className="text-[11px] text-slate-300/60 mt-1">{t.tuning.egressRegionDesc}</p>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <label className="flex items-center justify-between p-3 rounded-xl bg-[#0a0614] border border-purple-500/20 cursor-pointer">
-              <span className="text-xs text-purple-100">{t.tuning.bypassIran}</span>
+            <label className="flex items-center justify-between p-3 rounded-xl bg-[#0a0614] border border-slate-500/20 cursor-pointer">
+              <span className="text-xs text-slate-100">{t.tuning.bypassIran}</span>
               <input
                 type="checkbox"
                 checked={bypassIran}
                 onChange={(e) => setBypassIran(e.target.checked)}
-                className="w-4 h-4 accent-purple-500"
+                className="w-4 h-4 accent-slate-500"
               />
             </label>
-            <label className="flex items-center justify-between p-3 rounded-xl bg-[#0a0614] border border-purple-500/20 cursor-pointer">
-              <span className="text-xs text-purple-100">{t.tuning.blockAds}</span>
+            <label className="flex items-center justify-between p-3 rounded-xl bg-[#0a0614] border border-slate-500/20 cursor-pointer">
+              <span className="text-xs text-slate-100">{t.tuning.blockAds}</span>
               <input
                 type="checkbox"
                 checked={blockAds}
                 onChange={(e) => setBlockAds(e.target.checked)}
-                className="w-4 h-4 accent-purple-500"
+                className="w-4 h-4 accent-slate-500"
               />
             </label>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
-            <label className="flex items-center justify-between p-3 rounded-xl bg-[#0a0614] border border-purple-500/20 cursor-pointer">
-              <span className="text-xs text-purple-100">{t.tuning.warpEnable}</span>
+            <label className="flex items-center justify-between p-3 rounded-xl bg-[#0a0614] border border-slate-500/20 cursor-pointer">
+              <span className="text-xs text-slate-100">{t.tuning.warpEnable}</span>
               <input
                 type="checkbox"
                 checked={warpEnabled}
                 onChange={(e) => setWarpEnabled(e.target.checked)}
-                className="w-4 h-4 accent-purple-500"
+                className="w-4 h-4 accent-slate-500"
               />
             </label>
             <div>
-              <label className="block text-xs text-purple-200/80 mb-1">{t.tuning.warpKey}</label>
+              <label className="block text-xs text-slate-200/80 mb-1">{t.tuning.warpKey}</label>
               <input
                 type="text"
                 value={warpLicenseKey}
                 onChange={(e) => setWarpLicenseKey(e.target.value)}
                 dir="ltr"
                 placeholder="xxxxxxxx-xxxxxxxx-xxxxxxxx"
-                className="w-full px-3 py-2.5 rounded-xl bg-[#090512] border border-purple-500/30 text-xs font-mono text-white"
+                className="w-full px-3 py-2.5 rounded-xl bg-[#090512] border border-slate-500/30 text-xs font-mono text-white"
               />
             </div>
           </div>
@@ -475,17 +475,17 @@ export const TuningTab: React.FC<TuningTabProps> = ({settings, t, onSaveTuning})
 
       {/* Camouflage, Protocols & Kill Switch */}
       <div className="neon-panel-surface rounded-2xl p-6 space-y-5">
-        <div className="flex items-center gap-2.5 border-b border-purple-500/20 pb-3">
+        <div className="flex items-center gap-2.5 border-b border-slate-500/20 pb-3">
           <Shield className="w-5 h-5 text-[#ff234b]" />
           <div>
             <h3 className="text-base font-bold text-white">{t.tuning.camouflageTitle}</h3>
-            <p className="text-xs text-purple-300/70">{t.tuning.camouflageSub}</p>
+            <p className="text-xs text-slate-300/70">{t.tuning.camouflageSub}</p>
           </div>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-center">
           <div>
-            <label className="block text-xs text-purple-200/80 mb-1.5">
+            <label className="block text-xs text-slate-200/80 mb-1.5">
               {t.tuning.camouflageUrl}
             </label>
             <input
@@ -493,21 +493,21 @@ export const TuningTab: React.FC<TuningTabProps> = ({settings, t, onSaveTuning})
               value={camouflageUrl}
               onChange={(e) => setCamouflageUrl(e.target.value)}
               dir="ltr"
-              className="w-full px-3.5 py-2.5 rounded-xl bg-[#090512] border border-purple-500/30 text-xs font-mono text-white"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-[#090512] border border-slate-500/30 text-xs font-mono text-white"
             />
           </div>
 
           <div className="flex items-center gap-4 pt-4">
-            <label className="inline-flex items-center gap-2 text-xs font-medium text-purple-100 cursor-pointer">
+            <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-100 cursor-pointer">
               <input
                 type="checkbox"
                 checked={enableVless}
                 onChange={(e) => setEnableVless(e.target.checked)}
-                className="w-4 h-4 accent-purple-500"
+                className="w-4 h-4 accent-slate-500"
               />
               VLESS Engine
             </label>
-            <label className="inline-flex items-center gap-2 text-xs font-medium text-purple-100 cursor-pointer">
+            <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-100 cursor-pointer">
               <input
                 type="checkbox"
                 checked={enableTrojan}
@@ -522,7 +522,7 @@ export const TuningTab: React.FC<TuningTabProps> = ({settings, t, onSaveTuning})
             className={`flex items-start gap-3 p-3.5 rounded-xl border transition-colors cursor-pointer ${
               killSwitch
                 ? 'bg-red-500/15 border-[#ff234b] text-red-100'
-                : 'bg-[#0a0614] border-purple-500/25 text-purple-100'
+                : 'bg-[#0a0614] border-slate-500/25 text-slate-100'
             }`}
           >
             <input
@@ -544,20 +544,20 @@ export const TuningTab: React.FC<TuningTabProps> = ({settings, t, onSaveTuning})
 
       {/* Chain Proxy / Upstream Relay */}
       <div className="neon-panel-surface rounded-2xl p-6 space-y-5">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-purple-500/20 pb-3">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-500/20 pb-3">
           <div className="flex items-center gap-2.5">
-            <ArrowLeftRight className="w-5 h-5 text-purple-400" />
+            <ArrowLeftRight className="w-5 h-5 text-slate-400" />
             <div>
               <h3 className="text-base font-bold text-white">{t.tuning.chainTitle}</h3>
-              <p className="text-xs text-purple-300/70">{t.tuning.chainSub}</p>
+              <p className="text-xs text-slate-300/70">{t.tuning.chainSub}</p>
             </div>
           </div>
-          <label className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#0a0614] border border-purple-500/25 text-xs font-semibold text-purple-100 cursor-pointer">
+          <label className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#0a0614] border border-slate-500/25 text-xs font-semibold text-slate-100 cursor-pointer">
             <input
               type="checkbox"
               checked={chainEnabled}
               onChange={(e) => setChainEnabled(e.target.checked)}
-              className="w-4 h-4 accent-purple-500"
+              className="w-4 h-4 accent-slate-500"
             />
             {t.tuning.chainEnabled}
           </label>
@@ -565,29 +565,29 @@ export const TuningTab: React.FC<TuningTabProps> = ({settings, t, onSaveTuning})
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
           <div>
-            <label className="block text-xs text-purple-200/80 mb-1.5">{t.tuning.chainType}</label>
+            <label className="block text-xs text-slate-200/80 mb-1.5">{t.tuning.chainType}</label>
             <select
               value={chainType}
               onChange={(e) => setChainType(e.target.value === 'http' ? 'http' : 'socks5')}
-              className="w-full px-3 py-2.5 rounded-xl bg-[#090512] border border-purple-500/30 text-xs font-mono text-white"
+              className="w-full px-3 py-2.5 rounded-xl bg-[#090512] border border-slate-500/30 text-xs font-mono text-white"
             >
               <option value="socks5">SOCKS5</option>
               <option value="http">HTTP</option>
             </select>
           </div>
           <div className="lg:col-span-2">
-            <label className="block text-xs text-purple-200/80 mb-1.5">{t.tuning.chainServer}</label>
+            <label className="block text-xs text-slate-200/80 mb-1.5">{t.tuning.chainServer}</label>
             <input
               type="text"
               dir="ltr"
               value={chainServer}
               onChange={(e) => setChainServer(e.target.value)}
               placeholder="127.0.0.1 or relay.example.com"
-              className="w-full px-3.5 py-2.5 rounded-xl bg-[#090512] border border-purple-500/30 text-xs font-mono text-white"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-[#090512] border border-slate-500/30 text-xs font-mono text-white"
             />
           </div>
           <div>
-            <label className="block text-xs text-purple-200/80 mb-1.5">{t.tuning.chainPort}</label>
+            <label className="block text-xs text-slate-200/80 mb-1.5">{t.tuning.chainPort}</label>
             <input
               type="number"
               min={1}
@@ -595,24 +595,24 @@ export const TuningTab: React.FC<TuningTabProps> = ({settings, t, onSaveTuning})
               dir="ltr"
               value={chainPort}
               onChange={(e) => setChainPort(e.target.value)}
-              className="w-full px-3 py-2.5 rounded-xl bg-[#090512] border border-purple-500/30 text-xs font-mono text-white"
+              className="w-full px-3 py-2.5 rounded-xl bg-[#090512] border border-slate-500/30 text-xs font-mono text-white"
             />
           </div>
           <div>
-            <label className="block text-xs text-purple-200/80 mb-1.5">{t.tuning.chainUser}</label>
+            <label className="block text-xs text-slate-200/80 mb-1.5">{t.tuning.chainUser}</label>
             <input
               type="text"
               dir="ltr"
               value={chainUser}
               onChange={(e) => setChainUser(e.target.value)}
               placeholder="Optional"
-              className="w-full px-3 py-2.5 rounded-xl bg-[#090512] border border-purple-500/30 text-xs font-mono text-white"
+              className="w-full px-3 py-2.5 rounded-xl bg-[#090512] border border-slate-500/30 text-xs font-mono text-white"
             />
           </div>
         </div>
 
         <div className="max-w-sm">
-          <label className="block text-xs text-purple-200/80 mb-1.5">{t.tuning.chainPass}</label>
+          <label className="block text-xs text-slate-200/80 mb-1.5">{t.tuning.chainPass}</label>
           <input
             type="password"
             dir="ltr"
@@ -620,7 +620,7 @@ export const TuningTab: React.FC<TuningTabProps> = ({settings, t, onSaveTuning})
             value={chainPass}
             onChange={(e) => setChainPass(e.target.value)}
             placeholder="Optional"
-            className="w-full px-3.5 py-2.5 rounded-xl bg-[#090512] border border-purple-500/30 text-xs font-mono text-white"
+            className="w-full px-3.5 py-2.5 rounded-xl bg-[#090512] border border-slate-500/30 text-xs font-mono text-white"
           />
         </div>
       </div>
