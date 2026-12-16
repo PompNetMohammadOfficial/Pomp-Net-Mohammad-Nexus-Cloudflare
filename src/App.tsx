@@ -456,7 +456,7 @@ export default function App() {
               </button>
             )}
           </div>
-          <div className="rounded-xl bg-[#110822]/90 border border-slate-500/15 px-3 py-2.5 space-y-1">
+          <div className="rounded-xl bg-[#11161d]/90 border border-slate-500/15 px-3 py-2.5 space-y-1">
             <div className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-200">
               <Heart className="w-3 h-3 text-[#ff234b] fill-[#ff234b] shrink-0" />
               <span className="truncate">{t.teamBanner.badge}</span>
@@ -489,7 +489,7 @@ export default function App() {
                   <motion.span
                     layoutId={isMobile ? 'activeNavMobile' : 'activeNavDesktop'}
                     transition={{type: 'spring', stiffness: 420, damping: 34}}
-                    className="absolute inset-0 rounded-xl bg-gradient-to-r from-slate-600/35 via-red-600/20 to-[#ff234b]/25 border border-slate-400/40 shadow-[0_6px_22px_rgba(147,51,234,0.26),inset_0_1px_0_rgba(255,255,255,0.12)]"
+                    className="absolute inset-0 rounded-xl bg-gradient-to-r from-slate-600/35 via-red-600/20 to-[#ff234b]/25 border border-slate-400/40 shadow-[0_6px_22px_rgba(148,163,184,0.12),inset_0_1px_0_rgba(255,255,255,0.12)]"
                   />
                 )}
                 <Icon
@@ -505,7 +505,7 @@ export default function App() {
       </div>
 
       <div className="pt-4 border-t border-slate-500/15 space-y-2.5">
-        <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-[#070310] border border-slate-500/20">
+        <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-[#090d12] border border-slate-500/20">
           <button
             type="button"
             onClick={() => switchPanelMode('simple')}
@@ -537,7 +537,7 @@ export default function App() {
             setPanelData(null);
             if (isMobile) setMobileMenuOpen(false);
           }}
-          className="w-full flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl bg-[#130a26] hover:bg-red-500/15 border border-slate-500/25 hover:border-red-400/40 text-xs font-semibold text-slate-100 transition-colors cursor-pointer"
+          className="w-full flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl bg-[#171c24] hover:bg-red-500/15 border border-slate-500/25 hover:border-red-400/40 text-xs font-semibold text-slate-100 transition-colors cursor-pointer"
         >
           <LogOut className="w-4 h-4 text-[#ff4769]" />
           <span className="truncate">
@@ -549,12 +549,12 @@ export default function App() {
   );
 
   return (
-    <div dir={t.dir} className="min-h-screen bg-[#06030d] text-slate-100 flex">
+    <div dir={t.dir} className="min-h-screen bg-[#07090d] text-slate-100 flex">
       {/* Precision Architectural Grid + Ambient Neon Purple & Crimson Glow */}
       <div aria-hidden="true" className="pointer-events-none fixed inset-0 cyber-grid-bg opacity-70" />
       <div
         aria-hidden="true"
-        className="pointer-events-none fixed inset-0 bg-[radial-gradient(ellipse_at_top_right,rgba(147,51,234,0.18),transparent_50%),radial-gradient(circle_at_bottom_left,rgba(255,35,75,0.1),transparent_44%)]"
+        className="pointer-events-none fixed inset-0 bg-[radial-gradient(ellipse_at_top_right,rgba(148,163,184,0.08),transparent_50%),radial-gradient(circle_at_bottom_left,rgba(255,35,75,0.1),transparent_44%)]"
       />
 
       {/* Desktop Sidebar */}
@@ -591,7 +591,7 @@ export default function App() {
       {/* Main Content Shell */}
       <div className={`flex-1 ${mainPadding} flex flex-col min-w-0 relative z-10`}>
         {/* Clean Single-Row Top Bar */}
-        <header className="sticky top-0 z-20 h-14 bg-[#070310]/85 backdrop-blur-xl border-b border-slate-500/20 px-4 sm:px-8 flex items-center justify-between gap-4">
+        <header className="sticky top-0 z-20 h-14 bg-[#090d12]/85 backdrop-blur-xl border-b border-slate-500/20 px-4 sm:px-8 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
@@ -614,7 +614,7 @@ export default function App() {
             <button
               type="button"
               onClick={() => setActiveTab('cloudflare')}
-              className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-slate-600 via-red-600/85 to-[#ff234b]/90 hover:brightness-110 text-xs font-semibold text-white shadow-[0_6px_18px_rgba(168,85,247,0.3)] transition-all whitespace-nowrap shrink-0 cursor-pointer"
+              className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-slate-600 via-red-600/85 to-[#ff234b]/90 hover:brightness-110 text-xs font-semibold text-white shadow-[0_6px_18px_rgba(255,35,75,0.14)] transition-all whitespace-nowrap shrink-0 cursor-pointer"
             >
               <Rocket className="w-3.5 h-3.5" />
               {t.nav.cloudflare}
@@ -622,7 +622,7 @@ export default function App() {
             <button
               type="button"
               onClick={toggleLang}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#130a26] hover:bg-[#1c1036] border border-slate-500/30 text-xs font-semibold text-slate-100 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#171c24] hover:bg-[#242b35] border border-slate-500/30 text-xs font-semibold text-slate-100 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               <Languages className="w-3.5 h-3.5 text-[#ff234b]" />
               {t.switchLangLabel}
@@ -755,6 +755,11 @@ export default function App() {
           ) : null}
 
           <CommunityDock brand={panelData?.settings || brandInfo} t={t} />
+
+          <footer dir="rtl" className="mt-8 pt-5 border-t border-slate-400/15 text-center">
+            <div className="text-xs font-semibold text-slate-100/85">کدنویسی و توسعه توسط تیم <span className="text-[#ff234b]">POMP NET MOHAMMAD</span></div>
+            <div className="mt-1 text-[10px] tracking-[0.18em] text-slate-400/60">POMP NET MOHAMMAD · EDGE MANAGEMENT</div>
+          </footer>
         </main>
       </div>
 
