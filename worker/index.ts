@@ -1305,6 +1305,12 @@ export default {
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     try {
       const url = new URL(request.url);
+      if (
+        env.ASSETS &&
+        (url.pathname.startsWith('/assets/') || url.pathname === '/favicon.ico')
+      ) {
+        return env.ASSETS.fetch(request);
+      }
       if (url.pathname === '/health' && request.method === 'GET') {
         return jsonResponse({ok: true, service: 'pomp-net-mohammad', timestamp: new Date().toISOString()});
       }
