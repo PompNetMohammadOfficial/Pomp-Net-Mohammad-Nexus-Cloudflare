@@ -199,7 +199,7 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
               <button
                 type="button"
                 onClick={handleCopyEndpoint}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#140a28]/90 hover:bg-[#1e103b] border border-slate-500/30 text-[11px] font-mono text-slate-200 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#11161d]/90 hover:bg-[#222a34] border border-slate-500/30 text-[11px] font-mono text-slate-200 transition-colors cursor-pointer whitespace-nowrap shrink-0"
                 dir="ltr"
               >
                 {copiedEndpoint ? (
@@ -226,7 +226,7 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
               type="button"
               disabled={pingingEdge}
               onClick={handleEdgePing}
-              className="inline-flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl bg-[#140a28]/90 hover:bg-[#1e103b] border border-slate-500/30 text-xs font-semibold text-slate-100 transition-all cursor-pointer whitespace-nowrap shrink-0"
+              className="inline-flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl bg-[#11161d]/90 hover:bg-[#222a34] border border-slate-500/30 text-xs font-semibold text-slate-100 transition-all cursor-pointer whitespace-nowrap shrink-0"
             >
               <Gauge className={`w-3.5 h-3.5 text-slate-300 ${pingingEdge ? 'animate-spin' : ''}`} />
               <span>
@@ -260,7 +260,7 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
               href={`https://t.me/proxy?server=${encodeURIComponent(settings.serverHost)}&port=443&secret=ee${'0'.repeat(30)}1`}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl bg-[#229ed9]/15 hover:bg-[#229ed9]/30 border border-[#229ed9]/35 text-xs font-semibold text-[#54c4ff] transition-all cursor-pointer whitespace-nowrap shrink-0"
+              className="inline-flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl bg-[#ff234b]/15 hover:bg-[#ff234b]/30 border border-[#ff234b]/35 text-xs font-semibold text-[#ff8296] transition-all cursor-pointer whitespace-nowrap shrink-0"
               title="اتصال مستقیم پروکسی تلگرام"
             >
               <Send className="w-3.5 h-3.5" />
@@ -270,7 +270,7 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
             <button
               type="button"
               onClick={() => onNavigateTab('cloudflare')}
-              className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-slate-600 via-red-600 to-[#ff234b] hover:brightness-110 text-white text-xs font-bold shadow-[0_8px_24px_rgba(168,85,247,0.38)] transition-all cursor-pointer whitespace-nowrap shrink-0"
+              className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-slate-600 via-red-600 to-[#ff234b] hover:brightness-110 text-white text-xs font-bold shadow-[0_8px_24px_rgba(255,35,75,0.22)] transition-all cursor-pointer whitespace-nowrap shrink-0"
             >
               <Rocket className="w-3.5 h-3.5" />
               {t.nav.cloudflare}
@@ -419,7 +419,7 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
           </div>
 
           {/* Interactive Dual-Series SVG Area Telemetry Chart */}
-          <div className="relative rounded-xl bg-[#070311]/75 border border-slate-500/15 p-3 sm:p-4">
+          <div className="relative rounded-xl bg-[#090d12]/75 border border-slate-500/15 p-3 sm:p-4">
             {inspectedPoint ? (
               <div className="mb-2 flex items-center justify-between text-xs font-mono tabular-nums text-slate-100" dir="ltr">
                 <span className="font-semibold text-white">{inspectedPoint.day.label}</span>
@@ -443,13 +443,13 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
             >
               <defs>
                 <linearGradient id={`area-dl-${svgUid}`} x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#a855f7" stopOpacity="0.48" />
-                  <stop offset="65%" stopColor="#7e22ce" stopOpacity="0.14" />
-                  <stop offset="100%" stopColor="#070311" stopOpacity="0" />
+                  <stop offset="0%" stopColor="#94a3b8" stopOpacity="0.48" />
+                  <stop offset="65%" stopColor="#64748b" stopOpacity="0.14" />
+                  <stop offset="100%" stopColor="#090d12" stopOpacity="0" />
                 </linearGradient>
                 <linearGradient id={`stroke-dl-${svgUid}`} x1="0" y1="0" x2="1" y2="0">
-                  <stop offset="0%" stopColor="#c084fc" />
-                  <stop offset="50%" stopColor="#a855f7" />
+                  <stop offset="0%" stopColor="#e2e8f0" />
+                  <stop offset="50%" stopColor="#94a3b8" />
                   <stop offset="100%" stopColor="#f43f5e" />
                 </linearGradient>
               </defs>
@@ -464,7 +464,7 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
                     y1={gy}
                     x2={chartW - padX}
                     y2={gy}
-                    stroke="rgba(168, 85, 247, 0.14)"
+                    stroke="rgba(148, 163, 184, 0.14)"
                     strokeDasharray="3 4"
                   />
                 );
@@ -523,8 +523,8 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
                       cx={pt.x}
                       cy={pt.yTotal}
                       r={isHovered ? 5.5 : 3.5}
-                      fill="#c084fc"
-                      stroke="#070311"
+                      fill="#e2e8f0"
+                      stroke="#090d12"
                       strokeWidth="2"
                     />
                     <circle
@@ -532,7 +532,7 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
                       cy={pt.yUpload}
                       r={isHovered ? 4.5 : 2.8}
                       fill="#ff234b"
-                      stroke="#070311"
+                      stroke="#090d12"
                       strokeWidth="1.5"
                     />
                   </g>
@@ -584,7 +584,7 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
               <button
                 type="button"
                 onClick={() => onNavigateTab('bot')}
-                className="px-3 py-1.5 rounded-xl bg-[#160d2b] hover:bg-[#20133c] border border-slate-500/25 text-xs font-semibold text-slate-100 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                className="px-3 py-1.5 rounded-xl bg-[#121820] hover:bg-[#1b222b] border border-slate-500/25 text-xs font-semibold text-slate-100 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               >
                 {t.nav.bot}
               </button>
@@ -634,7 +634,7 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
                 href={telegramUrl(settings.telegramChannel)}
                 target="_blank"
                 rel="noreferrer"
-                className="flex items-center justify-between px-3 py-2 rounded-xl bg-[#0f0720] hover:bg-[#190d32] border border-slate-500/20 text-slate-100 transition-colors"
+                className="flex items-center justify-between px-3 py-2 rounded-xl bg-[#10151c] hover:bg-[#252c36] border border-slate-500/20 text-slate-100 transition-colors"
               >
                 <span className="inline-flex items-center gap-1.5 truncate" dir="ltr">
                   <Send className="w-3.5 h-3.5 text-slate-400 shrink-0" />
@@ -647,7 +647,7 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
                 href={telegramUrl(settings.telegramGroup)}
                 target="_blank"
                 rel="noreferrer"
-                className="flex items-center justify-between px-3 py-2 rounded-xl bg-[#0f0720] hover:bg-[#190d32] border border-slate-500/20 text-slate-100 transition-colors"
+                className="flex items-center justify-between px-3 py-2 rounded-xl bg-[#10151c] hover:bg-[#252c36] border border-slate-500/20 text-slate-100 transition-colors"
               >
                 <span className="inline-flex items-center gap-1.5 truncate" dir="ltr">
                   <Send className="w-3.5 h-3.5 text-slate-400 shrink-0" />
@@ -660,7 +660,7 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
                 href={telegramUrl(settings.telegramSupport)}
                 target="_blank"
                 rel="noreferrer"
-                className="flex items-center justify-between px-3 py-2 rounded-xl bg-[#0f0720] hover:bg-[#190d32] border border-[#ff234b]/25 text-slate-100 transition-colors"
+                className="flex items-center justify-between px-3 py-2 rounded-xl bg-[#10151c] hover:bg-[#252c36] border border-[#ff234b]/25 text-slate-100 transition-colors"
               >
                 <span className="inline-flex items-center gap-1.5 truncate" dir="ltr">
                   <Send className="w-3.5 h-3.5 text-[#ff234b] shrink-0" />
@@ -673,7 +673,7 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
                 href={settings.githubUrl}
                 target="_blank"
                 rel="noreferrer"
-                className="flex items-center justify-between px-3 py-2 rounded-xl bg-[#0f0720] hover:bg-[#190d32] border border-slate-500/20 text-slate-100 transition-colors"
+                className="flex items-center justify-between px-3 py-2 rounded-xl bg-[#10151c] hover:bg-[#252c36] border border-slate-500/20 text-slate-100 transition-colors"
               >
                 <span className="inline-flex items-center gap-1.5 truncate">
                   <Github className="w-3.5 h-3.5 text-slate-300 shrink-0" />
@@ -731,7 +731,7 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
                               ? 'text-emerald-400'
                               : st.key === 'disabled'
                                 ? 'text-slate-400'
-                                : 'text-[#ff4d6d]'
+                                : 'text-[#ff536f]'
                           }`}
                         >
                           {st.key === 'active'
