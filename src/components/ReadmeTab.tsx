@@ -6,9 +6,9 @@ import {copyText, telegramUrl} from '../utils/format.ts';
 export function buildPompNetReadme(settings?: PanelSettings): string {
   const repoUrl =
     settings?.githubUrl || 'https://github.com/PompNetMohammadOfficial/Pomp-Net-Mohammad-Nexus-Cloudflare';
-  const tgChannel = settings?.telegramChannel || '@NovaTunneli';
-  const tgGroup = settings?.telegramGroup || '@NovaTunneli';
-  const tgSupport = settings?.telegramSupport || '@NovaTunneli';
+  const tgChannel = settings?.telegramChannel || '@Pomp Net MohammadTunneli';
+  const tgGroup = settings?.telegramGroup || '@Pomp Net MohammadTunneli';
+  const tgSupport = settings?.telegramSupport || '@Pomp Net MohammadTunneli';
 
   return `<div align="center">
 
