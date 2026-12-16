@@ -55,7 +55,7 @@ const INITIAL_BRAND: PublicBrandInfo = {
   telegramChannel: '@pompnet',
   telegramGroup: '@pompnett',
   telegramSupport: '@NovaTunneli',
-  githubUrl: 'https://github.com/uxurx7rh7e7xr73uue73e8/Pomp-Net-Mohammad-Nexus-Cloudflare',
+  githubUrl: 'https://github.com/PompNetMohammadOfficial/Pomp-Net-Mohammad-Nexus-Cloudflare',
   xrayVersion: '1.8.24',
 };
 
