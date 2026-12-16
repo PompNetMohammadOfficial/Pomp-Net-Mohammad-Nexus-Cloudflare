@@ -883,7 +883,85 @@ function renderClientSubHtml(
         <a class="btn btn-primary" href="${safeBaseUrl}?format=v2rayng">v2rayNG / Base64</a>
         <a class="btn" href="${safeBaseUrl}?format=clash">Clash Meta YAML</a>
         <a class="btn" href="${safeBaseUrl}?format=singbox">sing-box JSON</a>
-n (bytes 56 == 13, 57 == 10)
+        <a class="btn" style="background:#229ed9;border-color:#229ed9;color:#fff;" href="https://t.me/proxy?server=${encodeURIComponent(db.settings.serverHost || 'pompnet.workers.dev')}&port=443&secret=ee${'0'.repeat(30)}1" target="_blank" rel="noreferrer">Telegram Proxy ✈️</a>
+        <button class="btn" onclick="navigator.clipboard.writeText('${safeBaseUrl}'); this.textContent='Copied';">Copy Sub URL</button>
+      </div>
+      <div class="nodes">${nodeBlocks}</div>
+      <div class="footer">
+        <span>Channel: <a href="https://t.me/${safeChannelHandle}" target="_blank" rel="noreferrer">${safeChannel}</a></span>
+        <span>Group: <a href="https://t.me/${safeGroupHandle}" target="_blank" rel="noreferrer">${safeGroup}</a></span>
+        <span>Support: <a href="https://t.me/${safeSupportHandle}" target="_blank" rel="noreferrer">${safeSupport}</a></span>
+      </div>
+    </div>
+  </div>
+  <script>
+    function copyUri(btn) {
+      navigator.clipboard.writeText(btn.getAttribute('data-uri') || '');
+      btn.textContent = 'Copied';
+      setTimeout(() => { btn.textContent = 'Copy'; }, 1500);
+    }
+  </script>
+</body>
+</html>`;
+}
+
+// --- Dual VLESS + Trojan Edge Tunnel Parser ---
+
+function parseUuidFromBytes(bytes: Uint8Array): string {
+  const hex = toHex(bytes);
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20, 32)}`;
+}
+
+function parseSocksAddress(
+  bytes: Uint8Array,
+  view: DataView,
+  atypIndex: number,
+  isTrojanFormat: boolean,
+): {addressRemote: string; nextIndex: number} | null {
+  const atyp = bytes[atypIndex];
+  let idx = atypIndex + 1;
+  let addressRemote = '';
+
+  if (atyp === 1) {
+    if (bytes.byteLength < idx + 4) return null;
+    addressRemote = Array.from(bytes.subarray(idx, idx + 4)).join('.');
+    idx += 4;
+  } else if (atyp === 2 || (isTrojanFormat && atyp === 3)) {
+    const len = bytes[idx];
+    idx += 1;
+    if (bytes.byteLength < idx + len) return null;
+    addressRemote = new TextDecoder().decode(bytes.subarray(idx, idx + len));
+    idx += len;
+  } else if (atyp === 3 || (isTrojanFormat && atyp === 4)) {
+    if (bytes.byteLength < idx + 16) return null;
+    const parts: string[] = [];
+    for (let i = 0; i < 8; i++) {
+      parts.push(view.getUint16(idx + i * 2).toString(16));
+    }
+    addressRemote = parts.join(':');
+    idx += 16;
+  } else {
+    return null;
+  }
+
+  return {addressRemote, nextIndex: idx};
+}
+
+function parseTunnelHandshake(
+  bytes: Uint8Array,
+  db: PanelDatabase,
+): {
+  ok: boolean;
+  error?: string;
+  protocol?: 'vless' | 'trojan';
+  client?: VpnClient;
+  vlessVersion?: number;
+  isUdp?: boolean;
+  portRemote?: number;
+  addressRemote?: string;
+  rawDataIndex?: number;
+} {
+  // Check Trojan handshake first: 56-byte ASCII hex SHA-224 + \r\n (bytes 56 == 13, 57 == 10)
   if (bytes.byteLength >= 66 && bytes[56] === 0x0d && bytes[57] === 0x0a) {
     if (!db.settings.enableTrojan) {
       return {ok: false, error: 'Trojan protocol disabled'};
