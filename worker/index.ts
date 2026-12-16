@@ -567,10 +567,10 @@ function buildClientUris(db: PanelDatabase, client: VpnClient, nodes: ProxyNode[
     }
 
     if (nodeProto === 'vless' && allowVless) {
-      const remark = encodeURIComponent(`${node.name} [VLESS] · ${client.name}`);
+      const remark = encodeURIComponent(`💎 POMP NET MOHAMMAD • VLESS • ${client.name} • ${node.name}`);
       uris.push(`vless://${client.uuid}@${node.address}:${node.port}?${params.toString()}#${remark}`);
     } else if (nodeProto === 'trojan' && allowTrojan) {
-      const remark = encodeURIComponent(`${node.name} [Trojan] · ${client.name}`);
+      const remark = encodeURIComponent(`👑 POMP NET MOHAMMAD • TROJAN • ${client.name} • ${node.name}`);
       uris.push(
         `trojan://${encodeURIComponent(client.uuid)}@${node.address}:${node.port}?${params.toString()}#${remark}`,
       );
@@ -582,7 +582,7 @@ function buildClientUris(db: PanelDatabase, client: VpnClient, nodes: ProxyNode[
 function buildClashYaml(client: VpnClient, nodes: ProxyNode[], defaultHost: string, settings: PanelSettings): string {
   const proxies = nodes.map((node) => {
     const nodeProto = node.protocol || 'vless';
-    const safeName = `${node.name}-${nodeProto}-${client.name}`.replace(/[^a-zA-Z0-9._-]/g, '_');
+    const safeName = `💠 POMP NET MOHAMMAD • ${nodeProto.toUpperCase()} • ${client.name} • ${node.name}`.replace(/[\r\n\"]/g, ' ').trim();
     const host = node.host || defaultHost;
     const sni = node.sni || defaultHost;
     const lines = [
@@ -611,7 +611,7 @@ function buildClashYaml(client: VpnClient, nodes: ProxyNode[], defaultHost: stri
       lines.push(`      grpc-service-name: "${(node.path || 'pompnet-grpc').replace(/^\//, '')}"`);
     }
     if (settings.chainProxy?.enabled && settings.chainProxy.server) {
-      lines.push(`    dialer-proxy: "PompNet-Relay"`);
+      lines.push(`    dialer-proxy: "💠 POMP NET MOHAMMAD • RELAY"`);
     }
     return {safeName, yaml: lines.join('\n')};
   });
@@ -619,7 +619,7 @@ function buildClashYaml(client: VpnClient, nodes: ProxyNode[], defaultHost: stri
   const relayBlock: string[] = [];
   if (settings.chainProxy?.enabled && settings.chainProxy.server) {
     relayBlock.push(
-      `  - name: "PompNet-Relay"`,
+      `  - name: "💠 POMP NET MOHAMMAD • RELAY"`,
       `    type: ${settings.chainProxy.type}`,
       `    server: ${settings.chainProxy.server}`,
       `    port: ${settings.chainProxy.port || 1080}`,
@@ -639,7 +639,7 @@ function buildClashYaml(client: VpnClient, nodes: ProxyNode[], defaultHost: stri
     rules.push(`  - GEOSITE,ir,DIRECT`);
     rules.push(`  - GEOIP,IR,DIRECT,no-resolve`);
   }
-  rules.push(`  - MATCH,PompNet-Select`);
+  rules.push(`  - MATCH,👑 POMP NET MOHAMMAD • SELECT`);
 
   return [
     `# ${settings.brandName} — Universal Clash Meta Config (VLESS + Trojan)`,
@@ -656,16 +656,16 @@ function buildClashYaml(client: VpnClient, nodes: ProxyNode[], defaultHost: stri
     proxies.map((p) => p.yaml).join('\n'),
     ...relayBlock,
     `proxy-groups:`,
-    `  - name: "PompNet-Auto"`,
+    `  - name: "⚡ POMP NET MOHAMMAD • AUTO"`,
     `    type: url-test`,
     `    url: "https://www.gstatic.com/generate_204"`,
     `    interval: 300`,
     `    proxies:`,
     namesList,
-    `  - name: "PompNet-Select"`,
+    `  - name: "👑 POMP NET MOHAMMAD • SELECT"`,
     `    type: select`,
     `    proxies:`,
-    `      - "PompNet-Auto"`,
+    `      - "⚡ POMP NET MOHAMMAD • AUTO"`,
     namesList,
     `rules:`,
     ...rules,
@@ -677,7 +677,7 @@ function buildSingBoxJson(client: VpnClient, nodes: ProxyNode[], defaultHost: st
     const nodeProto = node.protocol || 'vless';
     const out: Record<string, unknown> = {
       type: nodeProto,
-      tag: `${node.name} [${nodeProto.toUpperCase()}] · ${client.name}`,
+      tag: `${nodeProto === 'trojan' ? '👑' : '💎'} POMP NET MOHAMMAD • ${nodeProto.toUpperCase()} • ${client.name} • ${node.name}`,
       server: node.address,
       server_port: node.port,
       ...(nodeProto === 'trojan' ? {password: client.uuid} : {uuid: client.uuid}),
@@ -718,7 +718,7 @@ function buildSingBoxJson(client: VpnClient, nodes: ProxyNode[], defaultHost: st
       };
     }
     if (settings.chainProxy?.enabled && settings.chainProxy.server) {
-      out.detour = 'chain-relay';
+      out.detour = '💠 POMP NET MOHAMMAD • RELAY';
     }
     return out;
   });
@@ -727,7 +727,7 @@ function buildSingBoxJson(client: VpnClient, nodes: ProxyNode[], defaultHost: st
   if (settings.chainProxy?.enabled && settings.chainProxy.server) {
     extraOutbounds.push({
       type: settings.chainProxy.type,
-      tag: 'chain-relay',
+      tag: '💠 POMP NET MOHAMMAD • RELAY',
       server: settings.chainProxy.server,
       server_port: settings.chainProxy.port || 1080,
       ...(settings.chainProxy.username
@@ -751,7 +751,7 @@ function buildSingBoxJson(client: VpnClient, nodes: ProxyNode[], defaultHost: st
       log: {level: 'warn'},
       dns: {servers: [{tag: 'remote', address: settings.routing.remoteDns}]},
       outbounds: [
-        {type: 'selector', tag: 'PompNet-Mohammad', outbounds: outbounds.map((o) => o.tag)},
+        {type: 'selector', tag: '👑 POMP NET MOHAMMAD • SELECT', outbounds: outbounds.map((o) => o.tag)},
         ...outbounds,
         ...extraOutbounds,
         {type: 'direct', tag: 'direct'},
