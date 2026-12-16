@@ -26,8 +26,11 @@ id = "REPLACE_WITH_YOUR_KV_NAMESPACE_ID"
 # database_id = "REPLACE_WITH_YOUR_D1_DATABASE_ID"
 
 [vars]
+PASARGUARD_BASE_URL = "https://mohammadpompnetpanel.paroond.ir:8000"
 WS_PATH = "/pompnet-ws"
 PROXY_IP = "cdn.xn--b6gac.eu.org"
+# PasarGuard API key must be stored as an encrypted Worker secret:
+# npx wrangler secret put PASARGUARD_API_KEY
 # Optional overrides (set encrypted secrets via `wrangler secret put` — never commit real passwords):
 # npx wrangler secret put ADMIN_USER
 # npx wrangler secret put ADMIN_PASS
