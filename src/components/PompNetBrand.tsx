@@ -7,7 +7,7 @@ interface PompNetBrandProps {
 }
 
 export const PompNetBrand: React.FC<PompNetBrandProps> = ({
-  brandName = 'Pomp Net Mohammad',
+  brandName = 'POMP NET MOHAMMAD',
   size = 'md',
   showEcg = true,
 }) => {
