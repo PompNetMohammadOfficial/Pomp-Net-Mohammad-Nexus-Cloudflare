@@ -474,6 +474,9 @@ async function loadDb(env: Env, hostname: string): Promise<PanelDatabase> {
         githubMirror: {...defaults.settings.githubMirror!, ...(parsed.settings?.githubMirror || {})},
         chainProxy: {...defaults.settings.chainProxy!, ...(parsed.settings?.chainProxy || {})},
       };
+      if (parsed.settings.telegramChannel === '@pompnet' || !parsed.settings.telegramChannel) parsed.settings.telegramChannel = '@NovaTunneli';
+      if (parsed.settings.telegramGroup === '@pompnett' || !parsed.settings.telegramGroup) parsed.settings.telegramGroup = '@NovaTunneli';
+      if (!parsed.settings.telegramSupport) parsed.settings.telegramSupport = '@NovaTunneli';
       if (!Array.isArray(parsed.logs)) parsed.logs = defaults.logs;
       if (!Array.isArray(parsed.nodes)) parsed.nodes = [];
       const edgeSeeded = parsed.logs.some((entry) => entry.id === 'log_edge_seed_v1');
