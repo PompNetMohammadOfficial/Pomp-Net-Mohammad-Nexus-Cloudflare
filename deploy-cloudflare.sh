@@ -97,16 +97,29 @@ if [ -z "$WORKER_URL" ]; then
 fi
 
 echo "8) Running public Worker smoke tests at $WORKER_URL ..."
-HEALTH_JSON=$(curl -fsS --retry 5 --retry-all-errors --retry-delay 2 "$WORKER_URL/health")
-echo "$HEALTH_JSON" | jq -e '.ok == true and .service == "pomp-net-mohammad"' >/dev/null
 
-BRAND_JSON=$(curl -fsS --retry 5 --retry-all-errors --retry-delay 2 "$WORKER_URL/api/public/brand")
-echo "$BRAND_JSON" | jq -e '.brandName == "POMP NET MOHAMMAD"' >/dev/null
+HEALTH_HTTP=$(curl -sS -o /tmp/pompnet-health.json -w '%{http_code}' --retry 5 --retry-all-errors --retry-delay 2 "$WORKER_URL/health")
+if [ "$HEALTH_HTTP" != "200" ] || ! jq -e '.ok == true and .service == "pomp-net-mohammad"' /tmp/pompnet-health.json >/dev/null 2>&1; then
+  echo "ERROR: /health smoke test failed (HTTP $HEALTH_HTTP). Response:"
+  cat /tmp/pompnet-health.json || true
+  exit 1
+fi
 
-AUTH_JSON=$(curl -fsS --retry 5 --retry-all-errors --retry-delay 2 "$WORKER_URL/api/auth/status")
-echo "$AUTH_JSON" | jq -e 'has("needsSetup") and has("envLocked")' >/dev/null
+BRAND_HTTP=$(curl -sS -o /tmp/pompnet-brand.json -w '%{http_code}' --retry 5 --retry-all-errors --retry-delay 2 "$WORKER_URL/api/public/brand")
+if [ "$BRAND_HTTP" != "200" ] || ! jq -e '.brandName == "POMP NET MOHAMMAD"' /tmp/pompnet-brand.json >/dev/null 2>&1; then
+  echo "ERROR: public brand smoke test failed (HTTP $BRAND_HTTP). Response:"
+  cat /tmp/pompnet-brand.json || true
+  exit 1
+fi
 
-echo "HEALTH: $HEALTH_JSON"
-echo "BRAND: $(echo "$BRAND_JSON" | jq -c '{brandName, telegramChannel, telegramGroup, telegramSupport}')"
-echo "AUTH STATUS: $(echo "$AUTH_JSON" | jq -c '{needsSetup, envLocked}')"
+AUTH_HTTP=$(curl -sS -o /tmp/pompnet-auth.json -w '%{http_code}' --retry 5 --retry-all-errors --retry-delay 2 "$WORKER_URL/api/auth/status")
+if [ "$AUTH_HTTP" != "200" ] || ! jq -e 'has("needsSetup") and has("envLocked")' /tmp/pompnet-auth.json >/dev/null 2>&1; then
+  echo "ERROR: first-run auth status smoke test failed (HTTP $AUTH_HTTP). Response:"
+  cat /tmp/pompnet-auth.json || true
+  exit 1
+fi
+
+echo "HEALTH: $(cat /tmp/pompnet-health.json)"
+echo "BRAND: $(jq -c '{brandName, telegramChannel, telegramGroup, telegramSupport}' /tmp/pompnet-brand.json)"
+echo "AUTH STATUS: $(jq -c '{needsSetup, envLocked}' /tmp/pompnet-auth.json)"
 echo "SUCCESS: Worker deployment and public runtime smoke tests passed."
