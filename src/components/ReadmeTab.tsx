@@ -6,17 +6,17 @@ import {copyText, telegramUrl} from '../utils/format.ts';
 export function buildPompNetReadme(settings?: PanelSettings): string {
   const repoUrl =
     settings?.githubUrl || 'https://github.com/PompNetMohammadOfficial/Pomp-Net-Mohammad-Nexus-Cloudflare';
-  const tgChannel = settings?.telegramChannel || '@pompnet';
-  const tgGroup = settings?.telegramGroup || '@pompnett';
+  const tgChannel = settings?.telegramChannel || '@NovaTunneli';
+  const tgGroup = settings?.telegramGroup || '@NovaTunneli';
   const tgSupport = settings?.telegramSupport || '@NovaTunneli';
 
   return `<div align="center">
 
 <!-- Animated Neon Purple & Red Heartbeat Header -->
-<img src="https://capsule-render.vercel.app/api?type=waving&color=0:06030d,40:581c87,75:9333ea,100:ff234b&height=225&section=header&text=Pomp%20Net%20Mohammad&fontSize=46&fontColor=ffffff&fontAlignY=37&desc=Cloudflare%20Edge%20VLESS%20%2B%20Trojan%20Panel%20%E2%9D%A4%EF%B8%8F%20Professional%20%2B%20Nova%20Architecture&descAlignY=61&descSize=16&animation=fadeIn" alt="Pomp Net Mohammad Banner" width="100%" />
+<img src="https://capsule-render.vercel.app/api?type=waving&color=0:07090d,40:242b35,75:64748b,100:ff234b&height=225&section=header&text=Pomp%20Net%20Mohammad&fontSize=46&fontColor=ffffff&fontAlignY=37&desc=Cloudflare%20Edge%20VLESS%20%2B%20Trojan%20Panel%20%E2%9D%A4%EF%B8%8F%20Professional%20%2B%20POMP%20NET%20MOHAMMAD%20Dedicated%20Edge%20Architecture&descAlignY=61&descSize=16&animation=fadeIn" alt="Pomp Net Mohammad Banner" width="100%" />
 
 <p align="center">
-  <img src="https://readme-typing-svg.demolab.com?font=Outfit&weight=700&size=22&duration=3000&pause=900&color=D8B4FE&center=true&vCenter=true&width=720&lines=Pomp+Net+Mohammad+%E2%9D%A4%EF%B8%8F+Professional+%2B+POMP NET MOHAMMAD+Supreme+Edge+Panel;Real+Dual+VLESS+%2B+Trojan+Proxy+on+Cloudflare+Workers;Clean+IP+Radar+Pro+%7C+Single-File+_worker.js+%7C+Fail-Safe+Bot;Universal+%2Fsub+for+v2rayNG+%7C+Hiddify+%7C+Clash+Meta+%7C+sing-box" alt="Typing SVG" />
+  <img src="https://readme-typing-svg.demolab.com?font=Outfit&weight=700&size=22&duration=3000&pause=900&color=E2E8F0&center=true&vCenter=true&width=720&lines=Pomp+Net+Mohammad+%E2%9D%A4%EF%B8%8F+Professional+%2B+POMP NET MOHAMMAD+Supreme+Edge+Panel;Real+Dual+VLESS+%2B+Trojan+Proxy+on+Cloudflare+Workers;Clean+IP+Radar+Pro+%7C+Single-File+_worker.js+%7C+Fail-Safe+Bot;Universal+%2Fsub+for+v2rayNG+%7C+Hiddify+%7C+Clash+Meta+%7C+sing-box" alt="Typing SVG" />
 </p>
 
 <p align="center">
@@ -28,16 +28,16 @@ export function buildPompNetReadme(settings?: PanelSettings): string {
 <!-- Official Community & Repository Badges -->
 <p align="center">
   <a href="https://t.me/${tgChannel.replace('@', '')}">
-    <img src="https://img.shields.io/badge/Telegram%20Channel-${encodeURIComponent(tgChannel)}-9333EA?style=for-the-badge&logo=telegram&logoColor=white" alt="Telegram Channel" />
+    <img src="https://img.shields.io/badge/Telegram%20Channel-${encodeURIComponent(tgChannel)}-64748B?style=for-the-badge&logo=telegram&logoColor=white" alt="Telegram Channel" />
   </a>
   <a href="https://t.me/${tgGroup.replace('@', '')}">
-    <img src="https://img.shields.io/badge/Telegram%20Group-${encodeURIComponent(tgGroup)}-7E22CE?style=for-the-badge&logo=telegram&logoColor=white" alt="Telegram Group" />
+    <img src="https://img.shields.io/badge/Telegram%20Group-${encodeURIComponent(tgGroup)}-475569?style=for-the-badge&logo=telegram&logoColor=white" alt="Telegram Group" />
   </a>
   <a href="https://t.me/${tgSupport.replace('@', '')}">
     <img src="https://img.shields.io/badge/Admin%20Support-${encodeURIComponent(tgSupport)}-FF234B?style=for-the-badge&logo=telegram&logoColor=white" alt="Telegram Support" />
   </a>
   <a href="${repoUrl}">
-    <img src="https://img.shields.io/badge/GitHub-Source%20Code-140A26?style=for-the-badge&logo=github&logoColor=D8B4FE" alt="GitHub Repository" />
+    <img src="https://img.shields.io/badge/GitHub-Source%20Code-11161D?style=for-the-badge&logo=github&logoColor=E2E8F0" alt="GitHub Repository" />
   </a>
 </p>
 
