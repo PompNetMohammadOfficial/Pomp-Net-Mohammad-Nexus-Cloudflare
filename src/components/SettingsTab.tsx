@@ -50,23 +50,42 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
     setPasarGuardState('checking');
     setPasarGuardMessage('');
     try {
-      const res = await fetch('/api/integration/pasarguard/health', {
-        headers: {Authorization: `Bearer ${authToken}`},
-      });
-      const data = (await res.json()) as {connected?: boolean; reason?: string; latencyMs?: number};
-      if (res.ok && data.connected) {
-        setPasarGuardState('connected');
-        setPasarGuardMessage(`اتصال برقرار است · ${data.latencyMs ?? 0} ms`);
-      } else {
+      const headers = {Authorization: `Bearer ${authToken}`};
+      const [healthRes, usersRes, nodesRes] = await Promise.all([
+        fetch('/api/integration/pasarguard/health', {headers}),
+        fetch('/api/integration/pasarguard/users?limit=1', {headers}),
+        fetch('/api/integration/pasarguard/nodes?limit=1', {headers}),
+      ]);
+      const health = (await healthRes.json()) as {connected?: boolean; reason?: string; latencyMs?: number};
+      if (!healthRes.ok || !health.connected) {
         setPasarGuardState('failed');
         const messages: Record<string, string> = {
-          missing_configuration: 'کلید API در Cloudflare هنوز ثبت نشده است.',
-          api_key_rejected_or_permission_missing: 'کلید API نامعتبر است یا دسترسی system/read ندارد.',
+          missing_configuration: 'کلید API تازه در Cloudflare ثبت نشده است.',
+          api_key_rejected_or_permission_missing: 'کلید API رد شد یا مجوز خواندن لازم را ندارد.',
           upstream_unreachable_or_timeout: 'سرور PasarGuard از Worker قابل دسترسی نیست.',
           https_public_base_url_required: 'آدرس عمومی HTTPS برای PasarGuard معتبر نیست.',
         };
-        setPasarGuardMessage(messages[data.reason || ''] || `اتصال ناموفق · ${data.reason || res.status}`);
+        setPasarGuardMessage(messages[health.reason || ''] || `اتصال ناموفق · ${health.reason || healthRes.status}`);
+        return;
       }
+
+      const [usersPayload, nodesPayload] = await Promise.all([
+        usersRes.json().catch(() => ({})),
+        nodesRes.json().catch(() => ({})),
+      ]) as Array<{data?: {users?: unknown[]; nodes?: unknown[]; total?: number}}>;
+      const userTotal = usersRes.ok
+        ? (Number.isFinite(usersPayload.data?.total) ? usersPayload.data!.total! : Array.isArray(usersPayload.data?.users) ? usersPayload.data!.users.length : null)
+        : null;
+      const nodeTotal = nodesRes.ok
+        ? (Number.isFinite(nodesPayload.data?.total) ? nodesPayload.data!.total! : Array.isArray(nodesPayload.data?.nodes) ? nodesPayload.data!.nodes.length : null)
+        : null;
+      const details = [
+        `${health.latencyMs ?? 0} ms`,
+        userTotal === null ? 'دسترسی فهرست کاربران تأیید نشد' : `کاربران واقعی: ${userTotal}`,
+        nodeTotal === null ? 'دسترسی فهرست نودها تأیید نشد' : `نودهای واقعی: ${nodeTotal}`,
+      ];
+      setPasarGuardState('connected');
+      setPasarGuardMessage(`اتصال API برقرار است · ${details.join(' · ')}`);
     } catch {
       setPasarGuardState('failed');
       setPasarGuardMessage('خطا در بررسی ارتباط با PasarGuard.');
