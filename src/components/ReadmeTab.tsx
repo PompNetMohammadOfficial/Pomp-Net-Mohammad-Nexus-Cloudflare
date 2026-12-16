@@ -96,13 +96,13 @@ export const ReadmeTab: React.FC<ReadmeTabProps> = ({settings}) => {
           <FileText className="w-5 h-5 text-[#ff234b]" />
           <div>
             <h2 className="text-base font-bold text-white">GitHub README.md Studio</h2>
-            <p className="text-xs text-purple-300/75">
+            <p className="text-xs text-slate-300/75">
               Custom Neon Purple & Red Heartbeat README ready for{' '}
               <a
                 href={settings.githubUrl}
                 target="_blank"
                 rel="noreferrer"
-                className="underline text-purple-200 hover:text-white"
+                className="underline text-slate-200 hover:text-white"
               >
                 {settings.githubUrl}
               </a>
@@ -111,12 +111,12 @@ export const ReadmeTab: React.FC<ReadmeTabProps> = ({settings}) => {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center gap-1 p-1 rounded-xl bg-[#090512] border border-purple-500/20">
+          <div className="flex items-center gap-1 p-1 rounded-xl bg-[#090512] border border-slate-500/20">
             <button
               type="button"
               onClick={() => setViewMode('preview')}
               className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
-                viewMode === 'preview' ? 'bg-purple-600 text-white' : 'text-purple-200/70 hover:text-white'
+                viewMode === 'preview' ? 'bg-slate-600 text-white' : 'text-slate-200/70 hover:text-white'
               }`}
             >
               Styled Preview
@@ -125,7 +125,7 @@ export const ReadmeTab: React.FC<ReadmeTabProps> = ({settings}) => {
               type="button"
               onClick={() => setViewMode('markdown')}
               className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
-                viewMode === 'markdown' ? 'bg-purple-600 text-white' : 'text-purple-200/70 hover:text-white'
+                viewMode === 'markdown' ? 'bg-slate-600 text-white' : 'text-slate-200/70 hover:text-white'
               }`}
             >
               Raw Markdown
@@ -135,7 +135,7 @@ export const ReadmeTab: React.FC<ReadmeTabProps> = ({settings}) => {
           <button
             type="button"
             onClick={handleCopy}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-600 hover:bg-slate-500 text-white text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
             {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
             {copied ? 'Copied README' : 'Copy Markdown'}
@@ -154,18 +154,18 @@ export const ReadmeTab: React.FC<ReadmeTabProps> = ({settings}) => {
 
       {viewMode === 'markdown' ? (
         <div className="neon-panel-surface rounded-2xl overflow-hidden">
-          <pre className="p-6 bg-[#07040e] text-xs font-mono text-purple-100/90 overflow-x-auto leading-relaxed whitespace-pre-wrap">
+          <pre className="p-6 bg-[#07040e] text-xs font-mono text-slate-100/90 overflow-x-auto leading-relaxed whitespace-pre-wrap">
             {readmeContent}
           </pre>
         </div>
       ) : (
         <div className="neon-panel-surface rounded-2xl p-6 sm:p-8 space-y-8">
           {/* Simulated GitHub Hero Banner */}
-          <div className="rounded-2xl overflow-hidden border border-purple-500/30 bg-gradient-to-br from-[#120726] via-[#3b0764]/50 to-[#ff234b]/25 p-8 text-center">
+          <div className="rounded-2xl overflow-hidden border border-slate-500/30 bg-gradient-to-br from-[#120726] via-[#3b0764]/50 to-[#ff234b]/25 p-8 text-center">
             <h1 className="text-3xl sm:text-4xl font-extrabold brand-gradient-text tracking-tight">
               {settings.brandName}
             </h1>
-            <p className="mt-2 text-sm text-purple-200/85">
+            <p className="mt-2 text-sm text-slate-200/85">
               Next-Gen VLESS & Xray-Core Panel · Cloudflare Edge Edition
             </p>
             <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5 text-xs">
@@ -173,7 +173,7 @@ export const ReadmeTab: React.FC<ReadmeTabProps> = ({settings}) => {
                 href={telegramUrl(settings.telegramChannel)}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-purple-600/80 hover:bg-purple-600 text-white font-semibold transition-colors"
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-slate-600/80 hover:bg-slate-600 text-white font-semibold transition-colors"
               >
                 <Send className="w-3.5 h-3.5" />
                 Channel {settings.telegramChannel}
@@ -182,7 +182,7 @@ export const ReadmeTab: React.FC<ReadmeTabProps> = ({settings}) => {
                 href={telegramUrl(settings.telegramGroup)}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-purple-800/80 hover:bg-purple-700 text-white font-semibold transition-colors"
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-slate-800/80 hover:bg-slate-700 text-white font-semibold transition-colors"
               >
                 <Send className="w-3.5 h-3.5" />
                 Group {settings.telegramGroup}
@@ -200,7 +200,7 @@ export const ReadmeTab: React.FC<ReadmeTabProps> = ({settings}) => {
                 href={settings.githubUrl}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#190e33] border border-purple-400/35 text-purple-100 hover:text-white font-semibold transition-colors"
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#190e33] border border-slate-400/35 text-slate-100 hover:text-white font-semibold transition-colors"
               >
                 <Github className="w-3.5 h-3.5" />
                 GitHub Repo
@@ -211,7 +211,7 @@ export const ReadmeTab: React.FC<ReadmeTabProps> = ({settings}) => {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div className="space-y-3">
               <h3 className="text-base font-bold text-white">Architecture Flow</h3>
-              <pre className="p-4 rounded-xl bg-[#07040e] border border-purple-500/20 text-xs font-mono text-purple-200 overflow-x-auto leading-relaxed">
+              <pre className="p-4 rounded-xl bg-[#07040e] border border-slate-500/20 text-xs font-mono text-slate-200 overflow-x-auto leading-relaxed">
 {`[ Client: v2rayNG / Hiddify / Clash ]
                  │  TLS 1.3
                  ▼
@@ -227,37 +227,37 @@ export const ReadmeTab: React.FC<ReadmeTabProps> = ({settings}) => {
 
             <div className="space-y-3">
               <h3 className="text-base font-bold text-white">Environment Variables</h3>
-              <div className="rounded-xl border border-purple-500/20 overflow-hidden">
+              <div className="rounded-xl border border-slate-500/20 overflow-hidden">
                 <table className="w-full text-left text-xs">
-                  <thead className="bg-[#150c29] text-purple-200/80">
+                  <thead className="bg-[#150c29] text-slate-200/80">
                     <tr>
                       <th className="py-2.5 px-3.5">Variable</th>
                       <th className="py-2.5 px-3.5">Default</th>
                       <th className="py-2.5 px-3.5">Role</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-purple-500/15 font-mono">
+                  <tbody className="divide-y divide-slate-500/15 font-mono">
                     <tr>
-                      <td className="py-2 px-3.5 text-purple-200">ADMIN_USER</td>
+                      <td className="py-2 px-3.5 text-slate-200">ADMIN_USER</td>
                       <td className="py-2 px-3.5 text-white">&lt;first-run-setup&gt;</td>
-                      <td className="py-2 px-3.5 font-sans text-purple-300/75">Login user</td>
+                      <td className="py-2 px-3.5 font-sans text-slate-300/75">Login user</td>
                     </tr>
                     <tr>
-                      <td className="py-2 px-3.5 text-purple-200">ADMIN_PASS</td>
+                      <td className="py-2 px-3.5 text-slate-200">ADMIN_PASS</td>
                       <td className="py-2 px-3.5 text-white">&lt;first-run-setup&gt;</td>
-                      <td className="py-2 px-3.5 font-sans text-purple-300/75">Login pass</td>
+                      <td className="py-2 px-3.5 font-sans text-slate-300/75">Login pass</td>
                     </tr>
                     <tr>
-                      <td className="py-2 px-3.5 text-purple-200">SERVER_HOST</td>
+                      <td className="py-2 px-3.5 text-slate-200">SERVER_HOST</td>
                       <td className="py-2 px-3.5 text-white truncate max-w-[140px]">
                         {settings.serverHost}
                       </td>
-                      <td className="py-2 px-3.5 font-sans text-purple-300/75">SNI / Host</td>
+                      <td className="py-2 px-3.5 font-sans text-slate-300/75">SNI / Host</td>
                     </tr>
                     <tr>
-                      <td className="py-2 px-3.5 text-purple-200">WS_PATH</td>
+                      <td className="py-2 px-3.5 text-slate-200">WS_PATH</td>
                       <td className="py-2 px-3.5 text-white">{settings.wsPath}</td>
-                      <td className="py-2 px-3.5 font-sans text-purple-300/75">Xray path</td>
+                      <td className="py-2 px-3.5 font-sans text-slate-300/75">Xray path</td>
                     </tr>
                   </tbody>
                 </table>
