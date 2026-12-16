@@ -325,6 +325,26 @@ function sanitizeWorkerHost(raw: string | undefined, fallbackHostname: string): 
   return fallbackHostname || 'pompnet.workers.dev';
 }
 
+function createDefaultWorkerNodes(host: string, path: string): ProxyNode[] {
+  const base = {
+    address: host,
+    port: 443,
+    tls: true,
+    sni: host,
+    host,
+    path,
+    transport: 'ws' as const,
+    fingerprint: 'chrome' as const,
+    alpn: 'h2,http/1.1',
+    enabled: true,
+    tag: 'Worker' as const,
+  };
+  return [
+    {...base, id: 'node_pompnet_edge_vless', name: '💎 POMP NET MOHAMMAD • EDGE VLESS', protocol: 'vless'},
+    {...base, id: 'node_pompnet_edge_trojan', name: '👑 POMP NET MOHAMMAD • EDGE TROJAN', protocol: 'trojan'},
+  ];
+}
+
 async function createInitialDb(hostname: string, env: Env): Promise<PanelDatabase> {
   const bootstrapSecret = toBase64Url(crypto.getRandomValues(new Uint8Array(32)));
   const defaultCreds = await hashPassword(bootstrapSecret);
@@ -403,13 +423,19 @@ async function createInitialDb(hostname: string, env: Env): Promise<PanelDatabas
       xrayRunning: true,
     },
     clients: [],
-    nodes: [],
+    nodes: createDefaultWorkerNodes(effectiveHost, wsPath),
     logs: [
+      {
+        id: 'log_edge_seed_v1',
+        timestamp: new Date(now).toISOString(),
+        type: 'system',
+        message: 'POMP NET MOHAMMAD Worker Edge endpoints initialized (VLESS + Trojan).',
+      },
       {
         id: 'log_cf_boot',
         timestamp: new Date(now).toISOString(),
         type: 'system',
-        message: 'Cloudflare Workers Edge Panel & Dual VLESS/Trojan Engine initialized',
+        message: 'Cloudflare Worker edge gateway initialized; host metrics are not exposed by Workers.',
       },
     ],
   };
@@ -449,6 +475,18 @@ async function loadDb(env: Env, hostname: string): Promise<PanelDatabase> {
         chainProxy: {...defaults.settings.chainProxy!, ...(parsed.settings?.chainProxy || {})},
       };
       if (!Array.isArray(parsed.logs)) parsed.logs = defaults.logs;
+      if (!Array.isArray(parsed.nodes)) parsed.nodes = [];
+      const edgeSeeded = parsed.logs.some((entry) => entry.id === 'log_edge_seed_v1');
+      if (parsed.nodes.length === 0 && !edgeSeeded) {
+        parsed.nodes = createDefaultWorkerNodes(parsed.settings.serverHost || hostname, parsed.settings.wsPath);
+        parsed.logs.unshift({
+          id: 'log_edge_seed_v1',
+          timestamp: new Date().toISOString(),
+          type: 'system',
+          message: 'POMP NET MOHAMMAD Worker Edge endpoints initialized (VLESS + Trojan).',
+        });
+        await saveDb(env, parsed);
+      }
       return parsed;
     } catch {
       // fall through
@@ -500,11 +538,11 @@ function computeMetrics(db: PanelDatabase, env: Env): SystemMetrics {
   }));
 
   return {
-    uptimeSeconds: 86400 * 30,
-    nodeVersion: getD1Binding(env) ? 'Cloudflare Workers + D1 SQL' : 'Cloudflare Workers + KV',
-    memoryUsedMb: 18,
-    memoryTotalMb: 128,
-    cpuLoadPercent: 8,
+    uptimeSeconds: null,
+    nodeVersion: getD1Binding(env) ? 'Cloudflare Workers + D1/KV' : 'Cloudflare Workers + KV',
+    memoryUsedMb: null,
+    memoryTotalMb: null,
+    cpuLoadPercent: null,
     xrayRunning: db.settings.xrayRunning && !db.settings.killSwitch,
     xrayVersion: db.settings.xrayVersion,
     activeClients,
@@ -512,7 +550,8 @@ function computeMetrics(db: PanelDatabase, env: Env): SystemMetrics {
     enabledNodes: db.nodes.filter((n) => n.enabled).length,
     totalTrafficBytes,
     totalQuotaBytes,
-    trafficSeries,
+    telemetryAvailable: false,
+    trafficSeries: [],
   };
 }
 
@@ -1050,7 +1089,8 @@ async function handleEdgeWebSocket(request: Request, env: Env, ctx: ExecutionCon
   let remoteSocket: ReturnType<typeof connect> | null = null;
   let remoteWriter: WritableStreamDefaultWriter<Uint8Array> | null = null;
   let authenticatedClientId: string | null = null;
-  let bytesTransferred = 0;
+  let uploadedBytes = 0;
+  let downloadedBytes = 0;
 
   const earlyDataHeader = request.headers.get('sec-websocket-protocol') || '';
   const initialChunks: Uint8Array[] = [];
@@ -1063,18 +1103,20 @@ async function handleEdgeWebSocket(request: Request, env: Env, ctx: ExecutionCon
   }
 
   const persistTraffic = () => {
-    if (!authenticatedClientId || bytesTransferred <= 0) return;
-    const delta = bytesTransferred;
+    if (!authenticatedClientId || uploadedBytes + downloadedBytes <= 0) return;
+    const uploadDelta = uploadedBytes;
+    const downloadDelta = downloadedBytes;
     const targetId = authenticatedClientId;
-    bytesTransferred = 0;
+    uploadedBytes = 0;
+    downloadedBytes = 0;
     ctx.waitUntil(
       (async () => {
         const freshDb = await loadDb(env, url.hostname);
         const c = freshDb.clients.find((item) => item.id === targetId);
         if (c) {
-          c.usedBytes += delta;
-          c.downloadBytes += Math.round(delta * 0.8);
-          c.uploadBytes += Math.round(delta * 0.2);
+          c.uploadBytes += uploadDelta;
+          c.downloadBytes += downloadDelta;
+          c.usedBytes += uploadDelta + downloadDelta;
           c.lastSeenAt = new Date().toISOString();
           await saveDb(env, freshDb);
         }
@@ -1083,7 +1125,7 @@ async function handleEdgeWebSocket(request: Request, env: Env, ctx: ExecutionCon
   };
 
   const processChunk = async (chunk: Uint8Array) => {
-    bytesTransferred += chunk.byteLength;
+    uploadedBytes += chunk.byteLength;
     if (remoteWriter) {
       await remoteWriter.write(chunk);
       return;
@@ -1153,7 +1195,7 @@ async function handleEdgeWebSocket(request: Request, env: Env, ctx: ExecutionCon
             const {done, value} = await reader.read();
             if (done) break;
             if (!value || value.byteLength === 0) continue;
-            bytesTransferred += value.byteLength;
+            downloadedBytes += value.byteLength;
             if (!sentHeader) {
               const combined = new Uint8Array(vlessResponseHeader.length + value.byteLength);
               combined.set(vlessResponseHeader, 0);
