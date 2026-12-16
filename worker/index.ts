@@ -340,8 +340,8 @@ function createDefaultWorkerNodes(host: string, path: string): ProxyNode[] {
     tag: 'Worker' as const,
   };
   return [
-    {...base, id: 'node_pompnet_edge_vless', name: '💎 POMP NET MOHAMMAD • EDGE VLESS', protocol: 'vless'},
-    {...base, id: 'node_pompnet_edge_trojan', name: '👑 POMP NET MOHAMMAD • EDGE TROJAN', protocol: 'trojan'},
+    {...base, id: 'node_pompnet_edge_vless', name: '💎 POMP NET MOHAMMAD • EDGE • VLESS', protocol: 'vless'},
+    {...base, id: 'node_pompnet_edge_trojan', name: '👑 POMP NET MOHAMMAD • EDGE • TROJAN', protocol: 'trojan'},
   ];
 }
 
@@ -421,7 +421,7 @@ async function createInitialDb(hostname: string, env: Env): Promise<PanelDatabas
         password: '',
       },
       xrayVersion: 'Cloudflare Workers Edge Gateway',
-      xrayRunning: true,
+      xrayRunning: false,
     },
     clients: [],
     nodes: createDefaultWorkerNodes(effectiveHost, wsPath),
@@ -477,6 +477,7 @@ async function loadDb(env: Env, hostname: string): Promise<PanelDatabase> {
       };
       // This deployment runs the native Cloudflare Worker gateway, not an Xray daemon.
       parsed.settings.xrayVersion = 'Cloudflare Workers Edge Gateway';
+      parsed.settings.xrayRunning = false;
       let communityLinksMigrated = false;
       if (parsed.settings.telegramChannel === '@pompnet' || !parsed.settings.telegramChannel) {
         parsed.settings.telegramChannel = '@NovaTunneli';
@@ -608,6 +609,10 @@ function formatBytes(bytes: number): string {
   return `${(bytes / 1024 ** idx).toFixed(idx >= 3 ? 2 : 1)} ${units[idx]}`;
 }
 
+function cleanNodeLabel(name: string): string {
+  return name.replace(/^.*?POMP NET MOHAMMAD\s*[•·|—-]*\s*/i, '').trim() || 'EDGE NODE';
+}
+
 function buildClientUris(db: PanelDatabase, client: VpnClient, nodes: ProxyNode[], defaultHost: string): string[] {
   const uris: string[] = [];
   const allowVless = db.settings.enableVless && client.protocol !== 'trojan';
@@ -644,10 +649,10 @@ function buildClientUris(db: PanelDatabase, client: VpnClient, nodes: ProxyNode[
     }
 
     if (nodeProto === 'vless' && allowVless) {
-      const remark = encodeURIComponent(`💎 POMP NET MOHAMMAD • VLESS • ${client.name} • ${node.name}`);
+      const remark = encodeURIComponent(`💎 POMP NET MOHAMMAD • VLESS • ${client.name} • ${cleanNodeLabel(node.name)}`);
       uris.push(`vless://${client.uuid}@${node.address}:${node.port}?${params.toString()}#${remark}`);
     } else if (nodeProto === 'trojan' && allowTrojan) {
-      const remark = encodeURIComponent(`👑 POMP NET MOHAMMAD • TROJAN • ${client.name} • ${node.name}`);
+      const remark = encodeURIComponent(`👑 POMP NET MOHAMMAD • TROJAN • ${client.name} • ${cleanNodeLabel(node.name)}`);
       uris.push(
         `trojan://${encodeURIComponent(client.uuid)}@${node.address}:${node.port}?${params.toString()}#${remark}`,
       );
@@ -659,7 +664,7 @@ function buildClientUris(db: PanelDatabase, client: VpnClient, nodes: ProxyNode[
 function buildClashYaml(client: VpnClient, nodes: ProxyNode[], defaultHost: string, settings: PanelSettings): string {
   const proxies = nodes.map((node) => {
     const nodeProto = node.protocol || 'vless';
-    const safeName = `💠 POMP NET MOHAMMAD • ${nodeProto.toUpperCase()} • ${client.name} • ${node.name}`.replace(/[\r\n]/g, ' ').trim();
+    const safeName = `${nodeProto === 'trojan' ? '👑' : '💎'} POMP NET MOHAMMAD • ${nodeProto.toUpperCase()} • ${client.name} • ${cleanNodeLabel(node.name)}`.replace(/[\r\n]/g, ' ').trim();
     const host = node.host || defaultHost;
     const sni = node.sni || defaultHost;
     const lines = [
@@ -754,7 +759,7 @@ function buildSingBoxJson(client: VpnClient, nodes: ProxyNode[], defaultHost: st
     const nodeProto = node.protocol || 'vless';
     const out: Record<string, unknown> = {
       type: nodeProto,
-      tag: `${nodeProto === 'trojan' ? '👑' : '💎'} POMP NET MOHAMMAD • ${nodeProto.toUpperCase()} • ${client.name} • ${node.name}`,
+      tag: `${nodeProto === 'trojan' ? '👑' : '💎'} POMP NET MOHAMMAD • ${nodeProto.toUpperCase()} • ${client.name} • ${cleanNodeLabel(node.name)}`,
       server: node.address,
       server_port: node.port,
       ...(nodeProto === 'trojan' ? {password: client.uuid} : {uuid: client.uuid}),
@@ -950,7 +955,6 @@ function renderClientSubHtml(
         <a class="btn btn-primary" href="${safeBaseUrl}?format=v2rayng">v2rayNG / Base64</a>
         <a class="btn" href="${safeBaseUrl}?format=clash">Clash Meta YAML</a>
         <a class="btn" href="${safeBaseUrl}?format=singbox">sing-box JSON</a>
-        <a class="btn" style="background:#229ed9;border-color:#229ed9;color:#fff;" href="https://t.me/proxy?server=${encodeURIComponent(db.settings.serverHost || 'pompnet.workers.dev')}&port=443&secret=ee${'0'.repeat(30)}1" target="_blank" rel="noreferrer">Telegram Proxy ✈️</a>
         <button class="btn" onclick="navigator.clipboard.writeText('${safeBaseUrl}'); this.textContent='Copied';">کپی لینک اشتراک</button>
       </div>
       <div class="nodes">${nodeBlocks}</div>
@@ -1506,7 +1510,7 @@ export default {
         'Subscription-Userinfo',
         `upload=${client.uploadBytes}; download=${client.downloadBytes}; total=${client.quotaBytes}; expire=${expireUnix}`,
       );
-      headers.set('Profile-Title', `base64:${base64Utf8(`💎 ${db.settings.brandName} · ${client.name}`)}`);
+      headers.set('Profile-Title', `base64:${base64Utf8(`👑 POMP NET MOHAMMAD • PREMIUM SUBSCRIPTION • ${client.name}`)}`);
       headers.set('Profile-Update-Interval', '6');
 
       const format = (url.searchParams.get('format') || '').toLowerCase();
