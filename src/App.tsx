@@ -58,7 +58,7 @@ type ActiveTab =
   | 'announcements';
 
 const INITIAL_BRAND: PublicBrandInfo = {
-  brandName: 'Pomp Net Mohammad',
+  brandName: 'POMP NET MOHAMMAD',
   telegramChannel: '@NovaTunneli',
   telegramGroup: '@NovaTunneli',
   telegramSupport: '@NovaTunneli',
