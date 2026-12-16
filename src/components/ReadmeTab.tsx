@@ -55,7 +55,7 @@ export function buildPompNetReadme(settings?: PanelSettings): string {
 
 ## ❤️ معرفی پنل قدرتمند Pomp Net Mohammad (ترکیب حرفه‌ای + POMP NET MOHAMMAD)
 
-**Pomp Net Mohammad** یک شاهکار مهندسی لبه (**Edge Panel**) با تلفیق کامل بهترین ویژگی‌های **پنل حرفه‌ای (Professional Panel)**، **POMP NET MOHAMMAD** و **Apex** است. این پروژه بدون نیاز به هیچ‌گونه سرور مجازی لینوکسی (کاملاً **Zero-VPS**)، تمامی ترافیک را از طریق شبکه ابری **Cloudflare Workers** و سوکت‌های لبه‌ای \`cloudflare:sockets\` عبور داده و با ذخیره‌سازی ابری هیبریدی **Cloudflare KV** و **D1 SQLite** مدیریت کاربران و کانفیگ‌ها را انجام می‌دهد.
+**Pomp Net Mohammad** یک پنل اختصاصی مدیریت کاربران و تولید اشتراک‌های VLESS و Trojan روی Cloudflare Workers است. این پروژه بدون نیاز به هیچ‌گونه سرور مجازی لینوکسی (کاملاً **Zero-VPS**)، تمامی ترافیک را از طریق شبکه ابری **Cloudflare Workers** و سوکت‌های لبه‌ای \`cloudflare:sockets\` عبور داده و با ذخیره‌سازی ابری هیبریدی **Cloudflare KV** و **D1 SQLite** مدیریت کاربران و کانفیگ‌ها را انجام می‌دهد.
 
 > **کدنویسی‌شده توسط تیم پمپ نت محمد** — طراحی لوکس بنفش نئونی (Obsidian-Violet)، نشان متحرک ضربان قلب سرخ و موج ECG، همراه با اسکنر آی‌پی تمیز لبه‌ای، خروجی مستقل \`_worker.js\` با پنل داخلی تعبیه‌شده، پشتیبان گیت‌هاب و ربات تلگرام کاملاً ایزوله که در صورت قطعی هرگز پنل را مسدود نمی‌کند.
 `;
