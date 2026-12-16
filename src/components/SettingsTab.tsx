@@ -132,18 +132,18 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
         onSubmit={handleSettingsSubmit}
         className="lg:col-span-7 neon-panel-surface rounded-2xl p-6 space-y-5"
       >
-        <div className="flex items-center justify-between border-b border-purple-500/20 pb-4">
+        <div className="flex items-center justify-between border-b border-slate-500/20 pb-4">
           <div className="flex items-center gap-2.5">
-            <Sliders className="w-5 h-5 text-purple-400" />
+            <Sliders className="w-5 h-5 text-slate-400" />
             <div>
               <h2 className="text-base font-bold text-white">{t.settings.panelTitle}</h2>
-              <p className="text-xs text-purple-300/70">{t.settings.panelSub}</p>
+              <p className="text-xs text-slate-300/70">{t.settings.panelSub}</p>
             </div>
           </div>
           <button
             type="button"
             onClick={handleExportBackup}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-purple-950/80 hover:bg-purple-900/80 border border-purple-500/25 text-xs font-medium text-purple-200 transition-colors"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-950/80 hover:bg-slate-900/80 border border-slate-500/25 text-xs font-medium text-slate-200 transition-colors"
           >
             <Download className="w-3.5 h-3.5" />
             {t.settings.exportJson}
@@ -152,7 +152,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
-            <label className="block text-xs font-medium text-purple-200/85 mb-1.5">
+            <label className="block text-xs font-medium text-slate-200/85 mb-1.5">
               {t.settings.brandName}
             </label>
             <input
@@ -160,11 +160,11 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
               dir="ltr"
               value={brandName}
               onChange={(e) => setBrandName(e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-xl bg-[#090512] border border-purple-500/30 text-sm text-white"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-[#090512] border border-slate-500/30 text-sm text-white"
             />
           </div>
           <div>
-            <label className="block text-xs font-medium text-purple-200/85 mb-1.5">
+            <label className="block text-xs font-medium text-slate-200/85 mb-1.5">
               {t.settings.serverHost}
             </label>
             <input
@@ -172,25 +172,25 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
               dir="ltr"
               value={serverHost}
               onChange={(e) => setServerHost(e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-xl bg-[#090512] border border-purple-500/30 text-sm font-mono text-white"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-[#090512] border border-slate-500/30 text-sm font-mono text-white"
             />
           </div>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <div>
-            <label className="block text-xs font-medium text-purple-200/85 mb-1.5">
+            <label className="block text-xs font-medium text-slate-200/85 mb-1.5">
               {t.settings.inboundPort}
             </label>
             <input
               type="number"
               value={inboundPort}
               onChange={(e) => setInboundPort(e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-xl bg-[#090512] border border-purple-500/30 text-sm font-mono text-white"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-[#090512] border border-slate-500/30 text-sm font-mono text-white"
             />
           </div>
           <div>
-            <label className="block text-xs font-medium text-purple-200/85 mb-1.5">
+            <label className="block text-xs font-medium text-slate-200/85 mb-1.5">
               {t.settings.wsPath}
             </label>
             <input
@@ -198,11 +198,11 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
               dir="ltr"
               value={wsPath}
               onChange={(e) => setWsPath(e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-xl bg-[#090512] border border-purple-500/30 text-sm font-mono text-white"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-[#090512] border border-slate-500/30 text-sm font-mono text-white"
             />
           </div>
           <div>
-            <label className="block text-xs font-medium text-purple-200/85 mb-1.5">
+            <label className="block text-xs font-medium text-slate-200/85 mb-1.5">
               {t.settings.panelPath}
             </label>
             <input
@@ -211,14 +211,14 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
               value={panelPath}
               onChange={(e) => setPanelPath(e.target.value)}
               placeholder="optional"
-              className="w-full px-3.5 py-2.5 rounded-xl bg-[#090512] border border-purple-500/30 text-sm font-mono text-white"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-[#090512] border border-slate-500/30 text-sm font-mono text-white"
             />
           </div>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
-            <label className="block text-xs font-medium text-purple-200/85 mb-1.5">
+            <label className="block text-xs font-medium text-slate-200/85 mb-1.5">
               {t.settings.creditTotal}
             </label>
             <input
@@ -226,11 +226,11 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
               step="0.01"
               value={creditTotal}
               onChange={(e) => setCreditTotal(e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-xl bg-[#090512] border border-purple-500/30 text-sm font-mono text-white"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-[#090512] border border-slate-500/30 text-sm font-mono text-white"
             />
           </div>
           <div>
-            <label className="block text-xs font-medium text-purple-200/85 mb-1.5">
+            <label className="block text-xs font-medium text-slate-200/85 mb-1.5">
               {t.settings.creditUsed}
             </label>
             <input
@@ -238,54 +238,54 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
               step="0.01"
               value={creditUsed}
               onChange={(e) => setCreditUsed(e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-xl bg-[#090512] border border-purple-500/30 text-sm font-mono text-white"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-[#090512] border border-slate-500/30 text-sm font-mono text-white"
             />
           </div>
         </div>
 
-        <div className="pt-2 border-t border-purple-500/20">
-          <h3 className="text-xs font-semibold text-purple-200/90 mb-3">
+        <div className="pt-2 border-t border-slate-500/20">
+          <h3 className="text-xs font-semibold text-slate-200/90 mb-3">
             {t.settings.communityHeading}
           </h3>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs text-purple-300/75 mb-1">{t.settings.channel}</label>
+              <label className="block text-xs text-slate-300/75 mb-1">{t.settings.channel}</label>
               <input
                 type="text"
                 dir="ltr"
                 value={telegramChannel}
                 onChange={(e) => setTelegramChannel(e.target.value)}
-                className="w-full px-3.5 py-2 rounded-xl bg-[#090512] border border-purple-500/30 text-sm font-mono text-white"
+                className="w-full px-3.5 py-2 rounded-xl bg-[#090512] border border-slate-500/30 text-sm font-mono text-white"
               />
             </div>
             <div>
-              <label className="block text-xs text-purple-300/75 mb-1">{t.settings.group}</label>
+              <label className="block text-xs text-slate-300/75 mb-1">{t.settings.group}</label>
               <input
                 type="text"
                 dir="ltr"
                 value={telegramGroup}
                 onChange={(e) => setTelegramGroup(e.target.value)}
-                className="w-full px-3.5 py-2 rounded-xl bg-[#090512] border border-purple-500/30 text-sm font-mono text-white"
+                className="w-full px-3.5 py-2 rounded-xl bg-[#090512] border border-slate-500/30 text-sm font-mono text-white"
               />
             </div>
             <div>
-              <label className="block text-xs text-purple-300/75 mb-1">{t.settings.support}</label>
+              <label className="block text-xs text-slate-300/75 mb-1">{t.settings.support}</label>
               <input
                 type="text"
                 dir="ltr"
                 value={telegramSupport}
                 onChange={(e) => setTelegramSupport(e.target.value)}
-                className="w-full px-3.5 py-2 rounded-xl bg-[#090512] border border-purple-500/30 text-sm font-mono text-white"
+                className="w-full px-3.5 py-2 rounded-xl bg-[#090512] border border-slate-500/30 text-sm font-mono text-white"
               />
             </div>
             <div>
-              <label className="block text-xs text-purple-300/75 mb-1">{t.settings.github}</label>
+              <label className="block text-xs text-slate-300/75 mb-1">{t.settings.github}</label>
               <input
                 type="url"
                 dir="ltr"
                 value={githubUrl}
                 onChange={(e) => setGithubUrl(e.target.value)}
-                className="w-full px-3.5 py-2 rounded-xl bg-[#090512] border border-purple-500/30 text-sm font-mono text-white"
+                className="w-full px-3.5 py-2 rounded-xl bg-[#090512] border border-slate-500/30 text-sm font-mono text-white"
               />
             </div>
           </div>
@@ -296,7 +296,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
           <button
             type="submit"
             disabled={savingSettings}
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-purple-600 to-[#ff234b] hover:brightness-110 text-white text-xs font-semibold transition-all disabled:opacity-60 cursor-pointer"
+            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-slate-600 to-[#ff234b] hover:brightness-110 text-white text-xs font-semibold transition-all disabled:opacity-60 cursor-pointer"
           >
             <Save className="w-4 h-4" />
             {t.settings.saveConfig}
@@ -308,13 +308,13 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
         onSubmit={handleCredSubmit}
         className="lg:col-span-5 neon-panel-surface rounded-2xl p-6 space-y-4"
       >
-        <div className="flex items-center gap-2.5 border-b border-purple-500/20 pb-4">
+        <div className="flex items-center gap-2.5 border-b border-slate-500/20 pb-4">
           <KeyRound className="w-5 h-5 text-[#ff234b]" />
           <div>
             <h2 className="text-base font-bold text-white">{t.settings.credsTitle}</h2>
-            <p className="text-xs text-purple-300/70">
+            <p className="text-xs text-slate-300/70">
               {t.settings.currentLogin}{' '}
-              <span className="font-mono text-purple-200">{adminUsername}</span>
+              <span className="font-mono text-slate-200">{adminUsername}</span>
             </p>
           </div>
         </div>
@@ -338,7 +338,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
         )}
 
         <div>
-          <label className="block text-xs font-medium text-purple-200/85 mb-1.5">
+          <label className="block text-xs font-medium text-slate-200/85 mb-1.5">
             {t.settings.currentPass}
           </label>
           <input
@@ -348,12 +348,12 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
             value={currentPassword}
             onChange={(e) => setCurrentPassword(e.target.value)}
             placeholder="admin"
-            className="w-full px-3.5 py-2.5 rounded-xl bg-[#090512] border border-purple-500/30 text-sm text-white"
+            className="w-full px-3.5 py-2.5 rounded-xl bg-[#090512] border border-slate-500/30 text-sm text-white"
           />
         </div>
 
         <div>
-          <label className="block text-xs font-medium text-purple-200/85 mb-1.5">
+          <label className="block text-xs font-medium text-slate-200/85 mb-1.5">
             {t.settings.newUser}
           </label>
           <input
@@ -363,12 +363,12 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
             dir="ltr"
             value={newUsername}
             onChange={(e) => setNewUsername(e.target.value)}
-            className="w-full px-3.5 py-2.5 rounded-xl bg-[#090512] border border-purple-500/30 text-sm text-white"
+            className="w-full px-3.5 py-2.5 rounded-xl bg-[#090512] border border-slate-500/30 text-sm text-white"
           />
         </div>
 
         <div>
-          <label className="block text-xs font-medium text-purple-200/85 mb-1.5">
+          <label className="block text-xs font-medium text-slate-200/85 mb-1.5">
             {t.settings.newPass}
           </label>
           <input
@@ -379,14 +379,14 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
             value={newPassword}
             onChange={(e) => setNewPassword(e.target.value)}
             placeholder="••••"
-            className="w-full px-3.5 py-2.5 rounded-xl bg-[#090512] border border-purple-500/30 text-sm text-white"
+            className="w-full px-3.5 py-2.5 rounded-xl bg-[#090512] border border-slate-500/30 text-sm text-white"
           />
         </div>
 
         <button
           type="submit"
           disabled={savingCreds}
-          className="w-full py-2.5 px-4 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-semibold transition-colors disabled:opacity-60 cursor-pointer"
+          className="w-full py-2.5 px-4 rounded-xl bg-slate-600 hover:bg-slate-500 text-white text-xs font-semibold transition-colors disabled:opacity-60 cursor-pointer"
         >
           {t.settings.updateCreds}
         </button>
