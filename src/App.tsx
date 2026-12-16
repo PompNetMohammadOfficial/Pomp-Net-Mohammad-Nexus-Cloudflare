@@ -173,26 +173,6 @@ export default function App() {
     }
   };
 
-  const handleToggleXray = async () => {
-    if (!panelData) return;
-    const res = await apiRequest<{
-      settings: PanelSettings;
-      logs?: ActivityLogEntry[];
-      metrics: SystemMetrics;
-    }>('/api/settings', {
-      method: 'PATCH',
-      body: JSON.stringify({xrayRunning: !panelData.settings.xrayRunning}),
-    });
-    if (res) {
-      setPanelData({
-        ...panelData,
-        settings: res.settings,
-        logs: res.logs || panelData.logs,
-        metrics: res.metrics,
-      });
-    }
-  };
-
   const handleCreateClient = async (payload: {
     name: string;
     quotaGb: number;
@@ -681,7 +661,6 @@ export default function App() {
                     clients={panelData.clients}
                     logs={panelData.logs || []}
                     t={t}
-                    onToggleXray={handleToggleXray}
                     onNavigateTab={(tab) => setActiveTab(tab)}
                   />
                 )}
