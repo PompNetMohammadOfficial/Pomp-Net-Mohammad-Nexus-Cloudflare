@@ -1,7 +1,6 @@
 import React from 'react';
 import {ArrowUpRight, HeartHandshake, Instagram, Send, Youtube, Github, ShieldCheck, Sparkles, Megaphone, Share2} from 'lucide-react';
 
-const BRAND = 'POMP NET MOHAMMAD';
 const LINKS = {
   telegram: 'https://t.me/NovaTunneli',
   instagram: 'https://instagram.com/mohammad_panel_pomp_net',
