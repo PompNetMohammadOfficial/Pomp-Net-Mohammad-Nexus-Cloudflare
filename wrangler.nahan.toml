@@ -1,4 +1,4 @@
-name = "pomp-net-mohammad"
+name = "pomp-net-mohammad-nahan"
 main = "nahan/_worker.js"
 compatibility_date = "2024-03-01"
 workers_dev = true
