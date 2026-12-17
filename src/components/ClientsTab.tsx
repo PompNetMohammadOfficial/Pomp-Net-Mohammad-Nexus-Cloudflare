@@ -120,6 +120,59 @@ export const ClientsTab: React.FC<ClientsTabProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [authToken]);
 
+  const editPasarGuardLimits = async (user: PasarGuardUser) => {
+    const currentGb = user.data_limit ? (user.data_limit / (1024 ** 3)).toFixed(2) : '0';
+    const quotaInput = window.prompt('سقف حجم به گیگابایت (۰ = نامحدود، خالی = بدون تغییر):', currentGb);
+    if (quotaInput === null) return;
+    const quotaText = quotaInput.trim();
+    const update: Record<string, unknown> = {};
+    if (quotaText !== '') {
+      const quotaGb = Number(quotaText);
+      if (!Number.isFinite(quotaGb) || quotaGb < 0 || quotaGb > 9000000) {
+        setPasarGuardActionMessage('حجم واردشده معتبر نیست.');
+        return;
+      }
+      update.data_limit = Math.round(quotaGb * (1024 ** 3));
+    }
+    const currentDate = user.expire ? new Date(user.expire).toISOString().slice(0, 10) : '0';
+    const expiryInput = window.prompt('تاریخ انقضا با قالب YYYY-MM-DD (۰ = بدون انقضا، خالی = بدون تغییر):', currentDate);
+    if (expiryInput === null) return;
+    const expiryText = expiryInput.trim();
+    if (expiryText !== '') {
+      if (expiryText === '0') update.expire = 0;
+      else {
+        const date = new Date(`${expiryText}T23:59:59.000Z`);
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(expiryText) || Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== expiryText) {
+          setPasarGuardActionMessage('تاریخ باید دقیقاً با قالب YYYY-MM-DD وارد شود.');
+          return;
+        }
+        update.expire = date.toISOString();
+      }
+    }
+    if (Object.keys(update).length === 0) {
+      setPasarGuardActionMessage('هیچ تغییری وارد نشد.');
+      return;
+    }
+    if (!window.confirm(`تغییر سقف حجم/انقضای کاربر واقعی «${user.username}» در PasarGuard ثبت شود؟`)) return;
+    setBusyId(`pg:${user.username}`);
+    setPasarGuardActionMessage('');
+    try {
+      const response = await fetch(`/api/integration/pasarguard/user/${encodeURIComponent(user.username)}`, {
+        method: 'PUT',
+        headers: {Authorization: 'Bearer ' + authToken, 'Content-Type': 'application/json'},
+        body: JSON.stringify(update),
+      });
+      const payload = await response.json().catch(() => ({})) as {error?: string; reason?: string};
+      if (!response.ok) throw new Error(payload.error || payload.reason || `HTTP ${response.status}`);
+      setPasarGuardActionMessage(`تغییرات حجم/انقضا برای ${user.username} با پاسخ موفق PasarGuard ثبت شد.`);
+      await loadPasarGuardUsers();
+    } catch (error) {
+      setPasarGuardActionMessage(`تغییر ثبت نشد: ${error instanceof Error ? error.message : 'خطای نامشخص'}`);
+    } finally {
+      setBusyId(null);
+    }
+  };
+
   const runPasarGuardAction = async (username: string, action: 'enable' | 'disable' | 'reset' | 'delete') => {
     const labels = {enable: 'فعال‌سازی', disable: 'غیرفعال‌سازی', reset: 'صفرکردن مصرف', delete: 'حذف'};
     if (action === 'delete' && !window.confirm(`کاربر واقعی «${username}» از PasarGuard حذف شود؟ این کار برگشت‌پذیر نیست.`)) return;
@@ -309,6 +362,9 @@ export const ClientsTab: React.FC<ClientsTabProps> = ({
                     <span className="text-[11px] text-amber-200">لینک اشتراک در پاسخ API موجود نیست</span>
                   )}
                   <div className="flex flex-wrap gap-2">
+                    <button type="button" disabled={busyId === `pg:${user.username}`} onClick={() => void editPasarGuardLimits(user)} className="rounded-lg border border-white/10 bg-white/5 px-2.5 py-1.5 text-[11px] text-slate-100 disabled:opacity-50">
+                      <Edit3 className="mr-1 inline h-3.5 w-3.5" />ویرایش حجم و انقضا
+                    </button>
                     <button type="button" disabled={busyId === `pg:${user.username}`} onClick={() => void runPasarGuardAction(user.username, active ? 'disable' : 'enable')} className="rounded-lg border border-white/10 bg-white/5 px-2.5 py-1.5 text-[11px] text-slate-100 disabled:opacity-50">
                       <Power className="mr-1 inline h-3.5 w-3.5" />{active ? 'غیرفعال‌سازی' : 'فعال‌سازی'}
                     </button>
