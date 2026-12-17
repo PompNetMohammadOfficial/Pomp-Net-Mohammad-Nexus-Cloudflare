@@ -8837,10 +8837,10 @@ html.dark #dash-box .rounded-2xl{scroll-margin-top:18px}
               let expiredCount = users.filter(u => u.expiryMs && Date.now() > u.expiryMs && !u.isPaused).length;
               let totalReqsSum = 0;
               users.forEach(u => {
-                  let sysU = usage[u.id.replace(/-/g,'').toLowerCase()] || {reqs: 0};
-                  totalReqsSum += (sysU.reqs || 0);
+                  let sysU = usage[u.id.replace(/-/g,'').toLowerCase()] || {bytesTotal: 0};
+                  totalReqsSum += (Number(sysU.bytesTotal) || 0);
               });
-              let totalGBSum = (totalReqsSum / 6000).toFixed(2);
+              let totalGBSum = (totalReqsSum / 1073741824).toFixed(2);
 
               // Update stats elements in DOM if they exist
               const totalUsersEl = document.getElementById('stat-total-users');
@@ -8909,16 +8909,16 @@ html.dark #dash-box .rounded-2xl{scroll-margin-top:18px}
               }
               let tblHtml = '';
               users.forEach((u, i) => {
-                  let sysU = usage[u.id.replace(/-/g,'').toLowerCase()] || {reqs: 0, dReqs: 0, lastDay: ''};
-                  let userReqs = sysU.reqs || 0;
-                  let userDReqs = sysU.lastDay === new Date().toISOString().split('T')[0] ? (sysU.dReqs || 0) : 0;
+                  let sysU = usage[u.id.replace(/-/g,'').toLowerCase()] || {bytesTotal: 0, bytesDaily: 0, lastDay: ''};
+                  let userReqs = Number(sysU.bytesTotal) || 0;
+                  let userDReqs = sysU.lastDay === new Date().toISOString().split('T')[0] ? (Number(sysU.bytesDaily) || 0) : 0;
                   
                   const unlimitedTxt = lang === 'fa' ? 'نامحدود' : 'Unlimited';
-                  let limitTotalTxt = u.limitTotalReq ? u.limitTotalReq : unlimitedTxt;
-                  let limitDailyTxt = u.limitDailyReq ? u.limitDailyReq : unlimitedTxt;
+                  let totalLimitBytes = Number(u.limitTotalBytes) || (u.limitTotalReq ? u.limitTotalReq * (1073741824 / 6000) : 0);
+                  let dailyLimitBytes = Number(u.limitDailyBytes) || (u.limitDailyReq ? u.limitDailyReq * (1073741824 / 6000) : 0);
                   
-                  let perT = u.limitTotalReq ? Math.min(100, (userReqs / u.limitTotalReq) * 100).toFixed(1) + '%' : '-';
-                  let perD = u.limitDailyReq ? Math.min(100, (userDReqs / u.limitDailyReq) * 100).toFixed(1) + '%' : '-';
+                  let perT = totalLimitBytes ? Math.min(100, (userReqs / totalLimitBytes) * 100).toFixed(1) + '%' : '-';
+                  let perD = dailyLimitBytes ? Math.min(100, (userDReqs / dailyLimitBytes) * 100).toFixed(1) + '%' : '-';
                   
                   let expTxt = unlimitedTxt;
                   let isExp = false;
@@ -9001,26 +9001,26 @@ html.dark #dash-box .rounded-2xl{scroll-margin-top:18px}
                       <div class="grid grid-cols-2 gap-3">
                           <div class="bg-slate-50 dark:bg-slate-800/50 rounded-xl p-2.5">
                               <div class="text-[9px] font-bold text-slate-400 uppercase tracking-wider mb-1">\${totalLabel}</div>
-                              <div class="text-sm font-black text-slate-800 dark:text-white">\${(userReqs/6000).toFixed(2)} <span class="text-[10px] font-semibold text-slate-400">GB</span></div>
-                              \${u.limitTotalReq ? \`
+                              <div class="text-sm font-black text-slate-800 dark:text-white">\${(userReqs/1073741824).toFixed(2)} <span class="text-[10px] font-semibold text-slate-400">GB</span></div>
+                              \${totalLimitBytes ? \`
                               <div class="w-full bg-slate-200 dark:bg-slate-700 h-1.5 rounded-full overflow-hidden mt-1.5">
                                   <div class="bg-gradient-to-r \${parseFloat(perT) > 85 ? 'from-red-500 to-rose-600' : parseFloat(perT) > 60 ? 'from-amber-500 to-orange-500' : 'from-emerald-500 to-teal-500'} h-full rounded-full" style="width: \${perT}"></div>
                               </div>
                               <div class="flex items-center justify-between mt-1">
-                                  <span class="text-[9px] text-slate-400">/ \${(u.limitTotalReq/6000).toFixed(2)} GB</span>
+                                  <span class="text-[9px] text-slate-400">/ \${(totalLimitBytes/1073741824).toFixed(2)} GB</span>
                                   \${perT !== '-' ? \`<span class="text-[9px] font-bold \${parseFloat(perT) > 85 ? 'text-red-500' : parseFloat(perT) > 60 ? 'text-amber-500' : 'text-emerald-500'}">\${perT}</span>\` : ''}
                               </div>
                               \` : '<div class="text-[9px] text-slate-400 mt-1">' + unlimitedTxt + '</div>'}
                           </div>
                           <div class="bg-slate-50 dark:bg-slate-800/50 rounded-xl p-2.5">
                               <div class="text-[9px] font-bold text-slate-400 uppercase tracking-wider mb-1">\${dailyLabel}</div>
-                              <div class="text-sm font-black text-slate-800 dark:text-white">\${userDReqs} <span class="text-[10px] font-semibold text-slate-400">\${rLabel}</span></div>
-                              \${u.limitDailyReq ? \`
+                              <div class="text-sm font-black text-slate-800 dark:text-white">\${(userDReqs/1073741824).toFixed(2)} <span class="text-[10px] font-semibold text-slate-400">GB</span></div>
+                              \${dailyLimitBytes ? \`
                               <div class="w-full bg-slate-200 dark:bg-slate-700 h-1.5 rounded-full overflow-hidden mt-1.5">
                                   <div class="bg-gradient-to-r \${parseFloat(perD) > 85 ? 'from-red-500 to-rose-600' : parseFloat(perD) > 60 ? 'from-amber-500 to-orange-500' : 'from-emerald-500 to-teal-500'} h-full rounded-full" style="width: \${perD}"></div>
                               </div>
                               <div class="flex items-center justify-between mt-1">
-                                  <span class="text-[9px] text-slate-400">/ \${(u.limitDailyReq/6000).toFixed(2)} GB</span>
+                                  <span class="text-[9px] text-slate-400">/ \${(dailyLimitBytes/1073741824).toFixed(2)} GB</span>
                                   \${perD !== '-' ? \`<span class="text-[9px] font-bold \${parseFloat(perD) > 85 ? 'text-red-500' : parseFloat(perD) > 60 ? 'text-amber-500' : 'text-emerald-500'}">\${perD}</span>\` : ''}
                               </div>
                               \` : '<div class="text-[9px] text-slate-400 mt-1">' + unlimitedTxt + '</div>'}
@@ -9229,9 +9229,9 @@ function buildPortCheckboxes(wrapId, selectedPorts) {
           function commitAddUser() {
               const name = document.getElementById('add-user-name').value.trim();
               let tReq = document.getElementById('add-user-total-reqs').value;
-              tReq = tReq? Math.floor(parseFloat(tReq) * 6000): null;
+              tReq = tReq? Math.floor(parseFloat(tReq) * 1073741824): null;
               let dReq = document.getElementById('add-user-daily-reqs').value;
-              dReq = dReq? Math.floor(parseFloat(dReq) * 6000): null;
+              dReq = dReq? Math.floor(parseFloat(dReq) * 1073741824): null;
               let days = document.getElementById('add-user-days').value;
                const cleanIpsCheckbox = getSelectedCheckboxes("add-user-clean-ips-wrap");
                const cleanIpsCustom = document.getElementById("add-user-custom-clean").value.trim();
@@ -9289,8 +9289,8 @@ function buildPortCheckboxes(wrapId, selectedPorts) {
                 const u = {
                     id: newId,
                     name: name,
-                    limitTotalReq: tReq,
-                    limitDailyReq: dReq,
+                    limitTotalBytes: tReq,
+                    limitDailyBytes: dReq,
                     expiryMs: days ? Date.now() + days*86400000 : null,
                     proxyIp: proxyIp,
                      cleanIp: cleanIp,
@@ -9336,8 +9336,8 @@ function buildPortCheckboxes(wrapId, selectedPorts) {
               
               document.getElementById('edit-user-id').value = u.id;
               document.getElementById('edit-user-name').value = u.name;
-              document.getElementById('edit-user-total-reqs').value = u.limitTotalReq? (u.limitTotalReq / 6000).toFixed(2): '';
-              document.getElementById('edit-user-daily-reqs').value = u.limitDailyReq? (u.limitDailyReq / 6000).toFixed(2): '';
+              document.getElementById('edit-user-total-reqs').value = ((u.limitTotalBytes || (u.limitTotalReq ? u.limitTotalReq * (1073741824 / 6000) : 0)) / 1073741824) || '';
+              document.getElementById('edit-user-daily-reqs').value = ((u.limitDailyBytes || (u.limitDailyReq ? u.limitDailyReq * (1073741824 / 6000) : 0)) / 1073741824) || '';
                             const globalCleanIps = (window.nahanConfig?.cleanIps||"").split(/[\\r\\n,;]+/).map(s=>s.trim()).filter(Boolean);
               const userCleanIps = (u.cleanIp || "").split(/[\\r\\n,;]+/).map(s=>s.trim()).filter(Boolean);
               const checkedGlobalClean = [];
@@ -9406,9 +9406,9 @@ function buildPortCheckboxes(wrapId, selectedPorts) {
               const uuid = document.getElementById('edit-user-id').value;
               const name = document.getElementById('edit-user-name').value.trim();
               let tReq = document.getElementById('edit-user-total-reqs').value;
-              tReq = tReq? Math.floor(parseFloat(tReq) * 6000): null;
+              tReq = tReq? Math.floor(parseFloat(tReq) * 1073741824): null;
               let dReq = document.getElementById('edit-user-daily-reqs').value;
-              dReq = dReq? Math.floor(parseFloat(dReq) * 6000): null;
+              dReq = dReq? Math.floor(parseFloat(dReq) * 1073741824): null;
               let days = document.getElementById('edit-user-days').value;
                              const proxyIpsCheckbox = getSelectedCheckboxes("edit-user-proxy-ips-wrap");
                const proxyIpsCustom = document.getElementById("edit-user-custom-proxy").value.trim();
@@ -9462,8 +9462,8 @@ function buildPortCheckboxes(wrapId, selectedPorts) {
               if(!u) return;
               
               u.name = name;
-              u.limitTotalReq = tReq;
-              u.limitDailyReq = dReq;
+              u.limitTotalBytes = tReq;
+              u.limitDailyBytes = dReq;
               u.expiryMs = days ? Date.now() + days*86400000 : null;
               u.proxyIp = proxyIp;
                u.cleanIp = cleanIp;
