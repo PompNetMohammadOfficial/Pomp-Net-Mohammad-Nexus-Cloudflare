@@ -1039,6 +1039,27 @@ function serveSubscriptionInfoPage(user, host, url, request) {
         function toggleLang() {
             currentLang = currentLang === 'en' ? 'fa' : 'en';
             applyLang();
+
+          // Keep upstream/internal identifiers out of the visible customer interface.
+          function applyPompBranding() {
+              const replaceText = node => {
+                  if (!node || node.nodeType !== Node.TEXT_NODE || !node.nodeValue) return;
+                  node.nodeValue = node.nodeValue.replace(/nahan/gi, 'POMP NET MOHAMMAD').replace(/jinx/gi, 'POMP NET MOHAMMAD');
+              };
+              const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+              let node;
+              while ((node = walker.nextNode())) replaceText(node);
+              document.title = 'POMP NET MOHAMMAD';
+              document.querySelectorAll('[aria-label],[title],[placeholder]').forEach(el => {
+                  for (const attr of ['aria-label','title','placeholder']) {
+                      const value = el.getAttribute(attr);
+                      if (value) el.setAttribute(attr, value.replace(/nahan/gi, 'POMP NET MOHAMMAD').replace(/jinx/gi, 'POMP NET MOHAMMAD'));
+                  }
+              });
+          }
+          applyPompBranding();
+          const pompBrandObserver = new MutationObserver(() => applyPompBranding());
+          pompBrandObserver.observe(document.body, {subtree:true, childList:true, characterData:true, attributes:true, attributeFilter:['title','aria-label','placeholder']});
             applyTheme();
         }
 
@@ -5540,7 +5561,7 @@ function getDashboardUI(hasDB) {
               <div class="text-center mb-8">
                   <div class="relative inline-flex items-center justify-center mb-5">
                       <div class="lock-pulse relative w-20 h-20 rounded-3xl flex items-center justify-center" style="background:linear-gradient(145deg,rgba(99,102,241,0.25),rgba(99,102,241,0.08));border:1px solid rgba(99,102,241,0.45);box-shadow:0 0 40px rgba(99,102,241,0.25),inset 0 1px 0 rgba(255,255,255,0.08);">
-                          <svg class="w-9 h-9" style="color:#a5b4fc" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"></path></svg>
+                          <svg class="w-12 h-12" viewBox="0 0 64 64" fill="none" role="img" aria-label="POMP NET MOHAMMAD"><defs><linearGradient id="pompGold" x1="8" y1="8" x2="56" y2="56"><stop stop-color="#FDE68A"/><stop offset=".52" stop-color="#F59E0B"/><stop offset="1" stop-color="#B91C1C"/></linearGradient></defs><circle cx="32" cy="32" r="22" stroke="url(#pompGold)" stroke-width="2.8"/><ellipse cx="32" cy="32" rx="29" ry="10" transform="rotate(-28 32 32)" stroke="#FBBF24" stroke-width="2.4"/><path d="M25 45V19h10a8 8 0 010 16h-10" stroke="url(#pompGold)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="49" cy="14" r="3" fill="#FCA5A5"/><path d="M13 14l1.5 3.5L18 19l-3.5 1.5L13 24l-1.5-3.5L8 19l3.5-1.5L13 14z" fill="#FDE68A"/></svg>
                       </div>
                   </div>
                   <h2 class="text-3xl font-black" style="color:#f1f5f9;" data-i18n="title">POMP NET MOHAMMAD</h2>
@@ -5573,10 +5594,10 @@ function getDashboardUI(hasDB) {
                       </button>
                   </div>
               </div>
-              <div class="mt-5 flex flex-wrap items-center justify-center gap-2 text-xs">
-                  <a href="https://t.me/NovaTunneli" target="_blank" rel="noopener noreferrer" class="rounded-full px-3 py-2" style="color:#fbbf24;background:rgba(245,158,11,.08);border:1px solid rgba(245,158,11,.22)">Telegram</a>
-                  <a href="https://instagram.com/mohammad_panel_pomp_net" target="_blank" rel="noopener noreferrer" class="rounded-full px-3 py-2" style="color:#fbbf24;background:rgba(245,158,11,.08);border:1px solid rgba(245,158,11,.22)">Instagram</a>
-                  <a href="https://youtube.com/@pompnetmohammad_m" target="_blank" rel="noopener noreferrer" class="rounded-full px-3 py-2" style="color:#fbbf24;background:rgba(245,158,11,.08);border:1px solid rgba(245,158,11,.22)">YouTube</a>
+              <div class="mt-6 grid grid-cols-3 gap-2 text-xs" aria-label="POMP NET MOHAMMAD social links">
+                  <a href="https://t.me/NovaTunneli" target="_blank" rel="noopener noreferrer" class="group flex flex-col items-center justify-center gap-2 rounded-2xl px-2 py-3 transition-all" style="color:#fbbf24;background:linear-gradient(145deg,rgba(245,158,11,.13),rgba(15,17,22,.55));border:1px solid rgba(245,158,11,.28)"><span class="flex h-10 w-10 items-center justify-center rounded-xl" style="background:rgba(34,158,217,.16);color:#38bdf8"><svg viewBox="0 0 24 24" class="h-6 w-6" fill="currentColor" aria-hidden="true"><path d="M21.7 4.3 18.5 20c-.2 1.1-.9 1.3-1.8.8l-5-3.7-2.4 2.3c-.3.3-.5.5-1 .5l.4-5.1 9.3-8.4c.4-.4-.1-.6-.6-.2L6 13.4l-4.9-1.5c-1.1-.3-1.1-1 .2-1.5L20.4 3c.9-.3 1.7.2 1.3 1.3z"/></svg></span><b>Telegram</b><span class="text-[9px] opacity-70">@NovaTunneli</span></a>
+                  <a href="https://instagram.com/mohammad_panel_pomp_net" target="_blank" rel="noopener noreferrer" class="group flex flex-col items-center justify-center gap-2 rounded-2xl px-2 py-3 transition-all" style="color:#fbbf24;background:linear-gradient(145deg,rgba(245,158,11,.13),rgba(15,17,22,.55));border:1px solid rgba(245,158,11,.28)"><span class="flex h-10 w-10 items-center justify-center rounded-xl" style="background:rgba(225,48,108,.14);color:#fb7185"><svg viewBox="0 0 24 24" class="h-6 w-6" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none"/></svg></span><b>Instagram</b><span class="text-[9px] opacity-70">POMP NET</span></a>
+                  <a href="https://youtube.com/@pompnetmohammad_m" target="_blank" rel="noopener noreferrer" class="group flex flex-col items-center justify-center gap-2 rounded-2xl px-2 py-3 transition-all" style="color:#fbbf24;background:linear-gradient(145deg,rgba(245,158,11,.13),rgba(15,17,22,.55));border:1px solid rgba(245,158,11,.28)"><span class="flex h-10 w-10 items-center justify-center rounded-xl" style="background:rgba(239,68,68,.14);color:#f87171"><svg viewBox="0 0 24 24" class="h-6 w-6" fill="currentColor"><path d="M23.5 6.2a3 3 0 0 0-2.1-2.1C19.5 3.6 12 3.6 12 3.6s-7.5 0-9.4.5A3 3 0 0 0 .5 6.2 31 31 0 0 0 0 12a31 31 0 0 0 .5 5.8 3 3 0 0 0 2.1 2.1c1.9.5 9.4.5 9.4.5s7.5 0 9.4-.5a3 3 0 0 0 2.1-2.1A31 31 0 0 0 24 12a31 31 0 0 0-.5-5.8zM9.6 15.6V8.4L15.8 12z"/></svg></span><b>YouTube</b><span class="text-[9px] opacity-70">POMP MOHAMMAD</span></a>
               </div>
           </div>
       </div>
