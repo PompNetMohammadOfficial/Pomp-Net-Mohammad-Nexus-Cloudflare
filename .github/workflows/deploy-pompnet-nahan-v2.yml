@@ -51,10 +51,21 @@ jobs:
       - name: Deploy and verify minimal Cloudflare runtime isolation probe
         run: |
           npx --yes wrangler@4 deploy --config wrangler.runtime-isolation.toml
+          API="https://api.cloudflare.com/client/v4"
+          AUTH="Authorization: Bearer $CLOUDFLARE_API_TOKEN"
+          echo "=== Cloudflare account workers.dev subdomain configuration ==="
+          curl -fsS -H "$AUTH" "$API/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/subdomain" | tee /tmp/cf-subdomain.json
+          echo
+          echo "=== Minimal Worker script settings ==="
+          curl -fsS -H "$AUTH" "$API/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/pomp-net-mohammad-runtime-isolation/settings" | tee /tmp/cf-script-settings.json
+          echo
+          echo "=== Minimal Worker public endpoint ==="
           BASE="https://pomp-net-mohammad-runtime-isolation.mobailebartar-app179.workers.dev"
-          STATUS="$(curl --retry 5 --retry-delay 2 --retry-all-errors -sS -o /tmp/runtime-probe.json -w '%{http_code}' "$BASE/health")"
+          STATUS="$(curl --retry 10 --retry-delay 3 --retry-all-errors -sS -D /tmp/runtime-probe-headers.txt -o /tmp/runtime-probe.json -w '%{http_code}' "$BASE/health")"
           echo "MINIMAL_RUNTIME_HTTP=$STATUS"
+          cat /tmp/runtime-probe-headers.txt
           cat /tmp/runtime-probe.json
+          echo
           test "$STATUS" = "200"
           jq -e '.ok == true and .probe == "minimal-worker-no-imports-no-bindings"' /tmp/runtime-probe.json >/dev/null
         env:
