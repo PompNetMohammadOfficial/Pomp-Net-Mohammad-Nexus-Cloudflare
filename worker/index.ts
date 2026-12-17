@@ -1960,9 +1960,36 @@ export default {
         if ((isReset && request.method !== 'POST') || (!isReset && request.method === 'POST')) {
           return jsonResponse({ok: false, error: 'Method not allowed'}, 405);
         }
-        const body = request.method === 'PUT' ? await request.json().catch(() => null) : undefined;
-        if (request.method === 'PUT' && (!body || typeof body !== 'object' || Array.isArray(body))) {
-          return jsonResponse({ok: false, error: 'A JSON object is required'}, 400);
+        const body = request.method === 'PUT' ? await request.json().catch(() => null) as Record<string, unknown> | null : undefined;
+        if (request.method === 'PUT') {
+          if (!body || typeof body !== 'object' || Array.isArray(body) || Object.keys(body).length === 0) {
+            return jsonResponse({ok: false, error: 'A non-empty JSON object is required'}, 400);
+          }
+          const allowed = new Set(['status', 'data_limit', 'expire', 'data_limit_reset_strategy', 'note', 'group_ids']);
+          if (Object.keys(body).some((key) => !allowed.has(key))) {
+            return jsonResponse({ok: false, error: 'Unsupported PasarGuard user field'}, 400);
+          }
+          if (body.status !== undefined && !['active', 'disabled', 'limited', 'expired', 'on_hold'].includes(String(body.status))) {
+            return jsonResponse({ok: false, error: 'Invalid user status'}, 400);
+          }
+          if (body.data_limit !== undefined && (!Number.isSafeInteger(body.data_limit) || Number(body.data_limit) < 0)) {
+            return jsonResponse({ok: false, error: 'data_limit must be a non-negative integer in bytes'}, 400);
+          }
+          if (body.expire !== undefined && body.expire !== 0 &&
+              (typeof body.expire !== 'string' || !Number.isFinite(Date.parse(body.expire)))) {
+            return jsonResponse({ok: false, error: 'expire must be a UTC date-time string or 0 for unlimited'}, 400);
+          }
+          if (body.data_limit_reset_strategy !== undefined &&
+              !['no_reset', 'day', 'week', 'month', 'year'].includes(String(body.data_limit_reset_strategy))) {
+            return jsonResponse({ok: false, error: 'Invalid data_limit_reset_strategy'}, 400);
+          }
+          if (body.note !== undefined && body.note !== null && typeof body.note !== 'string') {
+            return jsonResponse({ok: false, error: 'note must be a string or null'}, 400);
+          }
+          if (body.group_ids !== undefined &&
+              (!Array.isArray(body.group_ids) || !body.group_ids.every((id) => Number.isSafeInteger(id) && Number(id) > 0))) {
+            return jsonResponse({ok: false, error: 'group_ids must be an array of positive integer IDs'}, 400);
+          }
         }
         const endpoint = isReset ? `/api/user/${encodeURIComponent(username)}/reset` : `/api/user/${encodeURIComponent(username)}`;
         const result = await callPasarGuard(env, endpoint, '', request.method as 'PUT' | 'DELETE' | 'POST', body);
