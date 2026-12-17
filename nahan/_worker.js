@@ -237,7 +237,7 @@ function isAuthorized(request, data) {
 
 function generateApiKey(name) {
     const id = crypto.randomUUID();
-    const raw = `nahan_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
+    const raw = `pomp_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
     const key = raw;
     return { id, name: name || "Unnamed Key", key, createdAt: Date.now(), lastUsed: null };
 }
@@ -5830,7 +5830,7 @@ function getDashboardUI(hasDB) {
               max-height:calc(100dvh - 26px);overflow-y:auto;scrollbar-width:thin;
           }
           #login-box .text-center h2 { font-size:clamp(25px,3vw,34px)!important;letter-spacing:.13em!important;color:#f5f7fb!important;text-shadow:0 0 24px rgba(255,129,28,.26); }
-          #login-box .text-center h2:after { content:"PASARGUARD";display:block;margin-top:5px;font-size:clamp(12px,1.3vw,16px);letter-spacing:.42em;color:#ff9b24;font-weight:800; }
+          #login-box .text-center h2:after { content:"POMP NET MOHAMMAD";display:block;margin-top:5px;font-size:clamp(12px,1.3vw,16px);letter-spacing:.42em;color:#ff9b24;font-weight:800; }
           #login-box .text-center > p { color:#b9c5d3!important; }
           #login-box .pomp-vitals { margin-top:12px; }
           #login-box .rounded-3xl.p-8,#login-box #account-auth-card,#login-box #account-portal {
