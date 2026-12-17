@@ -64,10 +64,12 @@ jobs:
           BASE="https://pomp-net-mohammad-core-preview.mobailebartar-app179.workers.dev"
           HEALTH="$(curl --retry 5 --retry-delay 3 --retry-all-errors -fsS "$BASE/health")"
           echo "$HEALTH" | jq .
-          echo "$HEALTH" | jq -e '.ok == true and .d1.configured == true and .d1.reachable == true and .adminSecretConfigured == true' >/dev/null || { echo "::error::D1 or POMP_ADMIN_KEY Worker Secret is not configured"; exit 1; }
+          echo "$HEALTH" | jq -e '.ok == true and .d1.configured == true and .d1.reachable == true' >/dev/null || { echo "::error::D1 health check failed"; exit 1; }
+          ADMIN_SECRET_CONFIGURED="$(echo "$HEALTH" | jq -r '.adminSecretConfigured')"
           PAGE="$(curl --retry 5 --retry-delay 3 --retry-all-errors -fsS "$BASE/")"
           printf '%s' "$PAGE" | grep -q 'POMP NET MOHAMMAD'
           SYNC_STATUS="$(curl -sS -o /tmp/unauth-sync.json -w '%{http_code}' -X POST "$BASE/sync/api/sync" -H 'Content-Type: application/json' --data '{"config":{"name":"UNAUTHORIZED_TEST_SHOULD_NOT_SAVE"}}')"
           test "$SYNC_STATUS" = "401" || { echo "::error::Unauthenticated config sync returned HTTP $SYNC_STATUS (expected 401)"; cat /tmp/unauth-sync.json; exit 1; }
           echo "UNAUTHENTICATED_CONFIG_SYNC=blocked"
+          test "$ADMIN_SECRET_CONFIGURED" = "true" || { echo "::error::POMP_ADMIN_KEY Worker Secret is not configured; admin login remains disabled"; exit 1; }
           echo "NATIVE_GATEWAY_PREVIEW=passed"
