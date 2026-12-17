@@ -1989,7 +1989,7 @@ function portalCookieToken(request) {
     return match ? decodeURIComponent(match[1]) : "";
 }
 function portalSetCookie(token, maxAge) {
-    return "pomp_account_session=" + encodeURIComponent(token) + "; Path=/" + encodeURIComponent(sysConfig.apiRoute || "sync") + "/api/account; Max-Age=" + String(maxAge) + "; HttpOnly; Secure; SameSite=Lax";
+    // The same account session is used by both /portal/api/account and the native /<apiRoute>/api/account endpoint. A narrow /sync path silently drops the cookie on /portal, causing every post-login session check to return 401. Scope the HttpOnly cookie to this Worker origin so both supported routes receive it.\n    return "pomp_account_session=" + encodeURIComponent(token) + "; Path=/; Max-Age=" + String(maxAge) + "; HttpOnly; Secure; SameSite=Lax";
 }
 async function portalRateLimit(env, bucket, maximum, windowMs) {
     const now = Date.now();
