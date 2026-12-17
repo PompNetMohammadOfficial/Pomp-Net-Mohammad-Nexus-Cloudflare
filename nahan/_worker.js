@@ -5644,7 +5644,7 @@ async function buildSingBoxJsonProfile(hostName, targetSub = null, allowInsecure
 }
 
 function getPortalUI() {
-    return \`<!doctype html>
+    return `<!doctype html>
 <html lang="fa" dir="rtl">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -5697,7 +5697,7 @@ form.addEventListener('submit',async function(e){e.preventDefault();submit.disab
 function showAccount(a){auth.style.display='none';account.classList.add('show');let state='در انتظار تأیید مدیر';if(a.subscriptionStatus==='active')state='فعال';else if(a.subscriptionStatus==='expired')state='منقضی';document.getElementById('accountInfo').replaceChildren();const name=document.createElement('div');name.textContent='نام کاربری: '+a.username;const status=document.createElement('div');status.style.marginTop='8px';status.textContent='وضعیت اشتراک: '+state;document.getElementById('accountInfo').append(name,status);if(a.subscriptionUrl){const link=document.createElement('a');link.className='link';link.href=a.subscriptionUrl;link.textContent='دریافت لینک اشتراک';link.rel='noopener';document.getElementById('accountInfo').append(link);}}
 document.getElementById('logout').addEventListener('click',async()=>{try{await fetch(api+'?action=logout',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:'{}'});}finally{account.classList.remove('show');auth.style.display='block';form.reset();setMode('login');}});
 })();
-</script></body></html>\`;
+</script></body></html>`;
 }
 
 function getDashboardUI(hasDB) {
