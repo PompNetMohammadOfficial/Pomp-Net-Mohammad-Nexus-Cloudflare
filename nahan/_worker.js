@@ -267,7 +267,7 @@ function trackUsage(uuid, bytes, env, ctx) {
     const transferred = Math.max(0, Math.floor(Number(bytes) || 0));
     if (transferred === 0) { usage.reqs += 1; usage.dReqs += 1; }
     else { usage.bytesTotal += transferred; usage.bytesDaily += transferred; }
-    const user = (sysConfig.users || []).find(item => item.id.replace(/-/g, '').toLowerCase() === uuid);
+    const user = (sysConfig.users || []).find(item => item.id.replace(/-/g, '').toLowerCase() === uuid) || (!(sysConfig.users || []).length && uuid === String(activeDeviceId || '').replace(/-/g, '').toLowerCase() ? sysConfig : null);
     let reason = null;
     if (user && !user.isPaused) {
         if (user.expiryMs && Date.now() > user.expiryMs) reason = 'Expiration date reached';
