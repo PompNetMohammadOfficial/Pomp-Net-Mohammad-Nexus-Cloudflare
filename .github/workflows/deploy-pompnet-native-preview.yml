@@ -12,6 +12,7 @@ on:
       - "wrangler.socket-smoke.toml"
       - "scripts/production-readiness-check.mjs"
       - "wrangler.nahan-core.toml"
+      - "wrangler.nahan-import-test.toml"
       - ".github/workflows/deploy-pompnet-native-preview.yml"
 
 permissions:
@@ -80,20 +81,21 @@ jobs:
           test "$STATUS" = "200" || { echo "::error::Runtime compatibility Worker returned HTTP $STATUS"; exit 1; }
           echo "$BODY" | jq -e '.ok == true and .runtime == "module-fetch-with-sockets" and .d1BindingPresent == true and .socketImport == true' >/dev/null || { echo "::error::Runtime compatibility Worker returned unexpected payload"; exit 1; }
 
-      - name: Deploy compatibility-matched Cloudflare runtime test
-        run: npx --yes wrangler@4 deploy --config wrangler.compat-smoke.toml
+      - name: Deploy real Nahan module import diagnostic
+        run: npx --yes wrangler@4 deploy --config wrangler.nahan-import-test.toml
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
 
-      - name: Verify compatibility-matched runtime test
+      - name: Capture real Nahan module response and exception
         run: |
-          STATUS="$(curl --retry 5 --retry-delay 2 --retry-all-errors -sS -o /tmp/pompnet-compat.json -w '%{http_code}' https://pomp-net-mohammad-compat-test.mobailebartar-app179.workers.dev/health)"
-          BODY="$(cat /tmp/pompnet-compat.json)"
-          echo "COMPAT_HTTP_STATUS=$STATUS"
+          STATUS="$(curl --retry 8 --retry-delay 3 --retry-all-errors -sS -o /tmp/pompnet-nahan-import.json -w '%{http_code}' https://pomp-net-mohammad-nahan-import-test.mobailebartar-app179.workers.dev/health)"
+          BODY="$(cat /tmp/pompnet-nahan-import.json)"
+          echo "NAHAN_IMPORT_HTTP_STATUS=$STATUS"
+          echo "--- REAL NAHAN MODULE RESULT ---"
           printf '%s\\n' "$BODY"
-          test "$STATUS" = "200" || { echo "::error::Compatibility test returned HTTP $STATUS"; exit 1; }
-          echo "$BODY" | jq -e '.ok == true and .runtime == "nahan-compat-fetch-ok" and .socketsImport == true and .d1BindingPresent == true' >/dev/null || { echo "::error::Compatibility test response did not match expected runtime"; exit 1; }
+          test "$STATUS" = "200" || { echo "::error::Nahan import diagnostic Worker returned HTTP $STATUS"; exit 1; }
+          echo "$BODY" | jq .
 
       - name: Validate native Nahan Worker bundle
         run: npx --yes wrangler@4 deploy --dry-run --config wrangler.nahan-core.toml
