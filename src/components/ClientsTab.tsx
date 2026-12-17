@@ -1,4 +1,4 @@
-import React, {useMemo, useState} from 'react';
+import React, {useEffect, useMemo, useState} from 'react';
 import {
   Check,
   Copy,
@@ -22,8 +22,19 @@ import {
   getRemainingDaysLabel,
 } from '../utils/format.ts';
 
+interface PasarGuardUser {
+  id: number;
+  username: string;
+  status: string;
+  used_traffic: number;
+  data_limit: number;
+  expire: string | null;
+  subscription_url?: string;
+}
+
 interface ClientsTabProps {
   clients: VpnClient[];
+  authToken: string;
   t: Translations;
   lang: PanelLang;
   onCreateClient: (payload: {
@@ -54,6 +65,7 @@ interface ClientsTabProps {
 
 export const ClientsTab: React.FC<ClientsTabProps> = ({
   clients,
+  authToken,
   t,
   lang,
   onCreateClient,
@@ -67,6 +79,57 @@ export const ClientsTab: React.FC<ClientsTabProps> = ({
   const [editingClient, setEditingClient] = useState<VpnClient | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+
+  const [pasarGuardUsers, setPasarGuardUsers] = useState<PasarGuardUser[]>([]);
+  const [pasarGuardTotal, setPasarGuardTotal] = useState<number | null>(null);
+  const [pasarGuardLoading, setPasarGuardLoading] = useState(false);
+  const [pasarGuardError, setPasarGuardError] = useState('');
+
+  const loadPasarGuardUsers = async () => {
+    setPasarGuardLoading(true);
+    setPasarGuardError('');
+    try {
+      const response = await fetch('/api/integration/pasarguard/users?offset=0&limit=100&load_sub=true', {
+        headers: {Authorization: 'Bearer ' + authToken},
+        cache: 'no-store',
+      });
+      const payload = await response.json().catch(() => ({})) as {
+        ok?: boolean;
+        data?: {users?: PasarGuardUser[]; total?: number};
+        reason?: string;
+        error?: string;
+      };
+      if (!response.ok || !Array.isArray(payload.data?.users)) {
+        setPasarGuardUsers([]);
+        setPasarGuardTotal(null);
+        setPasarGuardError(payload.reason || payload.error || ('دریافت کاربران PasarGuard ناموفق بود · ' + response.status));
+        return;
+      }
+      setPasarGuardUsers(payload.data.users);
+      setPasarGuardTotal(typeof payload.data.total === 'number' ? payload.data.total : payload.data.users.length);
+    } catch {
+      setPasarGuardError('ارتباط با فهرست کاربران PasarGuard برقرار نشد.');
+    } finally {
+      setPasarGuardLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (authToken) void loadPasarGuardUsers();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [authToken]);
+
+  const getPasarGuardSubLink = (raw?: string) => {
+    if (!raw) return '';
+    try {
+      const parsed = new URL(raw, window.location.origin);
+      const match = parsed.pathname.match(/\\/sub\\/([^/]+)\\/?$/);
+      if (!match) return raw;
+      return window.location.origin + '/pg-sub/' + encodeURIComponent(decodeURIComponent(match[1]));
+    } catch {
+      return '';
+    }
+  };
 
   const [newName, setNewName] = useState('');
   const [newQuotaGb, setNewQuotaGb] = useState('100');
@@ -171,6 +234,53 @@ export const ClientsTab: React.FC<ClientsTabProps> = ({
 
   return (
     <div className="space-y-5">
+      <section className="neon-panel-surface rounded-2xl border border-emerald-400/20 p-4 md:p-5 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="text-sm font-bold text-white">کاربران و اشتراک‌های واقعی PasarGuard</h2>
+            <p className="mt-1 text-xs text-slate-300/70">این فهرست از API واقعی PasarGuard خوانده می‌شود؛ حساب محلی Worker جایگزین آن نیست.</p>
+          </div>
+          <div className="flex items-center gap-2">
+            {pasarGuardTotal !== null && <span className="text-xs text-emerald-300">کل کاربران: {pasarGuardTotal}</span>}
+            <button type="button" onClick={() => void loadPasarGuardUsers()} disabled={pasarGuardLoading} className="inline-flex items-center gap-2 rounded-xl bg-slate-700/80 px-3 py-2 text-xs text-white disabled:opacity-50">
+              <RefreshCw className={pasarGuardLoading ? 'h-3.5 w-3.5 animate-spin' : 'h-3.5 w-3.5'} /> تازه‌سازی
+            </button>
+          </div>
+        </div>
+        {pasarGuardError && <p className="rounded-xl border border-amber-400/20 bg-amber-500/10 p-3 text-xs text-amber-200">{pasarGuardError}</p>}
+        {pasarGuardLoading && pasarGuardUsers.length === 0 && <p className="text-xs text-slate-300/70">در حال دریافت فهرست واقعی از PasarGuard…</p>}
+        {!pasarGuardLoading && !pasarGuardError && pasarGuardUsers.length === 0 && <p className="text-xs text-slate-300/70">هنوز کاربری از PasarGuard دریافت نشده است.</p>}
+        {pasarGuardUsers.length > 0 && (
+          <div className="grid gap-3">
+            {pasarGuardUsers.map((user) => {
+              const subLink = getPasarGuardSubLink(user.subscription_url);
+              const active = user.status === 'active';
+              return (
+                <div key={user.id} className="flex flex-col gap-3 rounded-xl border border-white/10 bg-black/20 p-3 md:flex-row md:items-center md:justify-between">
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-semibold text-white">{user.username}</span>
+                      <span className={active ? 'rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] text-emerald-300' : 'rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] text-amber-200'}>{user.status}</span>
+                    </div>
+                    <p className="mt-1 text-[11px] text-slate-300/70">
+                      مصرف: {formatBytes(user.used_traffic || 0)} / {user.data_limit ? formatBytes(user.data_limit) : 'نامحدود'}
+                      {' · '}
+                      انقضا: {user.expire ? new Date(user.expire).toLocaleDateString('fa-IR') : 'بدون انقضا'}
+                    </p>
+                  </div>
+                  {subLink ? (
+                    <button type="button" onClick={() => void copyText(subLink)} className="shrink-0 rounded-xl bg-emerald-600/80 px-3 py-2 text-xs font-semibold text-white">
+                      کپی اشتراک واقعی برای V2RayNG
+                    </button>
+                  ) : (
+                    <span className="text-[11px] text-amber-200">لینک اشتراک در پاسخ API موجود نیست</span>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </section>
       {/* Toolbar */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div className="flex flex-wrap items-center gap-3 flex-1">
