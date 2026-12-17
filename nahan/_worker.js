@@ -1,4 +1,5 @@
 import { connect } from "cloudflare:sockets";
+console.error("POMP_NAHAN_INIT_1_AFTER_SOCKETS_IMPORT");
 
 /* 
  * POMP NET MOHAMMAD — native Cloudflare gateway runtime
@@ -94,6 +95,7 @@ let sysConfigCacheTime = 0;
 let sysUsageCacheTime = 0;
 let backupIpCache = null;
 let backupIpCacheTime = 0;
+console.error("POMP_NAHAN_INIT_2_AFTER_GLOBAL_STATE");
 
 async function deployWorkerToCloudflare(accountId, apiToken, workerName, code) {
 
@@ -378,6 +380,8 @@ async function trackUsage(uuid, bytes, env, ctx) {
     }
     return !reason && !(user && user.isPaused);
 }
+
+console.error("POMP_NAHAN_INIT_3_BEFORE_DEFAULT_EXPORT");
 
 export default {
     async fetch(request, env, ctx) {
