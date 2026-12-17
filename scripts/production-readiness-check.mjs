@@ -4,6 +4,9 @@ import { readFileSync } from "node:fs";
 const source = readFileSync(new URL("../nahan/_worker.js", import.meta.url), "utf8");
 
 assert.match(source, /function isAdminKey\(key, env\)[\s\S]{0,300}env\?\.POMP_ADMIN_KEY/);
+assert.match(source, /loginUsername === env\.POMP_ADMIN_USERNAME/);
+assert.match(source, /id="admin-username"/);
+assert.match(source, /JSON\.stringify\(\{ key: pass, username: username \}\)/);
 assert.doesNotMatch(source, /ADMIN_tanel9990|admin123|password123/i);
 assert.match(source, /CREATE TABLE IF NOT EXISTS traffic_usage/);
 assert.match(source, /async function d1Init\(env\)[\s\S]{0,500}D1 operations are request-scoped/);
@@ -19,7 +22,7 @@ assert.match(source, /readPersistedTraffic\(env\)/);
 assert.match(source, /adminSecretConfigured: Boolean\(env\.POMP_ADMIN_KEY\)/);
 assert.match(source, /fakeConfigs:\s*\[\]/);
 
-console.log("PASS: admin authentication is Worker-Secret-only; no known hardcoded admin password.");
+console.log("PASS: Nahan admin login requires configured username and Worker password secret; no hardcoded admin password.");
 console.log("PASS: actual tunnel byte counters are accumulated and persisted in D1.");
 console.log("PASS: upload and download stream paths both invoke byte metering.");
 console.log("PASS: persisted traffic is reloaded and health reports admin-secret configuration.");
