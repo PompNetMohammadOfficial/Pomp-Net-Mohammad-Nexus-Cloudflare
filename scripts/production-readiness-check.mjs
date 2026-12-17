@@ -25,16 +25,16 @@ console.log("PASS: upload and download stream paths both invoke byte metering.")
 console.log("PASS: persisted traffic is reloaded and health reports admin-secret configuration.");
 
 assert.match(source, /async function handlePortalAccountApi/);
-assert.match(source, /if \\(action === "register"\\)[\\s\\S]{0,3000}INSERT INTO portal_accounts/);
+assert.match(source, /if \(action === "register"\)[\s\S]{0,3000}INSERT INTO portal_accounts/);
 assert.match(source, /portalCreateSession\(env, row\.id\)/);
 assert.match(source, /const portalApiUrl = configuredApiBase \+ '\/api\/account'/);
 assert.match(source, /fetch\(portalApiUrl \+ '\?action=' \+ accountMode/);
 assert.match(source, /async function restoreAccountPortal/);
 assert.match(source, /subscriptionStatus === 'active'/);
-assert.match(source, /subscriber\\.isPaused/);
+assert.match(source, /subscriber\.isPaused/);
 assert.match(source, /💎 POMP NET MOHAMMAD/);
-assert.match(source, /premiumMark = type === "alpha" \\? "⚡" : "🛡️"/);
-assert.match(source, /protoLab = type === "alpha" \\? "VLESS" : "TROJAN"/);
+assert.match(source, /premiumMark = type === "alpha" \? "⚡" : "🛡️"/);
+assert.match(source, /protoLab = type === "alpha" \? "VLESS" : "TROJAN"/);
 assert.match(source, /function getConfigName\([\s\S]{0,2800}👑 PREMIUM/);
 
 console.log("PASS: customer register/login/session and subscription-state portal are present.");
