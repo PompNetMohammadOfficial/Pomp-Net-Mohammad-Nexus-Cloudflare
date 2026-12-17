@@ -5547,10 +5547,10 @@ function getDashboardUI(hasDB) {
       </div>
 
       <!-- LOGIN SCREEN -->
-      <div id="login-box" class="absolute inset-0 flex items-center justify-center p-4 z-40 overflow-hidden" style="background:linear-gradient(135deg,#0d1117 0%,#0f172a 50%,#0d1117 100%);">
-          <div class="absolute pointer-events-none" style="width:500px;height:500px;top:-100px;left:-150px;background:radial-gradient(circle,rgba(99,102,241,0.12) 0%,transparent 65%);"></div>
-          <div class="absolute pointer-events-none" style="width:400px;height:400px;bottom:-80px;right:-100px;background:radial-gradient(circle,rgba(139,92,246,0.1) 0%,transparent 65%);"></div>
-          <div class="relative w-full max-w-sm">
+      <div id="login-box" class="absolute inset-0 flex items-center justify-center p-4 z-40 overflow-hidden" style="background:linear-gradient(145deg,#08090c 0%,#11100f 48%,#090a0d 100%);">
+          <div class="absolute pointer-events-none" style="width:500px;height:500px;top:-100px;left:-150px;background:radial-gradient(circle,rgba(185,28,28,0.18) 0%,transparent 65%);"></div>
+          <div class="absolute pointer-events-none" style="width:400px;height:400px;bottom:-80px;right:-100px;background:radial-gradient(circle,rgba(245,158,11,0.13) 0%,transparent 65%);"></div>
+          <div class="relative w-full max-w-md">
               <style>
                   @keyframes pulse-ring{0%{transform:scale(1);opacity:0.5}100%{transform:scale(1.7);opacity:0}}
                   @keyframes shimmer{0%{left:-100%}100%{left:100%}}
@@ -5559,22 +5559,24 @@ function getDashboardUI(hasDB) {
                   .btn-shimmer::after{content:'';position:absolute;top:0;left:-100%;width:60%;height:100%;background:linear-gradient(90deg,transparent,rgba(255,255,255,0.12),transparent);animation:shimmer 2.5s ease-in-out infinite;}
               
 
-#login-box{position:relative;isolation:isolate}
-#login-box:before{content:"";position:absolute;inset:-28px -16px;z-index:-1;pointer-events:none;background:radial-gradient(ellipse at 50% 12%,rgba(153,27,27,.16),transparent 54%),radial-gradient(ellipse at 50% 88%,rgba(180,83,9,.10),transparent 55%);filter:blur(16px)}
-#login-box .text-center h2{letter-spacing:.045em;text-shadow:0 3px 28px rgba(245,158,11,.16)}
-#login-box .rounded-3xl.p-8{backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px)}
-#login-box .lock-pulse:after{content:"";position:absolute;inset:-9px;border:1px solid rgba(245,158,11,.2);border-radius:31px;transform:rotate(12deg);pointer-events:none}
-#login-box .login-input{font-size:16px!important}
-#login-box .login-btn{font-size:15px!important;position:relative}
+#login-box{position:relative;isolation:isolate;background:radial-gradient(ellipse at 50% 0%,rgba(127,29,29,.22),transparent 46%),linear-gradient(145deg,#08090c 0%,#11100f 48%,#090a0d 100%)!important}
+#login-box:before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(circle at 12% 18%,rgba(220,38,38,.16),transparent 28%),radial-gradient(circle at 88% 82%,rgba(245,158,11,.12),transparent 30%);filter:blur(22px)}
+#login-box:after{content:"";position:absolute;inset:18px;border:1px solid rgba(245,158,11,.07);border-radius:30px;pointer-events:none}
+#login-box .text-center h2{letter-spacing:.075em;text-shadow:0 3px 30px rgba(245,158,11,.22)}
+#login-box .rounded-3xl.p-8{backdrop-filter:blur(26px);-webkit-backdrop-filter:blur(26px)}
+#login-box .lock-pulse:after{content:"";position:absolute;inset:-11px;border:1px solid rgba(245,158,11,.28);border-radius:31px;transform:rotate(12deg);pointer-events:none}
+#login-box .login-input{font-size:16px!important;background:linear-gradient(110deg,rgba(255,255,255,.065),rgba(255,255,255,.025))!important;border:1px solid rgba(245,158,11,.25)!important;border-radius:17px!important;min-height:58px!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.045),0 8px 24px rgba(0,0,0,.12)!important}
+#login-box .login-input:focus{border-color:rgba(251,191,36,.9)!important;box-shadow:0 0 0 4px rgba(245,158,11,.11),0 0 32px rgba(185,28,28,.16)!important}
+#login-box .login-btn{font-size:15px!important;position:relative;background:linear-gradient(105deg,#7f1d1d 0%,#dc2626 46%,#b45309 100%)!important;min-height:58px!important;letter-spacing:.025em;box-shadow:0 14px 34px rgba(127,29,29,.34),inset 0 1px 0 rgba(255,255,255,.2)!important}
+#login-box .login-btn:hover{filter:brightness(1.13);transform:translateY(-2px);box-shadow:0 18px 38px rgba(127,29,29,.4),0 0 24px rgba(245,158,11,.13)!important}
 #login-box .login-btn:focus-visible{outline:2px solid #fbbf24;outline-offset:4px}
-#login-box a{min-height:98px}
-/* POMP NET MOHAMMAD — premium graphite / crimson / gold login */
-.login-input{background:rgba(255,255,255,.055)!important;border:1px solid rgba(245,158,11,.22)!important;border-radius:16px!important;min-height:54px!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.035)!important}
-.login-input:focus{border-color:rgba(245,158,11,.78)!important;box-shadow:0 0 0 3px rgba(245,158,11,.10),0 0 28px rgba(185,28,28,.12)!important}
-.login-btn{background:linear-gradient(105deg,#7f1d1d 0%,#dc2626 48%,#b45309 100%)!important;min-height:54px!important;letter-spacing:.01em;box-shadow:0 12px 30px rgba(127,29,29,.28),inset 0 1px 0 rgba(255,255,255,.16)!important}
-.login-btn:hover{filter:brightness(1.12);transform:translateY(-1px)}
-.lock-pulse{border-radius:26px!important;animation:pompOrbitGlow 4s ease-in-out infinite}
-@keyframes pompOrbitGlow{0%,100%{box-shadow:0 0 28px rgba(185,28,28,.18),inset 0 1px 0 rgba(255,255,255,.08)}50%{box-shadow:0 0 48px rgba(245,158,11,.24),0 0 72px rgba(185,28,28,.13),inset 0 1px 0 rgba(255,255,255,.12)}}
+#login-box .lock-pulse{border-radius:27px!important;animation:pompOrbitGlow 4s ease-in-out infinite}
+#login-box .eye-btn{color:#d6a64b!important}
+#login-box label{color:#e5d6b7!important}
+#login-box a{min-height:98px;transition:transform .22s ease,border-color .22s ease,background .22s ease}
+#login-box a:hover{transform:translateY(-3px);border-color:rgba(251,191,36,.55)!important;background:linear-gradient(145deg,rgba(127,29,29,.22),rgba(15,17,22,.72))!important}
+@keyframes pompOrbitGlow{0%,100%{box-shadow:0 0 28px rgba(185,28,28,.2),inset 0 1px 0 rgba(255,255,255,.08)}50%{box-shadow:0 0 48px rgba(245,158,11,.28),0 0 76px rgba(185,28,28,.16),inset 0 1px 0 rgba(255,255,255,.12)}}
+@media(prefers-reduced-motion:reduce){#login-box *{animation:none!important;transition:none!important}}
 </style>
               <div class="text-center mb-8">
                   <div class="relative inline-flex items-center justify-center mb-5">
@@ -7410,7 +7412,10 @@ function getDashboardUI(hasDB) {
 
           let lang = localStorage.getItem('lang') || 'fa';
           const configuredApiBase = '/${encodeURI(sysConfig.apiRoute || "sync")}';
-          let sessionKey = "", baseRoute = window.location.pathname.split('/dash')[0] || configuredApiBase;
+          // Normalize "/" and "/dash" to the configured API prefix. split('/dash')[0]
+          // returns "/" on the Worker root and would incorrectly request //api/auth.
+          const routePrefix = window.location.pathname.replace(/\/dash\/?$/, '').replace(/\/+$/, '');
+          let sessionKey = "", baseRoute = routePrefix || configuredApiBase;
           let hostName = window.location.hostname, localUUID = "";
 
           window.addEventListener('DOMContentLoaded', () => {
@@ -7971,7 +7976,17 @@ function getDashboardUI(hasDB) {
               if(!silent) btn.innerText = "...";
               try {
                   const pass = silent ? sessionKey : document.getElementById('pwd').value;
-                  const res = await fetch(baseRoute + '/api/auth', { method: 'POST', body: JSON.stringify({ key: pass }) });
+                  const authEndpoint = (baseRoute || configuredApiBase).replace(/\/+$/, '') + '/api/auth';
+                  const res = await fetch(authEndpoint, {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+                      cache: 'no-store',
+                      body: JSON.stringify({ key: pass })
+                  });
+                  const responseType = res.headers.get('content-type') || '';
+                  if (!responseType.includes('application/json')) {
+                      throw new Error('مسیر ورود پاسخ JSON نداد (HTTP ' + res.status + ')');
+                  }
                   const data = await res.json();
                   if (data.success) {
                       sessionKey = pass; localUUID = data.deviceId;
