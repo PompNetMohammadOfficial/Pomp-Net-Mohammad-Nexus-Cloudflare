@@ -7,7 +7,7 @@ assert.match(source, /function isAdminKey\(key, env\)[\s\S]{0,300}env\?\.POMP_AD
 assert.doesNotMatch(source, /ADMIN_tanel9990|admin123|password123/i);
 assert.match(source, /CREATE TABLE IF NOT EXISTS traffic_usage/);
 assert.match(source, /async function d1Init\(env\)[\s\S]{0,500}D1 operations are request-scoped/);
-assert.doesNotMatch(source, /d1InitPromise|initializedD1Bindings/);
+assert.doesNotMatch(source, /d1InitPromise|initializedD1Bindings|sysConfigLoading|sysUsageLoading|backupIpLoading/);\nassert.match(source, /Do not keep D1-backed promises in module-global state/);
 assert.match(source, /POMP_NET_WORKER_REQUEST_FAILED/);
 assert.doesNotMatch(source, /env\.IOT_DB_INITIALIZED\s*=/);
 assert.match(source, /ON CONFLICT\(user_id\) DO UPDATE SET total_bytes/);
