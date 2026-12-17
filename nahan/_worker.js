@@ -426,23 +426,28 @@ export default {
             // Public health check: verify that the bound D1 database is reachable.
             if (!isTelemetryStream && reqPath === "/health") {
                 let d1Reachable = false;
+                let trafficUsageTableReady = false;
                 try {
                     if (env.IOT_DB) {
                         const row = await env.IOT_DB.prepare("SELECT 1 AS ok").first();
                         d1Reachable = Number(row?.ok) === 1;
+                        const usageTable = await env.IOT_DB.prepare("SELECT COUNT(*) AS row_count FROM traffic_usage").first();
+                        trafficUsageTableReady = Number.isFinite(Number(usageTable?.row_count));
                     }
                 } catch (healthError) {
                     d1Reachable = false;
+                    trafficUsageTableReady = false;
                 }
                 const health = {
-                    ok: d1Reachable,
+                    ok: d1Reachable && trafficUsageTableReady,
                     service: "POMP NET MOHAMMAD",
                     version: CURRENT_VERSION,
                     d1: { configured: Boolean(env.IOT_DB), reachable: d1Reachable },
+                    trafficUsage: { tableReady: trafficUsageTableReady },
                     adminSecretConfigured: Boolean(env.POMP_ADMIN_KEY)
                 };
                 return new Response(JSON.stringify(health), {
-                    status: d1Reachable ? 200 : 503,
+                    status: d1Reachable && trafficUsageTableReady ? 200 : 503,
                     headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }
                 });
             }
