@@ -83,3 +83,41 @@ jobs:
           jq -e '.success == false and (.error | length > 0)' /tmp/register.json >/dev/null
           echo "CUSTOMER_PORTAL_ROUTE=READY"
           echo "NAHAN_CORE_PREVIEW=HEALTHY"
+
+      - name: Verify real customer registration, login, session and clean up test account
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          BASE="https://pomp-net-mohammad-core-preview-v2.mobailebartar-app179.workers.dev"
+          SMOKE_USER="pompqa$(date +%s)"
+          SMOKE_PASSWORD="PompNet-$(openssl rand -hex 12)"
+          COOKIE_JAR="/tmp/pomp-account-cookies.txt"
+          cleanup() {
+            set +e
+            npx --yes wrangler@4 d1 execute pomp-net-mohammad-db --remote --config wrangler.nahan-core-v2.toml --command "DELETE FROM portal_sessions WHERE account_id IN (SELECT id FROM portal_accounts WHERE username_norm = '${SMOKE_USER}');"
+            npx --yes wrangler@4 d1 execute pomp-net-mohammad-db --remote --config wrangler.nahan-core-v2.toml --command "DELETE FROM portal_accounts WHERE username_norm = '${SMOKE_USER}';"
+            npx --yes wrangler@4 d1 execute pomp-net-mohammad-db --remote --config wrangler.nahan-core-v2.toml --command "UPDATE kv_store SET value = json_set(value, '$.users', json(COALESCE((SELECT json_group_array(json(value)) FROM json_each(kv_store.value, '$.users') WHERE json_extract(value, '$.name') <> '${SMOKE_USER}'), '[]'))) WHERE key = 'sys_config';"
+          }
+          trap cleanup EXIT
+          REGISTER_STATUS="$(curl -sS -c "$COOKIE_JAR" -o /tmp/pomp-register.json -w '%{http_code}' -X POST "$BASE/sync/api/account?action=register" -H "Content-Type: application/json" --data "$(jq -nc --arg u "$SMOKE_USER" --arg p "$SMOKE_PASSWORD" '{username:$u,password:$p}')")"
+          echo "REAL_REGISTER_HTTP=$REGISTER_STATUS"
+          test "$REGISTER_STATUS" = "201" || { cat /tmp/pomp-register.json; exit 1; }
+          jq -e '.success == true and .registered == true and .account.subscriptionStatus == "pending"' /tmp/pomp-register.json >/dev/null
+          ME_STATUS="$(curl -sS -b "$COOKIE_JAR" -o /tmp/pomp-me-register.json -w '%{http_code}' "$BASE/sync/api/account?action=me")"
+          echo "REGISTERED_SESSION_HTTP=$ME_STATUS"
+          test "$ME_STATUS" = "200"
+          jq -e '.success == true and .account.subscriptionStatus == "pending"' /tmp/pomp-me-register.json >/dev/null
+          LOGOUT_STATUS="$(curl -sS -b "$COOKIE_JAR" -c "$COOKIE_JAR" -o /tmp/pomp-logout.json -w '%{http_code}' -X POST "$BASE/sync/api/account?action=logout" -H "Content-Type: application/json" --data '{}')"
+          echo "LOGOUT_HTTP=$LOGOUT_STATUS"
+          test "$LOGOUT_STATUS" = "200"
+          LOGIN_STATUS="$(curl -sS -b "$COOKIE_JAR" -c "$COOKIE_JAR" -o /tmp/pomp-login.json -w '%{http_code}' -X POST "$BASE/sync/api/account?action=login" -H "Content-Type: application/json" --data "$(jq -nc --arg u "$SMOKE_USER" --arg p "$SMOKE_PASSWORD" '{username:$u,password:$p}')")"
+          echo "REAL_LOGIN_HTTP=$LOGIN_STATUS"
+          test "$LOGIN_STATUS" = "200" || { cat /tmp/pomp-login.json; exit 1; }
+          jq -e '.success == true and .account.subscriptionStatus == "pending"' /tmp/pomp-login.json >/dev/null
+          ME_LOGIN_STATUS="$(curl -sS -b "$COOKIE_JAR" -o /tmp/pomp-me-login.json -w '%{http_code}' "$BASE/sync/api/account?action=me")"
+          echo "LOGIN_SESSION_HTTP=$ME_LOGIN_STATUS"
+          test "$ME_LOGIN_STATUS" = "200"
+          jq -e '.success == true and .account.subscriptionStatus == "pending"' /tmp/pomp-me-login.json >/dev/null
+          echo "REAL_CUSTOMER_REGISTER_LOGIN_SESSION=PASS"
