@@ -1,7 +1,7 @@
 name = "pomp-net-mohammad"
 main = "worker/index.ts"
 compatibility_date = "2026-12-01"
-compatibility_flags = ["nodejs_compat"]
+compatibility_flags = ["nodejs_compat", "allow_custom_ports"]
 workers_dev = true
 
 [observability]
@@ -26,7 +26,7 @@ id = "REPLACE_WITH_YOUR_KV_NAMESPACE_ID"
 # database_id = "REPLACE_WITH_YOUR_D1_DATABASE_ID"
 
 [vars]
-PASARGUARD_BASE_URL = "https://mohammadpompnetpanel.paroond.ir"
+PASARGUARD_BASE_URL = "https://mohammadpompnetpanel.paroond.ir:8000"
 WS_PATH = "/pompnet-ws"
 PROXY_IP = "cdn.xn--b6gac.eu.org"
 # PasarGuard API key must be stored as an encrypted Worker secret:
