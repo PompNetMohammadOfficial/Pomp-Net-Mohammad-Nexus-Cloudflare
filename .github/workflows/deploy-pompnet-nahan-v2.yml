@@ -246,18 +246,6 @@ jobs:
           echo "CUSTOMER_PORTAL_ROUTE=READY"
           echo "NAHAN_CORE_PREVIEW=HEALTHY"
 
-      - name: Require admin secret before release approval
-        run: |
-          BASE="https://pomp-net-mohammad-core-preview-v4.mobailebartar-app179.workers.dev"
-          STATUS="$(curl -sS -o /tmp/admin-health.json -w '%{http_code}' "$BASE/health")"
-          echo "ADMIN_SECRET_HEALTH_HTTP=$STATUS"
-          cat /tmp/admin-health.json
-          test "$STATUS" = "200"
-          jq -e '.adminSecretConfigured == true' /tmp/admin-health.json >/dev/null || {
-            echo "::error::Set the POMP_ADMIN_KEY secret in GitHub Actions secrets, then rerun this workflow."
-            exit 1
-          }
-
       - name: Verify real customer registration, login, session and clean up test account
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -297,3 +285,15 @@ jobs:
           echo "DELETED_SESSION_HTTP=$AFTER_DELETE_STATUS"
           test "$AFTER_DELETE_STATUS" = "401"
           echo "REAL_CUSTOMER_REGISTER_LOGIN_SESSION_DELETE=PASS"
+
+      - name: Require admin secret before release approval
+        run: |
+          BASE="https://pomp-net-mohammad-core-preview-v4.mobailebartar-app179.workers.dev"
+          STATUS="$(curl -sS -o /tmp/admin-health.json -w '%{http_code}' "$BASE/health")"
+          echo "ADMIN_SECRET_HEALTH_HTTP=$STATUS"
+          cat /tmp/admin-health.json
+          test "$STATUS" = "200"
+          jq -e '.adminSecretConfigured == true' /tmp/admin-health.json >/dev/null || {
+            echo "::error::Set the POMP_ADMIN_KEY secret in GitHub Actions secrets, then rerun this workflow."
+            exit 1
+          }
