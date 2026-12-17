@@ -82,6 +82,9 @@ let configRegistry = new Map();
 
 let sysUsageCache = { users: {} };
 let lastSysUsageSync = 0;
+let pendingUsageDeltas = new Map();
+let usageDeltaFlushPromise = null;
+let lastUsageDeltaFlush = 0;
 
 const CACHE_TTL_CONFIG = 10000;
 const CACHE_TTL_USAGE = 10000;
@@ -124,8 +127,58 @@ async function deployWorkerToCloudflare(accountId, apiToken, workerName, code) {
 
 async function d1Init(env) {
     if(env.IOT_DB && !env.IOT_DB_INITIALIZED) {
-        try { await env.IOT_DB.prepare("CREATE TABLE IF NOT EXISTS kv_store (key TEXT PRIMARY KEY, value TEXT)").run(); env.IOT_DB_INITIALIZED = true; } catch(e) { env.IOT_DB_INITIALIZED = true; }
+        try {
+            await env.IOT_DB.prepare("CREATE TABLE IF NOT EXISTS kv_store (key TEXT PRIMARY KEY, value TEXT)").run();
+            await env.IOT_DB.prepare("CREATE TABLE IF NOT EXISTS traffic_usage (user_id TEXT PRIMARY KEY, total_bytes INTEGER NOT NULL DEFAULT 0, daily_bytes INTEGER NOT NULL DEFAULT 0, usage_date TEXT NOT NULL)").run();
+            env.IOT_DB_INITIALIZED = true;
+        } catch(e) { env.IOT_DB_INITIALIZED = true; }
     }
+}
+async function flushTrafficDeltas(env) {
+    if (!env || !env.IOT_DB) return;
+    if (usageDeltaFlushPromise) return usageDeltaFlushPromise;
+    const snapshot = Array.from(pendingUsageDeltas.entries());
+    if (!snapshot.length) return;
+    for (const [id] of snapshot) pendingUsageDeltas.delete(id);
+    const statements = snapshot.map(([id, delta]) => env.IOT_DB.prepare(
+        "INSERT INTO traffic_usage (user_id, total_bytes, daily_bytes, usage_date) VALUES (?, ?, ?, ?) " +
+        "ON CONFLICT(user_id) DO UPDATE SET " +
+        "total_bytes = traffic_usage.total_bytes + excluded.total_bytes, " +
+        "daily_bytes = CASE WHEN traffic_usage.usage_date = excluded.usage_date THEN traffic_usage.daily_bytes + excluded.daily_bytes ELSE excluded.daily_bytes END, " +
+        "usage_date = excluded.usage_date"
+    ).bind(id, delta.bytes, delta.bytes, delta.day));
+    usageDeltaFlushPromise = env.IOT_DB.batch(statements).catch(error => {
+        for (const [id, delta] of snapshot) {
+            const pending = pendingUsageDeltas.get(id) || { bytes: 0, day: delta.day };
+            pending.bytes += delta.bytes;
+            pending.day = delta.day;
+            pendingUsageDeltas.set(id, pending);
+        }
+        throw error;
+    }).finally(() => { usageDeltaFlushPromise = null; });
+    return usageDeltaFlushPromise;
+}
+
+async function loadTrafficUsage(env) {
+    if (!env || !env.IOT_DB) return;
+    await d1Init(env);
+    const { results } = await env.IOT_DB.prepare("SELECT user_id, total_bytes, daily_bytes, usage_date FROM traffic_usage").all();
+    const today = new Date().toISOString().split('T')[0];
+    for (const row of (results || [])) {
+        const current = sysUsageCache.users[row.user_id] || { reqs: 0, dReqs: 0 };
+        current.bytesTotal = Number(row.total_bytes) || 0;
+        current.bytesDaily = row.usage_date === today ? (Number(row.daily_bytes) || 0) : 0;
+        current.lastDay = row.usage_date || today;
+        sysUsageCache.users[row.user_id] = current;
+    }
+}
+
+async function resetTrafficUsage(env, uuid) {
+    if (!env || !env.IOT_DB) return;
+    await flushTrafficDeltas(env);
+    pendingUsageDeltas.delete(uuid);
+    const today = new Date().toISOString().split('T')[0];
+    await env.IOT_DB.prepare("INSERT INTO traffic_usage (user_id, total_bytes, daily_bytes, usage_date) VALUES (?, 0, 0, ?) ON CONFLICT(user_id) DO UPDATE SET total_bytes = 0, daily_bytes = 0, usage_date = excluded.usage_date").bind(uuid, today).run();
 }
 async function d1Get(env, key) {
     if(!env.IOT_DB) return null;
