@@ -2,14 +2,6 @@ name: Deploy and verify POMP NET customer registration portal
 
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - pompnet-production-readiness
-    paths:
-      - "nahan/**"
-      - "diagnostics/nahan-guard.js"
-      - "wrangler.nahan-core-v2.toml"
-      - ".github/workflows/deploy-customer-portal-preview.yml"
 
 permissions:
   contents: read
