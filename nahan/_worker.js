@@ -423,15 +423,24 @@ export default {
                 } catch (healthError) {
                     d1Reachable = false;
                 }
+                let trafficStoreReady = false;
+                if (env.IOT_DB && d1Reachable) {
+                    try {
+                        await d1Init(env);
+                        await env.IOT_DB.prepare("SELECT COUNT(*) AS count FROM traffic_usage").first();
+                        trafficStoreReady = true;
+                    } catch(e) {}
+                }
                 const health = {
-                    ok: d1Reachable,
+                    ok: d1Reachable && trafficStoreReady,
                     service: "POMP NET MOHAMMAD",
                     version: CURRENT_VERSION,
                     d1: { configured: Boolean(env.IOT_DB), reachable: d1Reachable },
+                    trafficUsage: { configured: Boolean(env.IOT_DB), ready: trafficStoreReady },
                     security: { adminSecretConfigured: Boolean(env.POMP_ADMIN_KEY) }
                 };
                 return new Response(JSON.stringify(health), {
-                    status: d1Reachable ? 200 : 503,
+                    status: d1Reachable && trafficStoreReady ? 200 : 503,
                     headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }
                 });
             }
