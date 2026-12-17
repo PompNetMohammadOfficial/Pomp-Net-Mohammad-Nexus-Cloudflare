@@ -122,4 +122,16 @@ fi
 echo "HEALTH: $(cat /tmp/pompnet-health.json)"
 echo "BRAND: $(jq -c '{brandName, telegramChannel, telegramGroup, telegramSupport}' /tmp/pompnet-brand.json)"
 echo "AUTH STATUS: $(jq -c '{needsSetup, envLocked}' /tmp/pompnet-auth.json)"
+# A deliberately invalid token must be rejected by PasarGuard itself (404).
+# The response marker distinguishes an upstream response from a Worker-local 404.
+PG_SUB_HTTP=$(curl -sS -D /tmp/pompnet-pg-sub-headers.txt -o /tmp/pompnet-pg-sub-body.txt -w '%{http_code}' \
+  --retry 2 --retry-all-errors --retry-delay 2 \
+  "$WORKER_URL/pg-sub/POMP_NET_INVALID_CONNECTIVITY_TEST_TOKEN")
+if [ "$PG_SUB_HTTP" = "404" ] && grep -qi '^x-pompnet-subscription-source: pasarguard' /tmp/pompnet-pg-sub-headers.txt; then
+  echo "PASARGUARD SUBSCRIPTION GATEWAY: upstream reachable; invalid test token correctly rejected."
+else
+  echo "WARNING: PasarGuard subscription upstream is not verified (HTTP $PG_SUB_HTTP)."
+  cat /tmp/pompnet-pg-sub-body.txt || true
+fi
+
 echo "SUCCESS: Worker deployment and public runtime smoke tests passed."
