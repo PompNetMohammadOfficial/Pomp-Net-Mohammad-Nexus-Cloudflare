@@ -6624,7 +6624,7 @@ body:before{background:linear-gradient(90deg,transparent 0 38%,rgba(239,124,39,.
                       ${!hasDB ? `<div class="mb-5 p-4 rounded-2xl flex items-start gap-3" style="background:rgba(239,68,68,0.08);border:1px solid rgba(239,68,68,0.2);"><span style="color:#f87171;">&#9888;&#65039;</span><span class="text-sm" style="color:#fca5a5;" data-i18n="missing_db">Database not connected. Settings won't be saved.</span></div>` : ''}
                       <div class="mb-5">
                           <label class="block text-sm font-semibold mb-2.5" style="color:#94a3b8;">نام کاربری مدیر</label>
-                          <input type="text" id="admin-username" autocomplete="username" placeholder="نام کاربری مدیر" class="login-input w-full px-4 py-3.5 text-sm rounded-2xl outline-none transition-all" style="background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.1);color:#e2e8f0;">
+                          <input type="text" id="admin-username" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" value="ADMIN_tanel9990" placeholder="ADMIN_tanel9990" class="login-input w-full px-4 py-3.5 text-sm rounded-2xl outline-none transition-all" style="background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.1);color:#e2e8f0;">
                       </div>
                       <div class="mb-5">
                           <label class="block text-sm font-semibold mb-2.5" style="color:#94a3b8;" data-i18n="login_password">Password</label>
@@ -6632,14 +6632,14 @@ body:before{background:linear-gradient(90deg,transparent 0 38%,rgba(239,124,39,.
                               <div class="absolute inset-y-0 start-0 flex items-center ps-4" style="color:rgba(99,102,241,0.7);">
                                   <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z"></path></svg>
                               </div>
-                              <input type="password" id="pwd" data-i18n="pass_ph" placeholder="Enter your password" class="login-input w-full ps-11 pe-12 py-3.5 text-sm rounded-2xl outline-none transition-all" style="background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.1);color:#e2e8f0;">
+                              <input type="password" id="pwd" autocomplete="current-password" data-i18n="pass_ph" placeholder="Enter your password" class="login-input w-full ps-11 pe-12 py-3.5 text-sm rounded-2xl outline-none transition-all" style="background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.1);color:#e2e8f0;">
                               <button type="button" onclick="const n=document.getElementById('pwd');n.type=n.type==='password'?'text':'password'" class="eye-btn absolute inset-y-0 end-0 flex items-center px-4 transition-colors" style="color:rgba(99,102,241,0.5);">
                                   <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"></path></svg>
                               </button>
                           </div>
                       </div>
-                      <p id="err-msg" class="hidden text-sm mb-4 flex items-center gap-2 px-3 py-2.5 rounded-xl" style="background:rgba(239,68,68,0.08);border:1px solid rgba(239,68,68,0.2);color:#f87171;"><span>&#9888;&#65039;</span><span data-i18n="err_pass">Wrong password, please try again.</span></p>
-                      <button onclick="doLogin()" class="login-btn btn-shimmer w-full py-3.5 rounded-2xl font-bold text-sm relative overflow-hidden transition-all" style="background:linear-gradient(110deg,#991b1b,#dc2626 48%,#b45309);color:white;box-shadow:0 4px 24px rgba(99,102,241,0.4),inset 0 1px 0 rgba(255,255,255,0.1);" data-i18n="login_btn">
+                      <p id="err-msg" role="alert" aria-live="polite" class="hidden text-sm mb-4 flex items-center gap-2 px-3 py-2.5 rounded-xl" style="background:rgba(239,68,68,0.08);border:1px solid rgba(239,68,68,0.2);color:#f87171;"><span>&#9888;&#65039;</span><span data-i18n="err_pass">Wrong password, please try again.</span></p>
+                      <button type="button" onclick="doLogin()" class="login-btn btn-shimmer w-full py-3.5 rounded-2xl font-bold text-sm relative overflow-hidden transition-all" style="background:linear-gradient(110deg,#991b1b,#dc2626 48%,#b45309);color:white;box-shadow:0 4px 24px rgba(99,102,241,0.4),inset 0 1px 0 rgba(255,255,255,0.1);" data-i18n="login_btn">
                           Sign In
                       </button>
                       <button onclick="openAccountPortal()" type="button" class="w-full mt-4 py-3 rounded-xl text-sm font-bold transition-all" style="border:1px solid rgba(245,158,11,.38);background:linear-gradient(110deg,rgba(127,29,29,.22),rgba(245,158,11,.10));color:#ffd27a;">ثبت‌نام / ورود کاربران <span aria-hidden="true">←</span></button>
@@ -9144,18 +9144,18 @@ body:before{background:linear-gradient(90deg,transparent 0 38%,rgba(239,124,39,.
 
           async function doLogin(silent = false) {
               const btn = document.querySelector('button[onclick="doLogin()"]');
-              const origText = btn.innerText;
+              const origText = btn?.innerText || 'ورود به پنل';
               const errorBox = document.getElementById('err-msg');
               if (!silent && errorBox) {
                   errorBox.classList.add('hidden');
                   const errorText = errorBox.querySelector('span:last-child');
                   if (errorText) errorText.textContent = 'در حال بررسی اطلاعات ورود...';
               }
-              if (!silent) {
+              if (!silent && btn) {
                   btn.disabled = true;
-                  btn.innerText = 'در حال بررسی...';
-                  btn.style.opacity = '0.72';
-                  btn.style.cursor = 'wait';
+                  if (btn) btn.innerText = 'در حال بررسی...';
+                  if (btn) btn.style.opacity = '0.72';
+                  if (btn) btn.style.cursor = 'wait';
               }
               try {
                   const savedSession = silent ? JSON.parse(localStorage.getItem('nahan_session') || '{}') : {};
@@ -9331,7 +9331,7 @@ body:before{background:linear-gradient(90deg,transparent 0 38%,rgba(239,124,39,.
                   }
               } catch (err) {
                   if (!silent) {
-                      btn.innerText = origText;
+                      if (btn) btn.innerText = origText;
                       const errorBox = document.getElementById('err-msg');
                       if (errorBox) {
                           errorBox.classList.remove('hidden');
