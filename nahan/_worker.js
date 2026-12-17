@@ -5889,6 +5889,100 @@ function getDashboardUI(hasDB) {
           @media(max-width:767px) {
               .scroll-content { padding-bottom:calc(88px + env(safe-area-inset-bottom)) !important; }
           }
+      
+/* POMP NET MOHAMMAD — unified premium glass design refresh (UI-only; handlers untouched) */
+:root{
+  --pomp-bg:#05090e;
+  --pomp-surface:rgba(9,18,28,.78);
+  --pomp-surface-strong:rgba(8,15,23,.94);
+  --pomp-line:rgba(184,198,211,.18);
+  --pomp-text:#edf4fa;
+  --pomp-muted:#9aabba;
+  --pomp-gold:#f3ad45;
+  --pomp-gold-soft:rgba(243,173,69,.14);
+  --pomp-red:#e5484d;
+}
+html.dark,html.dark body{
+  background:
+    radial-gradient(ellipse at 12% 8%,rgba(177,38,43,.16),transparent 30%),
+    radial-gradient(ellipse at 88% 76%,rgba(207,133,44,.12),transparent 34%),
+    radial-gradient(ellipse at 52% -18%,rgba(52,92,118,.2),transparent 44%),
+    linear-gradient(145deg,#03070c 0%,#091522 52%,#05090e 100%)!important;
+  color:var(--pomp-text)!important;
+}
+html.dark #dash-box{
+  background:transparent!important;
+}
+html.dark #dash-box header,
+html.dark #dash-box aside,
+html.dark #dash-box nav{
+  background:rgba(5,12,19,.78)!important;
+  border-color:var(--pomp-line)!important;
+  backdrop-filter:blur(22px) saturate(145%);
+  -webkit-backdrop-filter:blur(22px) saturate(145%);
+}
+html.dark #dash-box .bg-white,
+html.dark #dash-box .bg-slate-50,
+html.dark #dash-box .bg-slate-100,
+html.dark #dash-box .bg-indigo-50,
+html.dark #dash-box .bg-darkcard,
+html.dark #dash-box .card-main{
+  background:linear-gradient(145deg,rgba(13,25,37,.88),rgba(6,13,21,.84))!important;
+  border:1px solid var(--pomp-line)!important;
+  border-radius:20px!important;
+  box-shadow:0 16px 42px rgba(0,0,0,.28),inset 0 1px 0 rgba(255,255,255,.055)!important;
+}
+html.dark #dash-box .card-inner{
+  background:linear-gradient(145deg,rgba(17,31,44,.76),rgba(8,17,26,.76))!important;
+  border:1px solid rgba(184,198,211,.13)!important;
+  border-radius:16px!important;
+}
+html.dark #dash-box .bg-indigo-600,
+html.dark #dash-box .bg-indigo-500,
+html.dark #dash-box .btn-primary,
+html.dark #dash-box button.login-btn{
+  background:linear-gradient(110deg,#8f252b 0%,#c33a36 48%,#bd812d 100%)!important;
+  color:#fff!important;
+  border:1px solid rgba(255,207,135,.22)!important;
+  box-shadow:0 10px 26px rgba(143,37,43,.23),inset 0 1px 0 rgba(255,255,255,.16)!important;
+}
+html.dark #dash-box .text-indigo-300,
+html.dark #dash-box .text-indigo-400,
+html.dark #dash-box .text-indigo-500,
+html.dark #dash-box .text-indigo-600{color:#f2bd68!important}
+html.dark #dash-box .border-indigo-500,
+html.dark #dash-box .border-indigo-600{border-color:rgba(243,173,69,.38)!important}
+html.dark #dash-box input,
+html.dark #dash-box select,
+html.dark #dash-box textarea{
+  background:rgba(2,9,15,.72)!important;
+  border:1px solid rgba(184,198,211,.2)!important;
+  color:var(--pomp-text)!important;
+  border-radius:13px!important;
+}
+html.dark #dash-box input:focus,
+html.dark #dash-box select:focus,
+html.dark #dash-box textarea:focus{
+  border-color:rgba(243,173,69,.75)!important;
+  box-shadow:0 0 0 3px rgba(243,173,69,.1)!important;
+  outline:none!important;
+}
+html.dark #dash-box .text-slate-400,
+html.dark #dash-box .text-gray-400{color:var(--pomp-muted)!important}
+html.dark #dash-box .rounded-xl,
+html.dark #dash-box .rounded-2xl{scroll-margin-top:18px}
+#dash-box button,#dash-box a{transition:transform .18s ease,filter .18s ease,border-color .18s ease}
+#dash-box button:not(:disabled):active{transform:translateY(1px) scale(.985)}
+#dash-box button:focus-visible,#dash-box a:focus-visible{outline:2px solid #f3ad45!important;outline-offset:3px}
+#login-box .pomp-heart{color:#f0444c!important}
+@media(max-width:767px){
+  html.dark #dash-box .card-main{border-radius:18px!important}
+  #dash-box button{min-height:42px}
+}
+@media(prefers-reduced-motion:reduce){
+  #dash-box *{scroll-behavior:auto!important;transition:none!important}
+}
+
       </style>
   </head>
   <body class="text-slate-800 dark:text-slate-200 h-[100dvh] flex flex-col md:flex-row overflow-hidden selection:bg-primary selection:text-white transition-colors duration-300 bg-slate-50 dark:bg-darkbg">
