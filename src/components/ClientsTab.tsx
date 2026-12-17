@@ -281,6 +281,9 @@ export const ClientsTab: React.FC<ClientsTabProps> = ({
           </div>
         )}
       </section>
+      <div className="rounded-xl border border-amber-400/20 bg-amber-500/5 px-4 py-3 text-xs text-amber-100/90">
+        بخش پایین این صفحه هنوز حساب‌های محلی قدیمی Worker را مدیریت می‌کند و به کاربران یا Xray در PasarGuard وصل نیست. برای کانفیگ‌های واقعی، از فهرست سبزرنگ PasarGuard در بالای صفحه و لینک اشتراک آن استفاده کن.
+      </div>
       {/* Toolbar */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div className="flex flex-wrap items-center gap-3 flex-1">
