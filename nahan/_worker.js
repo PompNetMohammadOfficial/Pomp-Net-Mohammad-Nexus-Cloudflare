@@ -1969,7 +1969,7 @@ async function portalSha256(value) {
 }
 async function portalPasswordHash(password, saltHex) {
     const material = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveBits"]);
-    const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", salt: Uint8Array.from(saltHex.match(/.{2}/g).map(function(x) { return parseInt(x, 16); })), iterations: 210000, hash: "SHA-256" }, material, 256);
+    const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", salt: Uint8Array.from(saltHex.match(/.{2}/g).map(function(x) { return parseInt(x, 16); })), iterations: 100000, hash: "SHA-256" }, material, 256);
     return portalHex(bits);
 }
 function portalConstantTimeEqual(a, b) {
@@ -2136,12 +2136,7 @@ async function handlePortalAccountApi(request, env, ctx) {
         return portalJson({ success: false, error: "عملیات ناشناخته است." }, 400);
     } catch (error) {
         console.error("POMP_ACCOUNT_API_FAILED", error?.stack || error);
-        const diagnostic = request.headers.get("X-POMP-DIAG") === "pomp-register-check";
-        return portalJson({
-            success: false,
-            error: "خطای داخلی حساب کاربری؛ دوباره تلاش کنید.",
-            ...(diagnostic ? { diagnostic: String(error?.message || error).slice(0, 300) } : {})
-        }, 500);
+        return portalJson({ success: false, error: "خطای داخلی حساب کاربری؛ دوباره تلاش کنید." }, 500);
     }
 }
 
