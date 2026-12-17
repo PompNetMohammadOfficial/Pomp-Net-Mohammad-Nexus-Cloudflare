@@ -1557,8 +1557,12 @@ cleanIp: cleanIp || null,
             if (sysUsageCache.users[uuidClean]) {
                 sysUsageCache.users[uuidClean].reqs = 0;
                 sysUsageCache.users[uuidClean].dReqs = 0;
+
+                sysUsageCache.users[uuidClean].bytesTotal = 0;
+
+                sysUsageCache.users[uuidClean].bytesDaily = 0;
             } else {
-                sysUsageCache.users[uuidClean] = { reqs: 0, dReqs: 0, lastDay: new Date().toISOString().split('T')[0] };
+                sysUsageCache.users[uuidClean] = { reqs: 0, dReqs: 0, bytesTotal: 0, bytesDaily: 0, lastDay: new Date().toISOString().split('T')[0] };
             }
             await cachedD1Put(env, "sys_usage", JSON.stringify(sysUsageCache));
             ctx?.waitUntil(logActivity(env, "Traffic Reset", `Traffic reset for user ${userId} via API`).catch(()=>{}));
@@ -2094,8 +2098,12 @@ async function handleConfigSync(request, env, ctx) {
             if (sysUsageCache.users[uuidClean]) {
                 sysUsageCache.users[uuidClean].reqs = 0;
                 sysUsageCache.users[uuidClean].dReqs = 0;
+
+                sysUsageCache.users[uuidClean].bytesTotal = 0;
+
+                sysUsageCache.users[uuidClean].bytesDaily = 0;
             } else {
-                sysUsageCache.users[uuidClean] = { reqs: 0, dReqs: 0, lastDay: new Date().toISOString().split('T')[0] };
+                sysUsageCache.users[uuidClean] = { reqs: 0, dReqs: 0, bytesTotal: 0, bytesDaily: 0, lastDay: new Date().toISOString().split('T')[0] };
             }
             await cachedD1Put(env, "sys_usage", JSON.stringify(sysUsageCache));
         }
@@ -3127,8 +3135,12 @@ async function handleTelegramWebhook(request, env, hostName, ctx) {
                         if (sysUsageCache.users[uuidClean]) {
                             sysUsageCache.users[uuidClean].reqs = 0;
                             sysUsageCache.users[uuidClean].dReqs = 0;
+
+                            sysUsageCache.users[uuidClean].bytesTotal = 0;
+
+                            sysUsageCache.users[uuidClean].bytesDaily = 0;
                         } else {
-                            sysUsageCache.users[uuidClean] = { reqs: 0, dReqs: 0, lastDay: new Date().toISOString().split('T')[0] };
+                            sysUsageCache.users[uuidClean] = { reqs: 0, dReqs: 0, bytesTotal: 0, bytesDaily: 0, lastDay: new Date().toISOString().split('T')[0] };
                         }
                         await cachedD1Put(env, "sys_usage", JSON.stringify(sysUsageCache));
                     }
@@ -3454,8 +3466,8 @@ async function handleTelegramWebhook(request, env, hostName, ctx) {
                             const res = await remotePanelWriteAction(activePanel, 'POST', null, {
                                 key: activePanel.apiKey,
                                 name: name,
-                                trafficLimit: tReq ? tReq / 6000 : 0,
-                                dailyLimit: dReq ? dReq / 6000 : 0,
+                                trafficLimit: tReq || 0,
+                                dailyLimit: dReq || 0,
                                 expiryDays: days || 0
                             });
                             if (res.success && res.user) {
@@ -3469,8 +3481,8 @@ async function handleTelegramWebhook(request, env, hostName, ctx) {
                             sysConfig.users.push({
                                 id: newUuid,
                                 name: name,
-                                limitTotalReq: tReq,
-                                limitDailyReq: dReq,
+                                limitTotalBytes: tReq ? Math.floor(tReq * POMP_BYTES_PER_GB) : null,
+                                limitDailyBytes: dReq ? Math.floor(dReq * POMP_BYTES_PER_GB) : null,
                                 expiryMs: days ? Date.now() + days * 86400000 : null,
                                 createdAt: Date.now()
                             });
@@ -3525,8 +3537,8 @@ async function handleTelegramWebhook(request, env, hostName, ctx) {
                         } else if (sysConfig.users) {
                             const u = sysConfig.users.find(usr => usr.id === uuid);
                             if (u) {
-                                u.limitTotalReq = tReq;
-                                u.limitDailyReq = dReq;
+                                u.limitTotalBytes = tReq ? Math.floor(tReq * POMP_BYTES_PER_GB) : null;
+                                u.limitDailyBytes = dReq ? Math.floor(dReq * POMP_BYTES_PER_GB) : null;
                                 u.expiryMs = days ? Date.now() + days * 86400000 : null;
                                 await cachedD1Put(env, "sys_config", JSON.stringify(sysConfig));
                             }
@@ -4061,11 +4073,11 @@ function getSubscriptionStats(targetSub = null) {
         if (user) {
             name = user.name;
             id = user.id;
-            limitTotalReq = user.limitTotalReq || 0;
+            limitTotalReq = getTrafficLimitBytes(user);
             expiryMs = user.expiryMs || 0;
         }
     } else if (!hasMultiUser) {
-        limitTotalReq = sysConfig.limitTotalReq || 0;
+        limitTotalReq = getTrafficLimitBytes(sysConfig);
         expiryMs = sysConfig.expiryMs || 0;
     }
     
@@ -4073,8 +4085,8 @@ function getSubscriptionStats(targetSub = null) {
     let sysU = sysUsageCache?.users?.[idClean] || { reqs: 0, dReqs: 0 };
     let totalReqs = getUsageBytes(sysU);
     
-    let totalGb = (totalReqs / 6000).toFixed(2);
-    let limitTotalGb = limitTotalReq ? (limitTotalReq / 6000).toFixed(2) : 'Unlimited';
+    let totalGb = formatTrafficGB(totalReqs);
+    let limitTotalGb = limitTotalReq ? formatTrafficGB(limitTotalReq) : 'Unlimited';
     
     let expiryDateTxt = 'Never Expire';
     let remDaysTxt = 'Never Expire';
@@ -4128,12 +4140,12 @@ function getAllProfiles(targetSub = null) {
             let skip = false;
             if (u.expiryMs && now > u.expiryMs) skip = true;
             if (u.isPaused) skip = true;
-            if (u.limitTotalReq && sysUsageCache && sysUsageCache.users && sysUsageCache.users[u.id.replace(/-/g, '').toLowerCase()]) {
-                if (sysUsageCache.users[u.id.replace(/-/g, '').toLowerCase()].reqs >= u.limitTotalReq) skip = true;
+            if (getTrafficLimitBytes(u) && sysUsageCache && sysUsageCache.users && sysUsageCache.users[u.id.replace(/-/g, '').toLowerCase()]) {
+                if (getUsageBytes(sysUsageCache.users[u.id.replace(/-/g, '').toLowerCase()]) >= getTrafficLimitBytes(u)) skip = true;
             }
-            if (u.limitDailyReq && sysUsageCache && sysUsageCache.users && sysUsageCache.users[u.id.replace(/-/g, '').toLowerCase()]) {
+            if (getTrafficLimitBytes(u, true) && sysUsageCache && sysUsageCache.users && sysUsageCache.users[u.id.replace(/-/g, '').toLowerCase()]) {
                 let usr = sysUsageCache.users[u.id.replace(/-/g, '').toLowerCase()];
-                if (usr.lastDay === new Date().toISOString().split('T')[0] && usr.dReqs >= u.limitDailyReq) skip = true;
+                if (usr.lastDay === new Date().toISOString().split('T')[0] && getUsageBytes(usr, true) >= getTrafficLimitBytes(u, true)) skip = true;
             }
             if(!skip) {
                 list.push({ id: u.id, name: u.name, proxyIp: u.proxyIp, cleanIp: u.cleanIp || null, userMode: u.userMode || null, userPorts: u.userPorts || null, maxConfigs: u.maxConfigs || null, proxyIpGeo: u.proxyIpGeo || null, userNodes: u.userNodes || null, nat64: u.nat64 || null, connLimit: u.connLimit || null, userPanelUrl: u.userPanelUrl || null });
