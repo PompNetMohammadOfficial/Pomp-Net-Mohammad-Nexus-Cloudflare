@@ -47,6 +47,20 @@ jobs:
           VERIFY="$(curl -fsS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" https://api.cloudflare.com/client/v4/user/tokens/verify)"
           echo "$VERIFY" | jq -e '.success == true' >/dev/null
 
+      - name: Deploy isolated Cloudflare runtime smoke test
+        run: npx --yes wrangler@4 deploy --config wrangler.smoke.toml
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+
+      - name: Verify isolated Cloudflare runtime smoke test
+        run: |
+          STATUS="$(curl --retry 5 --retry-delay 2 --retry-all-errors -sS -o /tmp/pompnet-smoke.json -w '%{http_code}' https://pomp-net-mohammad-smoke-test.mobailebartar-app179.workers.dev/health)"
+          BODY="$(cat /tmp/pompnet-smoke.json)"
+          echo "$BODY" | jq .
+          test "$STATUS" = "200" || { echo "::error::Isolated Cloudflare smoke Worker returned HTTP $STATUS"; exit 1; }
+          echo "$BODY" | jq -e '.ok == true and .runtime == "module-fetch-ok"' >/dev/null
+
       - name: Validate native Nahan Worker bundle
         run: npx --yes wrangler@4 deploy --dry-run --config wrangler.nahan-core.toml
         env:
