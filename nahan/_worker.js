@@ -8637,12 +8637,14 @@ body:before{background:linear-gradient(90deg,transparent 0 38%,rgba(239,124,39,.
                   if (accountMode === 'register') {
                       document.getElementById('account-password').value = '';
                       document.getElementById('account-confirm').value = '';
-                      error.textContent = data.message || 'ثبت‌نام انجام شد؛ اکنون وارد شوید.';
-                      error.style.color = '#86efac';
-                      error.style.background = 'rgba(34,197,94,.10)';
-                      error.style.borderColor = 'rgba(34,197,94,.28)';
-                      error.classList.remove('hidden');
-                      setAccountMode('login');
+                      const restored = await restoreAccountPortal();
+                      if (!restored) {
+                          error.textContent = 'ثبت‌نام موفق بود، اما ورود خودکار کامل نشد؛ با همان نام کاربری و رمز وارد شوید.';
+                          error.style.color = '#f2c58f';
+                          error.style.background = 'rgba(234,179,107,.10)';
+                          error.style.borderColor = 'rgba(234,179,107,.28)';
+                          error.classList.remove('hidden');
+                      }
                       return;
                   }
                   const restored = await restoreAccountPortal();
