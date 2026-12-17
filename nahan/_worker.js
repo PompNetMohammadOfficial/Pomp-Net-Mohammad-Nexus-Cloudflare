@@ -2013,8 +2013,8 @@ async function portalSessionAccount(request, env) {
     }
     return { id: row.id, username: row.username, status: row.status, subscriberId: row.subscriber_id, createdAt: Number(row.created_at), expiresAt: Number(row.expires_at), tokenHash: tokenHash };
 }
-function portalAccountView(account) {
-    const subscriber = account.subscriberId && Array.isArray(sysConfig.users) ? sysConfig.users.find(function(u) { return u.id === account.subscriberId; }) : null;
+function portalAccountView(account, config = sysConfig) {
+    const subscriber = account.subscriberId && Array.isArray(config.users) ? config.users.find(function(u) { return u.id === account.subscriberId; }) : null;
     let subscriptionStatus = "pending";
     let subscriptionUrl = null;
     let expiryMs = null;
@@ -2041,7 +2041,16 @@ async function handlePortalAccountApi(request, env, ctx) {
         if (request.method === "GET" && action === "me") {
             const account = await portalSessionAccount(request, env);
             if (!account) return portalJson({ success: false, error: "نشست معتبر نیست؛ دوباره وارد شوید." }, 401);
-            const view = portalAccountView(account);
+            // Read the latest subscriber list from D1 for this request. A Worker isolate's module cache
+            // is not shared with other isolates, so relying only on sysConfig can show a newly
+            // registered customer as awaiting review even though registration committed successfully.
+            let accountConfig = sysConfig;
+            const latestConfig = await d1Get(env, "sys_config");
+            if (latestConfig) {
+                try { accountConfig = { ...SYSTEM_DEFAULTS, ...JSON.parse(latestConfig) }; }
+                catch (configError) { console.error("POMP_ACCOUNT_CONFIG_READ_FAILED", configError?.message || String(configError)); }
+            }
+            const view = portalAccountView(account, accountConfig);
             if (view.subscriptionUrl) view.subscriptionUrl = view.subscriptionUrl.replace("HOST_PLACEHOLDER", url.hostname);
             return portalJson({ success: true, account: view }, 200);
         }
