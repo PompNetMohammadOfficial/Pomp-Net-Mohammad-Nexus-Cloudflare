@@ -1325,7 +1325,7 @@ async function loadSysConfig(env) {
         }
         if (now - sysUsageCacheTime > CACHE_TTL_USAGE) {
             if (!sysUsageLoading) {
-                sysUsageLoading = d1Get(env, "sys_usage").then(ustored => {
+                sysUsageLoading = d1Get(env, "sys_usage").then(async ustored => {
                     if (ustored) sysUsageCache = JSON.parse(ustored);
                     else sysUsageCache = { users: {} };
                     if (!sysUsageCache.users) sysUsageCache.users = {};
