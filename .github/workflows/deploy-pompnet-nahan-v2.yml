@@ -304,7 +304,7 @@ jobs:
           echo "PORTAL_LOGIN_HTTP=$L"
           test "$L" = "200"
           grep -q 'pomp_account_session' "$JAR"
-          grep -qE '^[[:space:]]*[^#]*[[:space:]]/[[:space:]]+pomp_account_session[[:space:]]' "$JAR"
+          grep -qE '^#HttpOnly_[^[:space:]]+[[:space:]]+FALSE[[:space:]]+/[[:space:]]+TRUE[[:space:]]+[0-9]+[[:space:]]+pomp_account_session[[:space:]]' "$JAR"
           M="$(curl -sS -b "$JAR" -o /tmp/portal-me.json -w '%{http_code}' "$API?action=me")"
           echo "PORTAL_SESSION_HTTP=$M"
           test "$M" = "200"
