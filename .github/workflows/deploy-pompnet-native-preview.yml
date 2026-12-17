@@ -64,10 +64,15 @@ jobs:
           BASE="https://pomp-net-mohammad-core-preview.mobailebartar-app179.workers.dev"
           HEALTH_STATUS="$(curl --retry 5 --retry-delay 3 --retry-all-errors -sS -o /tmp/pompnet-health.json -w '%{http_code}' "$BASE/health")"
           HEALTH="$(cat /tmp/pompnet-health.json)"
-          test "$HEALTH_STATUS" = "200" || { echo "::error::Health endpoint returned HTTP $HEALTH_STATUS"; printf '%s\\n' "$HEALTH"; exit 1; }
+          test "$HEALTH_STATUS" = "200" || { echo "::error::Liveness endpoint returned HTTP $HEALTH_STATUS"; printf '%s\\n' "$HEALTH"; exit 1; }
           echo "$HEALTH" | jq .
-          echo "$HEALTH" | jq -e '.ok == true and .version == "2.9.7" and .build == "pompnet-byte-meter-d1-20261217-r6" and .d1.configured == true and .d1.reachable == true and .trafficUsage.tableReady == true' >/dev/null || { echo "::error::Live Worker build or D1 byte-meter schema does not match this branch"; exit 1; } || { echo "::error::D1 health check failed"; exit 1; }
-          ADMIN_SECRET_CONFIGURED="$(echo "$HEALTH" | jq -r '.adminSecretConfigured')"
+          echo "$HEALTH" | jq -e '.ok == true and .version == "2.9.8" and .build == "pompnet-liveness-20261217-r7" and .status == "live"' >/dev/null || { echo "::error::Live Worker liveness response does not match this branch"; exit 1; }
+          DB_STATUS="$(curl --retry 5 --retry-delay 3 --retry-all-errors -sS -o /tmp/pompnet-health-db.json -w '%{http_code}' "$BASE/health/db")"
+          DB_HEALTH="$(cat /tmp/pompnet-health-db.json)"
+          test "$DB_STATUS" = "200" || { echo "::error::D1 readiness endpoint returned HTTP $DB_STATUS"; printf '%s\\n' "$DB_HEALTH"; exit 1; }
+          echo "$DB_HEALTH" | jq .
+          echo "$DB_HEALTH" | jq -e '.ok == true and .version == "2.9.8" and .build == "pompnet-byte-meter-d1-20261217-r7" and .d1.configured == true and .d1.reachable == true and .trafficUsage.tableReady == true' >/dev/null || { echo "::error::D1 byte-meter schema is not ready"; exit 1; }
+          ADMIN_SECRET_CONFIGURED="$(echo "$DB_HEALTH" | jq -r '.adminSecretConfigured')"
           PAGE="$(curl --retry 5 --retry-delay 3 --retry-all-errors -fsS "$BASE/")"
           printf '%s' "$PAGE" | grep -q 'POMP NET MOHAMMAD'
           SYNC_STATUS="$(curl -sS -o /tmp/unauth-sync.json -w '%{http_code}' -X POST "$BASE/sync/api/sync" -H 'Content-Type: application/json' --data '{"config":{"name":"UNAUTHORIZED_TEST_SHOULD_NOT_SAVE"}}')"
