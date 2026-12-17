@@ -9084,8 +9084,19 @@ body:before{background:linear-gradient(90deg,transparent 0 38%,rgba(239,124,39,.
 
           async function doLogin(silent = false) {
               const btn = document.querySelector('button[onclick="doLogin()"]');
-              const origText = btn.innerText; 
-              if(!silent) btn.innerText = "...";
+              const origText = btn.innerText;
+              const errorBox = document.getElementById('err-msg');
+              if (!silent && errorBox) {
+                  errorBox.classList.add('hidden');
+                  const errorText = errorBox.querySelector('span:last-child');
+                  if (errorText) errorText.textContent = 'در حال بررسی اطلاعات ورود...';
+              }
+              if (!silent) {
+                  btn.disabled = true;
+                  btn.innerText = 'در حال بررسی...';
+                  btn.style.opacity = '0.72';
+                  btn.style.cursor = 'wait';
+              }
               try {
                   const savedSession = silent ? JSON.parse(localStorage.getItem('nahan_session') || '{}') : {};
                   const username = silent ? (savedSession.username || '') : document.getElementById('admin-username').value.trim();
@@ -9096,6 +9107,7 @@ body:before{background:linear-gradient(90deg,transparent 0 38%,rgba(239,124,39,.
                       method: 'POST',
                       headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
                       cache: 'no-store',
+                      signal: AbortSignal.timeout(15000),
                       body: JSON.stringify({ key: pass, username: username })
                   });
                   const responseType = res.headers.get('content-type') || '';
@@ -9243,9 +9255,19 @@ body:before{background:linear-gradient(90deg,transparent 0 38%,rgba(239,124,39,.
                       }
                       
                       updateUI();
-                  } else { 
-                      if(!silent) { document.getElementById('err-msg').classList.remove('hidden'); btn.innerText = origText; }
-                      else { localStorage.removeItem('nahan_session'); }
+                  } else {
+                      if (!silent) {
+                          const box = document.getElementById('err-msg');
+                          if (box) {
+                              box.classList.remove('hidden');
+                              const message = box.querySelector('span:last-child');
+                              if (message) message.textContent = res.status === 401
+                                  ? 'نام کاربری مدیر یا رمز عبور اشتباه است.'
+                                  : (data.error || data.message || ('ورود انجام نشد (HTTP ' + res.status + ').'));
+                          }
+                      } else {
+                          localStorage.removeItem('nahan_session');
+                      }
                   }
               } catch (err) {
                   if (!silent) {
@@ -9254,11 +9276,20 @@ body:before{background:linear-gradient(90deg,transparent 0 38%,rgba(239,124,39,.
                       if (errorBox) {
                           errorBox.classList.remove('hidden');
                           const errorText = errorBox.querySelector('span:last-child');
-                          if (errorText) errorText.textContent = 'ارتباط با سرویس ورود برقرار نشد؛ اتصال اینترنت یا مسیر پنل را بررسی کنید.';
+                          if (errorText) errorText.textContent = err?.name === 'TimeoutError'
+                          ? 'پاسخ سرویس ورود بیش از ۱۵ ثانیه طول کشید؛ دوباره تلاش کنید.'
+                          : (err?.message || 'ارتباط با سرویس ورود برقرار نشد؛ اتصال اینترنت یا مسیر پنل را بررسی کنید.');
                       }
                   } else {
                       localStorage.removeItem('nahan_session');
                       sessionKey = '';
+                  }
+              } finally {
+                  if (!silent && btn) {
+                      btn.disabled = false;
+                      btn.innerText = origText;
+                      btn.style.opacity = '';
+                      btn.style.cursor = '';
                   }
               }
           }
