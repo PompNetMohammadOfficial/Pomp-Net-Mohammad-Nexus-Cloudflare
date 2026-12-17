@@ -14,19 +14,28 @@ This branch prepares an isolated preview deployment of the bundled native gatewa
 
 ## Preview deploy
 
-The workflow `.github/workflows/deploy-pompnet-native-preview.yml` is manual-only and deploys to a separate Worker named `pomp-net-mohammad-core-preview`. It runs a Wrangler dry-run and then verifies the live dashboard and D1 connection.
+The workflow `.github/workflows/deploy-pompnet-native-preview.yml` deploys to a separate Worker named `pomp-net-mohammad-core-preview`. It runs a Wrangler dry-run and verifies the live dashboard and D1 connection.
 
 Required GitHub Environment secrets in `production`:
 - `CLOUDFLARE_API_TOKEN`
 - `CLOUDFLARE_ACCOUNT_ID`
 
-The existing D1 database ID is pinned in `wrangler.nahan-core.toml`. No PasarGuard variables, routes, or credentials are used by this preview runtime.
+The existing D1 database ID is pinned in `wrangler.nahan-core.toml`.
 
-## Important boundaries
+## Administrator security
 
-- This preview is not yet the production Worker and does not migrate or delete existing production data.
+- There is **no supported built-in/default administrator password**.
+- Administrator authentication is intentionally fail-closed and accepts the Cloudflare Worker Secret `POMP_ADMIN_KEY` only. Do not put its value in source code, README files, chat messages, or browser-visible configuration.
+- Add `POMP_ADMIN_KEY` in the Cloudflare dashboard as a Worker Secret for `pomp-net-mohammad-core-preview`. Use a unique random value of at least 32 characters.
+- After saving the Secret, verify `/health` reports `adminSecretConfigured: true`, then rerun the preview workflow. Until then, administrator login is not ready.
+
+## Important boundaries — not yet verified
+
+- This preview is not the production Worker and does not migrate or delete production data.
 - The gateway's built-in user and subscription features are distinct from provisioning Xray daemons on a separate VPS. A live Xray node still requires a compatible remote endpoint/agent and a real traffic-accounting path.
-- Do not claim user traffic statistics or node health as live until the gateway has been connected to actual traffic sources and verified.
-- Keep the existing production Worker untouched until preview login, user CRUD, subscription output, and a real client connection have been tested.
-- The initial master key in this bundled runtime is `ADMIN_tanel9990`; change it immediately after first login. Do not reuse it elsewhere.
-- The source bundle retains upstream license notices in source comments; upstream attribution is not displayed as the product brand.
+- D1 byte-meter table readiness confirms the storage schema is available; it does not prove end-to-end Xray node accounting or V2RayNG connectivity.
+- User creation/editing/deletion, stop/renew lifecycle, quota enforcement, subscription import, and a real V2RayNG connection must be tested against a live client before release.
+- No SSH-based Xray agent installation or VPS modification has been performed by this repository workflow.
+- The source bundle retains upstream license notices in source comments; upstream attribution is not displayed as the product brand. Confirm the upstream license terms before production redistribution.
+- Keep production `main` untouched until all required live tests pass.
+
