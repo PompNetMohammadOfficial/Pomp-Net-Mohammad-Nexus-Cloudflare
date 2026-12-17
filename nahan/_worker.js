@@ -2063,8 +2063,7 @@ async function handleConfigSync(request, env, ctx) {
     try {
         const data = await request.json();
         const isAuthSync = (data.key === sysConfig.masterKey) || 
-                             (data.oldKey && data.oldKey === sysConfig.masterKey) || 
-                             (sysConfig.masterKey === "admin") ||
+                             (data.oldKey && data.oldKey === sysConfig.masterKey) ||
                              isPanelApiKey(data.key) || isPanelApiKey(data.oldKey) ||
                              (data.fromMaster && data.config && data.config.masterKey && data.config.masterKey === sysConfig.masterKey);
         if (!isAuthSync) return new Response(JSON.stringify({ success: false, error: "Auth failed. Generate the API key on THIS panel, not the main panel." }), { status: 401 });
