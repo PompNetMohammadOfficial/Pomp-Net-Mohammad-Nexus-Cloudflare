@@ -31,7 +31,7 @@ const SYSTEM_DEFAULTS = {
     maintenanceHost: "https://www.ubuntu.com, https://www.docker.com",
     backupRelay: "",
     customRelay: "",
-    masterKey: "ADMIN_tanel9990",
+    masterKey: "",
     metricNode: "time.is",
     cleanIps: "",
     slaveNodes: "",
@@ -227,9 +227,15 @@ function extractAuthKey(request, data) {
     return authKey || bodyKey || urlKey;
 }
 
-function isAuthorized(request, data) {
+function isAdminKey(key, env) {
+    if (!key) return false;
+    if (env && env.POMP_ADMIN_KEY) return key === env.POMP_ADMIN_KEY;
+    return Boolean(sysConfig.masterKey) && key === sysConfig.masterKey;
+}
+
+function isAuthorized(request, data, env) {
     const key = extractAuthKey(request, data);
-    return key === sysConfig.masterKey || isPanelApiKey(key);
+    return isAdminKey(key, env) || isPanelApiKey(key);
 }
 
 function generateApiKey(name) {
@@ -1396,7 +1402,7 @@ async function handleLogs(request, env) {
     try {
         if (request.method === "POST") {
             const data = await request.json();
-            if (!isAuthorized(request, data)) return new Response(JSON.stringify({ success: false }), { status: 401 });
+            if (!isAuthorized(request, data, env)) return new Response(JSON.stringify({ success: false }), { status: 401 });
             let logs = [];
             if (env.IOT_DB) {
                 const stored = await d1Get(env, "sys_logs");
@@ -1424,7 +1430,7 @@ async function handleUsersApi(request, env, ctx) {
                 bodyKey = body.key || "";
             } catch(e) {}
         }
-        const isAuth = (authKey === sysConfig.masterKey) || (bodyKey === sysConfig.masterKey) || isPanelApiKey(authKey) || isPanelApiKey(bodyKey);
+        const isAuth = isAdminKey(authKey, env) || isAdminKey(bodyKey, env) || isPanelApiKey(authKey) || isPanelApiKey(bodyKey);
         if (!isAuth) {
             return new Response(JSON.stringify({ success: false, error: "Unauthorized" }), { status: 401, headers: { "Content-Type": "application/json" } });
         }
@@ -1578,7 +1584,7 @@ async function handleStatsApi(request, env) {
         const url = new URL(request.url);
         const authHeader = request.headers.get("Authorization") || "";
         const authKey = authHeader.replace("Bearer ", "") || url.searchParams.get("key") || "";
-        if (authKey !== sysConfig.masterKey && !isPanelApiKey(authKey)) {
+        if (!isAdminKey(authKey, env) && !isPanelApiKey(authKey)) {
             return new Response(JSON.stringify({ success: false, error: "Unauthorized" }), { status: 401, headers: { "Content-Type": "application/json" } });
         }
 
@@ -1628,7 +1634,7 @@ async function handleUpdateApi(request, env, ctx) {
     try {
         if (request.method !== "POST") return new Response("405", { status: 405 });
         const data = await request.json();
-        if (!isAuthorized(request, data)) {
+        if (!isAuthorized(request, data, env)) {
             return new Response(JSON.stringify({ success: false, error: "Unauthorized" }), { status: 401, headers: { "Content-Type": "application/json" } });
         }
 
@@ -1969,7 +1975,7 @@ async function handleAuth(request, hostName, ctx, env) {
         const data = await request.json();
         const ip = request.headers.get("cf-connecting-ip") || "Unknown";
         const loginKey = data.key || "";
-        const isKeyAuth = loginKey === sysConfig.masterKey || isPanelApiKey(loginKey);
+        const isKeyAuth = isAdminKey(loginKey, env) || isPanelApiKey(loginKey);
         if (isKeyAuth) {
             if (isPanelApiKey(loginKey)) {
                 const apiKeyEntry = (sysConfig.panelApiKeys || []).find(k => k.key === loginKey);
@@ -2053,10 +2059,10 @@ async function handleAuth(request, hostName, ctx, env) {
 async function handleConfigSync(request, env, ctx) {
     try {
         const data = await request.json();
-        const isAuthSync = (data.key === sysConfig.masterKey) || 
-                             (data.oldKey && data.oldKey === sysConfig.masterKey) ||
+        const isAuthSync = isAdminKey(data.key, env) || 
+                             (data.oldKey && isAdminKey(data.oldKey, env)) ||
                              isPanelApiKey(data.key) || isPanelApiKey(data.oldKey) ||
-                             (data.fromMaster && data.config && data.config.masterKey && data.config.masterKey === sysConfig.masterKey);
+                             (data.fromMaster && data.config && data.config.masterKey && isAdminKey(data.config.masterKey, env));
         if (!isAuthSync) return new Response(JSON.stringify({ success: false, error: "Auth failed. Generate the API key on THIS panel, not the main panel." }), { status: 401 });
         if (!env.IOT_DB) return new Response(JSON.stringify({ success: false, msg: "DB Error" }), { status: 400 });
         
