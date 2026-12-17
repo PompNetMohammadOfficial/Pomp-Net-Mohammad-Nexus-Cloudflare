@@ -57,6 +57,14 @@ Worker برای اتصال به PasarGuard این متغیرها را استفا
 
 در smoke test شمارهٔ ۳۷، درخواست آزمایشی Worker به مسیر اشتراک PasarGuard پاسخ HTTP 520 داد؛ بنابراین در حال حاضر مسیر شبکه از Worker تا مبدأ PasarGuard سالم تأیید نشده است. ابتدا باید Nginx روی VPS مسیرهای /api/ و /sub/ را از یک درگاه HTTPS عمومی قابل‌دسترسی (ترجیحاً 443 یا 8443) به سرویس محلی 127.0.0.1:8000 هدایت کند. سپس Secret را ثبت کن و اتصال API، ساخت کاربر و لینک اشتراک را دوباره آزمایش کن. تا عبور این آزمون‌ها اتصال واقعی را موفق اعلام نمی‌کنیم.
 
+برای آماده‌کردن درگاه HTTPS اختصاصی 8443، اسکریپت امن مخزن در مسیر ops/configure-pasarguard-nginx-bridge.sh قرار دارد. از Termius و با دسترسی root این دستور را اجرا کن:
+
+```bash
+sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/PompNetMohammadOfficial/Pomp-Net-Mohammad-Nexus-Cloudflare/pompnet-nahan-jinx-final/ops/configure-pasarguard-nginx-bridge.sh)"
+```
+
+اسکریپت فقط مسیرهای /api/ و /sub/ را به 127.0.0.1:8000 پروکسی می‌کند، گواهی موجود دامنه را بررسی می‌کند و پیش از reload، پیکربندی Nginx را اعتبارسنجی می‌کند. پس از پیام POMP_NET_PASARGUARD_BRIDGE=READY باید مقدار PASARGUARD_BASE_URL را به https://mohammadpompnetpanel.paroond.ir:8443 تغییر دهیم. در فایروال VPS نیز TCP 8443 را فقط برای IP rangeهای Cloudflare مجاز کن؛ آن را بی‌قید برای همه باز نکن.
+
 GitHub Pages در این معماری میزبان عملیاتی پنل نیست؛ پنل کامل همراه API روی Cloudflare Worker ارائه می‌شود. مخزن GitHub منبع کد، مستندات و گردش انتشار است.
 
 ## آدرس‌ها
