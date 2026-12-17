@@ -269,11 +269,14 @@ jobs:
           NO_SESSION_STATUS="$(curl -sS -o /tmp/pomp-no-session.json -w '%{http_code}' "$BASE/sync/api/account?action=me")"
           echo "REGISTER_BEFORE_LOGIN_HTTP=$NO_SESSION_STATUS"
           test "$NO_SESSION_STATUS" = "401"
-          LOGIN_STATUS="$(curl -sS -c "$COOKIE_JAR" -o /tmp/pomp-login.json -w '%{http_code}' -X POST "$BASE/sync/api/account?action=login" -H "Content-Type: application/json" --data "$(jq -nc --arg u "$SMOKE_USER" --arg p "$SMOKE_PASSWORD" '{username:$u,password:$p}')")"
+          LOGIN_STATUS="$(curl -sS -D /tmp/pomp-login-headers.txt -c "$COOKIE_JAR" -o /tmp/pomp-login.json -w '%{http_code}' -X POST "$BASE/sync/api/account?action=login" -H "Content-Type: application/json" --data "$(jq -nc --arg u "$SMOKE_USER" --arg p "$SMOKE_PASSWORD" '{username:$u,password:$p}')")"
           echo "REAL_LOGIN_HTTP=$LOGIN_STATUS"
+          echo "LOGIN_SET_COOKIE_HEADER=$(grep -i '^set-cookie:' /tmp/pomp-login-headers.txt | sed -E 's/(pomp_account_session=)[^;]*/\\1[REDACTED]/I' | tr -d '\\r' || true)"
+          echo "LOGIN_COOKIE_JAR=$(sed -E 's/(pomp_account_session[[:space:]]+)[^[:space:]]+/\\1[REDACTED]/I' "$COOKIE_JAR" | grep -v '^#HttpOnly_.*pomp_account_session' || true)"
           test "$LOGIN_STATUS" = "200" || { cat /tmp/pomp-login.json; exit 1; }
           jq -e '.success == true and .account.subscriptionStatus == "pending"' /tmp/pomp-login.json >/dev/null
-          ME_LOGIN_STATUS="$(curl -sS -b "$COOKIE_JAR" -o /tmp/pomp-me-login.json -w '%{http_code}' "$BASE/sync/api/account?action=me")"
+          ME_LOGIN_STATUS="$(curl -v -sS -b "$COOKIE_JAR" -o /tmp/pomp-me-login.json -w '%{http_code}' "$BASE/sync/api/account?action=me" 2>/tmp/pomp-me-curl-verbose.txt)"
+          echo "SESSION_COOKIE_SENT=$(grep -i 'Cookie:.*pomp_account_session' /tmp/pomp-me-curl-verbose.txt | sed -E 's/(pomp_account_session=)[^; ]*/\\1[REDACTED]/I' | tr -d '\\r' || true)"
           echo "LOGIN_SESSION_HTTP=$ME_LOGIN_STATUS"
           test "$ME_LOGIN_STATUS" = "200"
           jq -e '.success == true and .account.subscriptionStatus == "pending"' /tmp/pomp-me-login.json >/dev/null
