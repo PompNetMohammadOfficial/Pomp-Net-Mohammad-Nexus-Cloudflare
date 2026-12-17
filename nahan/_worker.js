@@ -470,7 +470,7 @@ export default {
                     if (isValidUser && targetUser) {
                         let idClean = targetUser.id.replace(/-/g, '').toLowerCase();
                         let sysU = sysUsageCache?.users?.[idClean] || { reqs: 0, dReqs: 0 };
-                        let totalReqs = sysU.reqs || 0;
+                        let totalReqs = getUsageBytes(sysU);
                         let limitTotal = 0;
                         let expiryMs = 0;
                         if (hasMultiUser) {
@@ -481,8 +481,8 @@ export default {
                             expiryMs = sysConfig.expiryMs || 0;
                         }
                         
-                        let usedBytes = Math.floor(totalReqs * (1073741824 / 6000));
-                        let limitBytes = Math.floor(limitTotal * (1073741824 / 6000));
+                        let usedBytes = totalReqs;
+                        let limitBytes = hasMultiUser ? getTrafficLimitBytes(targetUser) : getTrafficLimitBytes({ limitTotalReq });
                         let expireSec = expiryMs ? Math.floor(expiryMs / 1000) : 0;
                         
                         const subUserInfo = `upload=0; download=${usedBytes}; total=${limitBytes}; expire=${expireSec}`;
@@ -599,7 +599,7 @@ async function serveMaintenancePage(request, url) {
 function serveSubscriptionInfoPage(user, host, url, request) {
     let idClean = user.id.replace(/-/g, '').toLowerCase();
     let sysU = sysUsageCache?.users?.[idClean] || { reqs: 0, dReqs: 0, lastDay: '' };
-    let totalReqs = sysU.reqs || 0;
+    let totalReqs = getUsageBytes(sysU);
 
     let todayDate = new Date().toISOString().split('T')[0];
     let dailyReqs = sysU.lastDay === todayDate ? (sysU.dReqs || 0) : 0;
@@ -607,11 +607,11 @@ function serveSubscriptionInfoPage(user, host, url, request) {
     let limitTotal = user.limitTotalReq || 0;
     let limitDaily = user.limitDailyReq || 0;
 
-    let totalGb = (totalReqs / 6000).toFixed(2);
-    let limitTotalGb = limitTotal ? (limitTotal / 6000).toFixed(2) : '9999';
+    let totalGb = formatTrafficGB(totalReqs);
+    let limitTotalGb = limitTotal ? formatTrafficGB(limitTotal) : '9999';
 
-    let dailyGb = (dailyReqs / 6000).toFixed(2);
-    let limitDailyGb = limitDaily ? (limitDaily / 6000).toFixed(2) : '9999';
+    let dailyGb = formatTrafficGB(dailyReqs);
+    let limitDailyGb = limitDaily ? formatTrafficGB(limitDaily) : '9999';
 
     let totalPercent = limitTotal ? Math.min(100, (totalReqs / limitTotal) * 100).toFixed(1) : 0;
     let dailyPercent = limitDaily ? Math.min(100, (dailyReqs / limitDaily) * 100).toFixed(1) : 0;
@@ -1439,8 +1439,8 @@ async function handleUsersApi(request, env, ctx) {
             const enriched = users.map(u => {
                 const idClean = u.id.replace(/-/g, '').toLowerCase();
                 const sysU = sysUsageCache?.users?.[idClean] || { reqs: 0, dReqs: 0, lastDay: '' };
-                const usedBytes = Math.floor((sysU.reqs || 0) * (1073741824 / 6000));
-                const limitBytes = u.limitTotalReq ? Math.floor(u.limitTotalReq * (1073741824 / 6000)) : 0;
+                const usedBytes = getUsageBytes(sysU);
+                const limitBytes = getTrafficLimitBytes(u);
                 const isExpired = u.expiryMs && Date.now() > u.expiryMs;
                 let status = "active";
                 if (u.isPaused && u.disabledReason) status = "auto-disabled";
@@ -1456,8 +1456,8 @@ async function handleUsersApi(request, env, ctx) {
             if (!u) return new Response(JSON.stringify({ success: false, error: "User not found" }), { status: 404, headers: { "Content-Type": "application/json" } });
             const idClean = u.id.replace(/-/g, '').toLowerCase();
             const sysU = sysUsageCache?.users?.[idClean] || { reqs: 0, dReqs: 0, lastDay: '' };
-            const usedBytes = Math.floor((sysU.reqs || 0) * (1073741824 / 6000));
-            const limitBytes = u.limitTotalReq ? Math.floor(u.limitTotalReq * (1073741824 / 6000)) : 0;
+            const usedBytes = getUsageBytes(sysU);
+            const limitBytes = getTrafficLimitBytes(u);
             const isExpired = u.expiryMs && Date.now() > u.expiryMs;
             let status = "active";
             if (u.isPaused && u.disabledReason) status = "auto-disabled";
@@ -1476,8 +1476,8 @@ async function handleUsersApi(request, env, ctx) {
             const newUser = {
                 id: newId,
                 name: name,
-                limitTotalReq: trafficLimit ? Math.floor(parseFloat(trafficLimit) * 6000) : null,
-                limitDailyReq: body.dailyLimit ? Math.floor(parseFloat(body.dailyLimit) * 6000) : null,
+                limitTotalBytes: trafficLimit ? Math.floor(parseFloat(trafficLimit) * POMP_BYTES_PER_GB) : null,
+                limitDailyBytes: body.dailyLimit ? Math.floor(parseFloat(body.dailyLimit) * POMP_BYTES_PER_GB) : null,
                 expiryMs: expiryDays ? Date.now() + parseInt(expiryDays) * 86400000 : null,
                 notes: notes || "",
                 maxConfigs: maxConfigs ? parseInt(maxConfigs) : null,
@@ -1507,8 +1507,8 @@ cleanIp: cleanIp || null,
             const u = sysConfig.users.find(usr => usr.id === userId);
             if (!u) return new Response(JSON.stringify({ success: false, error: "User not found" }), { status: 404, headers: { "Content-Type": "application/json" } });
             if (body.name !== undefined) u.name = body.name;
-            if (body.trafficLimit !== undefined) u.limitTotalReq = body.trafficLimit ? Math.floor(parseFloat(body.trafficLimit) * 6000) : null;
-            if (body.dailyLimit !== undefined) u.limitDailyReq = body.dailyLimit ? Math.floor(parseFloat(body.dailyLimit) * 6000) : null;
+            if (body.trafficLimit !== undefined) u.limitTotalBytes = body.trafficLimit ? Math.floor(parseFloat(body.trafficLimit) * POMP_BYTES_PER_GB) : null;
+            if (body.dailyLimit !== undefined) u.limitDailyBytes = body.dailyLimit ? Math.floor(parseFloat(body.dailyLimit) * POMP_BYTES_PER_GB) : null;
             if (body.expiryDays !== undefined) u.expiryMs = body.expiryDays ? Date.now() + parseInt(body.expiryDays) * 86400000 : null;
             if (body.notes !== undefined) u.notes = body.notes;
             if (body.maxConfigs !== undefined) u.maxConfigs = body.maxConfigs ? parseInt(body.maxConfigs) : null;
@@ -1591,8 +1591,8 @@ async function handleStatsApi(request, env) {
         users.forEach(u => {
             const idClean = u.id.replace(/-/g, '').toLowerCase();
             const sysU = sysUsageCache?.users?.[idClean] || { reqs: 0, dReqs: 0, lastDay: '' };
-            totalTrafficReqs += (sysU.reqs || 0);
-            if (sysU.lastDay === todayDate) dailyTrafficReqs += (sysU.dReqs || 0);
+            totalTrafficReqs += getUsageBytes(sysU);
+            if (sysU.lastDay === todayDate) dailyTrafficReqs += getUsageBytes(sysU, true);
         });
 
         const upSeconds = Math.floor((Date.now() - isolateStartTime) / 1000);
@@ -1601,7 +1601,7 @@ async function handleStatsApi(request, env) {
             success: true,
             stats: {
                 users: { total: totalUsers, active: activeUsers, paused: pausedUsers, expired: expiredUsers, autoDisabled: autoDisabledUsers },
-                traffic: { totalRequests: totalTrafficReqs, totalGB: (totalTrafficReqs / 6000).toFixed(2), dailyRequests: dailyTrafficReqs, dailyGB: (dailyTrafficReqs / 6000).toFixed(2) },
+                traffic: { totalBytes: totalTrafficReqs, totalGB: formatTrafficGB(totalTrafficReqs), dailyBytes: dailyTrafficReqs, dailyGB: formatTrafficGB(dailyTrafficReqs) },
                 system: { uptimeSeconds: upSeconds, activeConnections, version: CURRENT_VERSION, isPaused: sysConfig.isPaused || false }
             }
         }), { headers: { "Content-Type": "application/json" } });
@@ -4067,7 +4067,7 @@ function getSubscriptionStats(targetSub = null) {
     
     let idClean = id.replace(/-/g, '').toLowerCase();
     let sysU = sysUsageCache?.users?.[idClean] || { reqs: 0, dReqs: 0 };
-    let totalReqs = sysU.reqs || 0;
+    let totalReqs = getUsageBytes(sysU);
     
     let totalGb = (totalReqs / 6000).toFixed(2);
     let limitTotalGb = limitTotalReq ? (limitTotalReq / 6000).toFixed(2) : 'Unlimited';
