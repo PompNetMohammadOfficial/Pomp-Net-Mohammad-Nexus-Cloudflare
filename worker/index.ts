@@ -1929,6 +1929,7 @@ export default {
           '/api/integration/pasarguard/users': '/api/users',
           '/api/integration/pasarguard/nodes': '/api/nodes',
           '/api/integration/pasarguard/inbounds': '/api/inbounds/details',
+          '/api/integration/pasarguard/groups': '/api/groups',
           '/api/integration/pasarguard/resources': '/api/system/resources',
         };
         const upstreamPath = readEndpoints[pathname];
@@ -2508,29 +2509,11 @@ export default {
       }
 
       if (pathname === '/api/xray/config' && request.method === 'GET') {
-        const activeClients = db.clients
-          .filter((c) => isClientActive(db, c).active)
-          .map((c) => ({id: c.uuid, email: `${c.name}@pompnet`, level: 0}));
         return jsonResponse({
-          runtime: getD1Binding(env) ? 'Cloudflare Workers + D1 SQLite' : 'Cloudflare Workers + KV',
-          protocols: {vless: db.settings.enableVless, trojan: db.settings.enableTrojan},
-          inbounds: [
-            {
-              listen: '0.0.0.0',
-              port: 443,
-              protocol: 'vless+trojan',
-              settings: {clients: activeClients, decryption: 'none'},
-              streamSettings: {network: 'ws', security: 'tls', wsSettings: {path: db.settings.wsPath}},
-            },
-          ],
-          outbounds: [
-            {
-              protocol: 'freedom',
-              tag: 'cloudflare-sockets',
-              ...(db.settings.fragment.enabled ? {fragment: db.settings.fragment} : {}),
-            },
-          ],
-        });
+          ok: false,
+          error: 'xray_runtime_not_available_on_cloudflare_worker',
+          message: 'Cloudflare Workers does not run an Xray daemon. Retrieve runtime configuration from the connected PasarGuard core/node instead.',
+        }, 501);
       }
 
       if (pathname === '/api/panel/export' && request.method === 'GET') {
