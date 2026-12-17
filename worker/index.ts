@@ -1407,7 +1407,25 @@ export default {
         return env.ASSETS.fetch(request);
       }
       if (url.pathname === '/health' && request.method === 'GET') {
-        return jsonResponse({ok: true, service: 'pomp-net-mohammad', timestamp: new Date().toISOString()});
+        const d1 = getD1Binding(env);
+        let d1Reachable = false;
+        try {
+          if (d1) {
+            const row = await d1.prepare('SELECT 1 AS ok').first<{ok: number}>();
+            d1Reachable = Number(row?.ok) === 1;
+          }
+        } catch {
+          d1Reachable = false;
+        }
+        const health = {
+          ok: d1Reachable,
+          service: 'POMP NET MOHAMMAD',
+          runtime: 'cloudflare-worker',
+          storage: {configured: Boolean(d1), reachable: d1Reachable},
+          pasarGuard: {baseUrlConfigured: Boolean((env.PASARGUARD_BASE_URL || '').trim()), apiKeyConfigured: Boolean((env.PASARGUARD_API_KEY || '').trim())},
+          timestamp: new Date().toISOString(),
+        };
+        return jsonResponse(health, d1Reachable ? 200 : 503, {'Cache-Control': 'no-store'});
       }
     const pathname = url.pathname;
 
