@@ -21,7 +21,7 @@ The Worker now counts actual payload bytes crossing its WebSocket TCP tunnel in 
 - client → destination
 - destination → client
 
-It stores cumulative and daily byte totals in D1, uses byte totals for new traffic quotas, and sends byte-based usage in subscription metadata and management APIs. The dashboard and subscription status pages display measured byte totals.
+It stores cumulative and daily byte totals in a dedicated per-user D1 table using atomic increments, so concurrent Worker isolates do not overwrite each other's byte totals. Pending deltas are separated by UTC date. It uses byte totals for new traffic quotas and sends byte-based usage in subscription metadata and management APIs. The dashboard and subscription status pages display measured byte totals. These are payload bytes crossing the Worker tunnel, not IP/TLS framing overhead.
 
 Historical usage stored by the earlier request-estimation system cannot be reconstructed into exact byte counts. The new byte totals start at zero and accumulate from the deployment that includes this change. Legacy quota limits are converted using their existing configured GB-equivalent value for compatibility.
 
