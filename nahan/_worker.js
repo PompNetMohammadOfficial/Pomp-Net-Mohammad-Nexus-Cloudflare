@@ -1644,7 +1644,7 @@ async function handleUpdateApi(request, env, ctx) {
         const accountId = sysConfig.cfAccountId;
         const apiToken = sysConfig.cfApiToken;
         const workerName = sysConfig.cfWorkerName;
-        const repo = (sysConfig.githubRepo || "itsyebekhe/nahan").replace(/https?:\/\/github\.com\//, '').trim();
+        const repo = (sysConfig.githubRepo || "PompNetMohammadOfficial/Pomp-Net-Mohammad-Nexus-Cloudflare").replace(/https?:\/\/github\.com\//, '').trim();
 
         if (data.action === "check") {
             let remoteVer = null;
