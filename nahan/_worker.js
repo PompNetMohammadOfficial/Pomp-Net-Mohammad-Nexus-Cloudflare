@@ -5770,6 +5770,12 @@ function getDashboardUI(hasDB) {
 #login-box a:hover{transform:translateY(-3px);border-color:rgba(251,191,36,.55)!important;background:linear-gradient(145deg,rgba(127,29,29,.22),rgba(15,17,22,.72))!important}
 @keyframes pompOrbitGlow{0%,100%{box-shadow:0 0 28px rgba(185,28,28,.2),inset 0 1px 0 rgba(255,255,255,.08)}50%{box-shadow:0 0 48px rgba(245,158,11,.28),0 0 76px rgba(185,28,28,.16),inset 0 1px 0 rgba(255,255,255,.12)}}
 @media(prefers-reduced-motion:reduce){#login-box *{animation:none!important;transition:none!important}}
+.pomp-vitals{display:flex;align-items:center;justify-content:center;gap:10px;margin:17px auto 0;opacity:.92}
+.pomp-heart{font-size:19px;color:#ef4444;line-height:1;transform-origin:center;animation:pompHeartbeat 1.12s ease-in-out infinite;text-shadow:0 0 9px rgba(239,68,68,.8),0 0 24px rgba(185,28,28,.48)}
+.pomp-ecg{width:142px;height:24px;overflow:visible;filter:drop-shadow(0 0 5px rgba(239,68,68,.45))}
+.pomp-vitals-caption{font:700 8px/1.2 ui-monospace,monospace;letter-spacing:.18em;color:#d6a64b}
+@keyframes pompHeartbeat{0%,100%{transform:scale(1)}12%{transform:scale(1.28)}24%{transform:scale(.96)}36%{transform:scale(1.18)}52%{transform:scale(1)}}
+@media(prefers-reduced-motion:reduce){.pomp-heart{animation:none}}
 </style>
               <div class="text-center mb-8">
                   <div class="relative inline-flex items-center justify-center mb-5">
@@ -5779,6 +5785,11 @@ function getDashboardUI(hasDB) {
                   </div>
                   <h2 class="text-3xl font-black" style="color:#f1f5f9;" data-i18n="title">POMP NET MOHAMMAD</h2>
                   <p class="text-sm mt-2" style="color:#64748b;">برای ورود امن به پنل مدیریت، کلید دسترسی را وارد کنید</p>
+                  <div class="pomp-vitals" aria-label="ضربان زنده سامانه">
+                      <span class="pomp-heart" aria-hidden="true">♥</span>
+                      <svg class="pomp-ecg" viewBox="0 0 220 34" role="img" aria-label="Live pulse"><path d="M2 18 H54 L65 18 L75 5 L88 29 L101 12 L110 18 H218" fill="none" stroke="url(#pompPulseGradient)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="260" stroke-dashoffset="260"><animate attributeName="stroke-dashoffset" from="260" to="0" dur="1.8s" repeatCount="indefinite"/></path><defs><linearGradient id="pompPulseGradient" x1="0" x2="220"><stop stop-color="#7f1d1d"/><stop offset=".55" stop-color="#ef4444"/><stop offset="1" stop-color="#fbbf24"/></linearGradient></defs></svg>
+                      <span class="pomp-vitals-caption">POMP CORE · LIVE</span>
+                  </div>
               </div>
               <div class="rounded-3xl p-px" style="background:linear-gradient(145deg,rgba(245,158,11,.55),rgba(127,29,29,.14) 52%,rgba(185,28,28,.38));box-shadow:0 25px 60px rgba(0,0,0,0.5);">
                   <div class="rounded-3xl p-8" style="background:linear-gradient(145deg,rgba(20,19,18,.99),rgba(10,11,13,.99));">
