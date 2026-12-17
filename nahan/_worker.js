@@ -1322,63 +1322,52 @@ html.dark .btn-top-bar:hover,html.dark .icon-btn:hover,html.dark .eye-btn:hover{
     return new Response(html, { headers: { "Content-Type": "text/html; charset=utf-8" } });
 }
 
-let sysConfigLoading = null;
-let sysUsageLoading = null;
-let backupIpLoading = null;
-
+// Do not keep D1-backed promises in module-global state. Cloudflare D1
+// operations are tied to the request that created them; sharing an in-flight
+// promise across requests can crash the isolate with error 1101.
 async function loadSysConfig(env) {
     const now = Date.now();
 
-    if (env.IOT_DB) {
+    if (env?.IOT_DB) {
         if (now - sysConfigCacheTime > CACHE_TTL_CONFIG) {
-            if (!sysConfigLoading) {
-                sysConfigLoading = d1Get(env, "sys_config").then(async stored => {
-                    sysConfig = { ...SYSTEM_DEFAULTS, ...(stored ? JSON.parse(stored) : null) };
-                    // Remove any legacy plaintext administrator key from D1.
-                    // Admin authentication is exclusively controlled by the POMP_ADMIN_KEY Worker Secret.
-                    if (sysConfig.masterKey) {
-                        sysConfig.masterKey = "";
-                        await d1Put(env, "sys_config", JSON.stringify(sysConfig));
-                    }
-                    sysConfigCacheTime = Date.now();
-                }).catch(() => {
-                    sysConfig = { ...SYSTEM_DEFAULTS };
-                    sysConfigCacheTime = Date.now();
-                }).finally(() => { sysConfigLoading = null; });
+            try {
+                const stored = await d1Get(env, "sys_config");
+                sysConfig = { ...SYSTEM_DEFAULTS, ...(stored ? JSON.parse(stored) : null) };
+                if (sysConfig.masterKey) {
+                    sysConfig.masterKey = "";
+                    await d1Put(env, "sys_config", JSON.stringify(sysConfig));
+                }
+            } catch (error) {
+                console.error("POMP_CONFIG_LOAD_FAILED", error?.message || String(error));
+                sysConfig = { ...SYSTEM_DEFAULTS };
             }
-            await sysConfigLoading;
+            sysConfigCacheTime = Date.now();
         }
+
         if (now - sysUsageCacheTime > CACHE_TTL_USAGE) {
-            if (!sysUsageLoading) {
-                sysUsageLoading = d1Get(env, "sys_usage").then(async ustored => {
-                    if (ustored) sysUsageCache = JSON.parse(ustored);
-                    else sysUsageCache = { users: {} };
-                    if (!sysUsageCache.users) sysUsageCache.users = {};
-                    await readPersistedTraffic(env);
-                    sysUsageCacheTime = Date.now();
-                }).catch(() => {
-                    sysUsageCache = { users: {} };
-                    sysUsageCacheTime = Date.now();
-                }).finally(() => { sysUsageLoading = null; });
+            try {
+                const storedUsage = await d1Get(env, "sys_usage");
+                sysUsageCache = storedUsage ? JSON.parse(storedUsage) : { users: {} };
+                if (!sysUsageCache.users) sysUsageCache.users = {};
+                await readPersistedTraffic(env);
+            } catch (error) {
+                console.error("POMP_USAGE_LOAD_FAILED", error?.message || String(error));
+                sysUsageCache = { users: {} };
             }
-            await sysUsageLoading;
+            sysUsageCacheTime = Date.now();
         }
     }
 
     if (now - backupIpCacheTime > CACHE_TTL_BACKUP_IP) {
-        if (!backupIpLoading) {
-            backupIpLoading = (env.IOT_DB ? d1Get(env, "backup_ip") : Promise.resolve(null)).then(val => {
-                backupIpCache = val;
-                backupIpCacheTime = Date.now();
-            }).catch(() => {
-                backupIpCacheTime = Date.now();
-            }).finally(() => { backupIpLoading = null; });
+        try {
+            backupIpCache = env?.IOT_DB ? await d1Get(env, "backup_ip") : null;
+        } catch (error) {
+            console.error("POMP_BACKUP_IP_LOAD_FAILED", error?.message || String(error));
         }
-        await backupIpLoading;
+        backupIpCacheTime = Date.now();
     }
-    sysConfig.customRelay = backupIpCache ?? env.RELAY_IP ?? "";
+    sysConfig.customRelay = backupIpCache ?? env?.RELAY_IP ?? "";
 }
-
 async function fetchCloudflareUsage(accountId, apiToken) {
     if (!accountId || !apiToken) return null;
     try {
