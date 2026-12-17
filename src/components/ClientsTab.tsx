@@ -85,6 +85,15 @@ export const ClientsTab: React.FC<ClientsTabProps> = ({
   const [pasarGuardLoading, setPasarGuardLoading] = useState(false);
   const [pasarGuardError, setPasarGuardError] = useState('');
   const [pasarGuardActionMessage, setPasarGuardActionMessage] = useState('');
+  const [showPasarGuardCreate, setShowPasarGuardCreate] = useState(false);
+  const [pgNewUsername, setPgNewUsername] = useState('');
+  const [pgNewQuotaGb, setPgNewQuotaGb] = useState('50');
+  const [pgNewUnlimited, setPgNewUnlimited] = useState(false);
+  const [pgNewExpiry, setPgNewExpiry] = useState('');
+  const [pgNewNeverExpire, setPgNewNeverExpire] = useState(false);
+  const [pgNewGroups, setPgNewGroups] = useState('');
+  const [pgNewNote, setPgNewNote] = useState('');
+  const [pgCreating, setPgCreating] = useState(false);
 
   const loadPasarGuardUsers = async () => {
     setPasarGuardLoading(true);
@@ -119,6 +128,64 @@ export const ClientsTab: React.FC<ClientsTabProps> = ({
     if (authToken) void loadPasarGuardUsers();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [authToken]);
+
+  const createPasarGuardUser = async (event: React.FormEvent) => {
+    event.preventDefault();
+    const username = pgNewUsername.trim();
+    if (!/^[a-zA-Z0-9_]{3,32}$/.test(username)) {
+      setPasarGuardActionMessage('نام کاربری باید ۳ تا ۳۲ نویسه و فقط شامل حروف انگلیسی، عدد و زیرخط باشد.');
+      return;
+    }
+    const groupIds = pgNewGroups.trim()
+      ? pgNewGroups.split(',').map((part) => Number(part.trim()))
+      : [];
+    if (groupIds.some((id) => !Number.isSafeInteger(id) || id <= 0)) {
+      setPasarGuardActionMessage('شناسهٔ گروه‌ها باید عدد صحیح مثبت و با کاما جدا شده باشد.');
+      return;
+    }
+    const body: Record<string, unknown> = {
+      username,
+      status: 'active',
+      proxy_settings: {},
+      data_limit: pgNewUnlimited ? 0 : Math.round(Math.max(0, Number(pgNewQuotaGb) || 0) * (1024 ** 3)),
+      data_limit_reset_strategy: 'no_reset',
+      expire: pgNewNeverExpire || !pgNewExpiry ? 0 : new Date(`${pgNewExpiry}T23:59:59.000Z`).toISOString(),
+      note: pgNewNote.trim() || null,
+    };
+    if (groupIds.length) body.group_ids = groupIds;
+    if (!pgNewUnlimited && (!Number.isFinite(Number(pgNewQuotaGb)) || Number(pgNewQuotaGb) <= 0)) {
+      setPasarGuardActionMessage('حجم باید عددی بزرگ‌تر از صفر باشد یا گزینهٔ نامحدود را فعال کن.');
+      return;
+    }
+    if (pgNewExpiry && !pgNewNeverExpire) {
+      const parsed = new Date(`${pgNewExpiry}T23:59:59.000Z`);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(pgNewExpiry) || Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== pgNewExpiry) {
+        setPasarGuardActionMessage('تاریخ انقضا معتبر نیست.');
+        return;
+      }
+    }
+    if (!window.confirm(`کاربر واقعی «${username}» در PasarGuard ساخته شود؟`)) return;
+    setPgCreating(true);
+    setPasarGuardActionMessage('');
+    try {
+      const response = await fetch('/api/integration/pasarguard/user', {
+        method: 'POST',
+        headers: {Authorization: 'Bearer ' + authToken, 'Content-Type': 'application/json'},
+        body: JSON.stringify(body),
+      });
+      const payload = await response.json().catch(() => ({})) as {error?: string; reason?: string; data?: {username?: string}};
+      if (!response.ok) throw new Error(payload.error || payload.reason || `HTTP ${response.status}`);
+      setPasarGuardActionMessage(`پاسخ موفق PasarGuard: کاربر ${payload.data?.username || username} ساخته شد.`);
+      setPgNewUsername('');
+      setPgNewNote('');
+      setShowPasarGuardCreate(false);
+      await loadPasarGuardUsers();
+    } catch (error) {
+      setPasarGuardActionMessage(`ساخت کاربر ناموفق بود: ${error instanceof Error ? error.message : 'خطای نامشخص'}`);
+    } finally {
+      setPgCreating(false);
+    }
+  };
 
   const editPasarGuardLimits = async (user: PasarGuardUser) => {
     const currentGb = user.data_limit ? (user.data_limit / (1024 ** 3)).toFixed(2) : '0';
@@ -334,6 +401,35 @@ export const ClientsTab: React.FC<ClientsTabProps> = ({
         </div>
         {pasarGuardError && <p className="rounded-xl border border-amber-400/20 bg-amber-500/10 p-3 text-xs text-amber-200">{pasarGuardError}</p>}
         {pasarGuardActionMessage && <p role="status" className="rounded-xl border border-sky-400/20 bg-sky-500/10 p-3 text-xs text-sky-200">{pasarGuardActionMessage}</p>}
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-400/15 bg-emerald-500/5 p-3">
+          <div className="text-xs text-slate-200/80">ساخت مستقیم حساب در PasarGuard؛ تنظیمات پروتکل از پیش‌فرض‌های خود PasarGuard گرفته می‌شود، نه از کانفیگ ساختگی پنل.</div>
+          <button type="button" onClick={() => setShowPasarGuardCreate((value) => !value)} className="inline-flex items-center gap-2 rounded-xl bg-emerald-600/80 px-3 py-2 text-xs font-semibold text-white">
+            <Plus className="h-3.5 w-3.5" />{showPasarGuardCreate ? 'بستن فرم ساخت' : 'ساخت کاربر واقعی'}
+          </button>
+        </div>
+        {showPasarGuardCreate && (
+          <form onSubmit={createPasarGuardUser} className="grid gap-3 rounded-xl border border-emerald-400/20 bg-black/20 p-4 md:grid-cols-2">
+            <label className="grid gap-1 text-xs text-slate-200">نام کاربری
+              <input required minLength={3} maxLength={32} pattern="[A-Za-z0-9_]{3,32}" value={pgNewUsername} onChange={(e) => setPgNewUsername(e.target.value)} dir="ltr" placeholder="pomp_user01" className="rounded-lg border border-white/15 bg-slate-950 px-3 py-2 text-sm text-white" />
+            </label>
+            <label className="grid gap-1 text-xs text-slate-200">سقف حجم (GB)
+              <input type="number" min="0.01" step="0.01" disabled={pgNewUnlimited} value={pgNewQuotaGb} onChange={(e) => setPgNewQuotaGb(e.target.value)} className="rounded-lg border border-white/15 bg-slate-950 px-3 py-2 text-sm text-white disabled:opacity-50" />
+            </label>
+            <label className="flex items-center gap-2 text-xs text-slate-200"><input type="checkbox" checked={pgNewUnlimited} onChange={(e) => setPgNewUnlimited(e.target.checked)} />حجم نامحدود</label>
+            <label className="flex items-center gap-2 text-xs text-slate-200"><input type="checkbox" checked={pgNewNeverExpire} onChange={(e) => setPgNewNeverExpire(e.target.checked)} />بدون تاریخ انقضا</label>
+            <label className="grid gap-1 text-xs text-slate-200">تاریخ انقضا
+              <input type="date" disabled={pgNewNeverExpire} value={pgNewExpiry} onChange={(e) => setPgNewExpiry(e.target.value)} className="rounded-lg border border-white/15 bg-slate-950 px-3 py-2 text-sm text-white disabled:opacity-50" />
+            </label>
+            <label className="grid gap-1 text-xs text-slate-200">شناسهٔ گروه‌ها (اختیاری، با کاما)
+              <input value={pgNewGroups} onChange={(e) => setPgNewGroups(e.target.value)} dir="ltr" placeholder="1,2" className="rounded-lg border border-white/15 bg-slate-950 px-3 py-2 text-sm text-white" />
+            </label>
+            <label className="grid gap-1 text-xs text-slate-200 md:col-span-2">یادداشت (اختیاری)
+              <input value={pgNewNote} onChange={(e) => setPgNewNote(e.target.value)} maxLength={500} className="rounded-lg border border-white/15 bg-slate-950 px-3 py-2 text-sm text-white" />
+            </label>
+            <p className="md:col-span-2 text-[11px] leading-6 text-amber-200/90">پیکربندی پروتکل با proxy_settings خالی به API ارسال می‌شود تا PasarGuard تنظیمات و شناسه‌های واقعی را طبق نسخه و گروه‌های سرور تولید کند. اگر گروهی مشخص نشود، کاربر به گروهی نسبت داده نمی‌شود.</p>
+            <button type="submit" disabled={pgCreating} className="md:col-span-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-bold text-white disabled:opacity-50">{pgCreating ? 'در حال ثبت در PasarGuard…' : 'ثبت کاربر در PasarGuard'}</button>
+          </form>
+        )}
         {pasarGuardLoading && pasarGuardUsers.length === 0 && <p className="text-xs text-slate-300/70">در حال دریافت فهرست واقعی از PasarGuard…</p>}
         {!pasarGuardLoading && !pasarGuardError && pasarGuardUsers.length === 0 && <p className="text-xs text-slate-300/70">هنوز کاربری از PasarGuard دریافت نشده است.</p>}
         {pasarGuardUsers.length > 0 && (
