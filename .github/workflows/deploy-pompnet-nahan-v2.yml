@@ -46,8 +46,12 @@ jobs:
         with:
           node-version: "22"
 
-      - name: Run source regression checks
-        run: node scripts/production-readiness-check.mjs
+      - name: Run source regression and asset checks
+        run: |
+          node --check nahan/_worker.js
+          node --check nahan/pompnet-worker.js
+          node --input-type=module -e 'import assert from "node:assert/strict"; import scene from "./nahan/pompnet-scene-data.js"; const b=Buffer.from(scene,"base64"); assert.equal(b.toString("ascii",0,4),"RIFF"); assert.equal(b.toString("ascii",8,12),"WEBP"); assert.ok(b.length > 4000); console.log("POMP_SCENE_WEBP_BYTES="+b.length);'
+          node scripts/production-readiness-check.mjs
 
       - name: Validate Cloudflare credentials
         env:
