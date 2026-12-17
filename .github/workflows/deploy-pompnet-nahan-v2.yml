@@ -286,6 +286,30 @@ jobs:
           test "$AFTER_DELETE_STATUS" = "401"
           echo "REAL_CUSTOMER_REGISTER_LOGIN_SESSION_DELETE=PASS"
 
+      - name: Verify browser portal session cookie path end-to-end
+        run: |
+          set -euo pipefail
+          BASE="https://pomp-net-mohammad-core-preview-v4.mobailebartar-app179.workers.dev"
+          API="$BASE/portal/api/account"
+          USER="portalqa$(date +%s)"
+          PASS="PompNet-$(openssl rand -hex 12)"
+          JAR="/tmp/pomp-portal-cookie.txt"
+          trap 'curl -sS -b "$JAR" -X POST "$API?action=delete" -H "Content-Type: application/json" --data "{}" >/dev/null 2>&1 || true' EXIT
+          R="$(curl -sS -o /tmp/portal-register.json -w '%{http_code}' -X POST "$API?action=register" -H "Content-Type: application/json" --data "$(jq -nc --arg u "$USER" --arg p "$PASS" '{username:$u,password:$p}')")"
+          echo "PORTAL_REGISTER_HTTP=$R"
+          test "$R" = "201"
+          L="$(curl -sS -c "$JAR" -o /tmp/portal-login.json -w '%{http_code}' -X POST "$API?action=login" -H "Content-Type: application/json" --data "$(jq -nc --arg u "$USER" --arg p "$PASS" '{username:$u,password:$p}')")"
+          echo "PORTAL_LOGIN_HTTP=$L"
+          test "$L" = "200"
+          grep -q 'pomp_account_session' "$JAR"
+          grep -qE '^[[:space:]]*[^#]*[[:space:]]/[[:space:]]+pomp_account_session[[:space:]]' "$JAR"
+          M="$(curl -sS -b "$JAR" -o /tmp/portal-me.json -w '%{http_code}' "$API?action=me")"
+          echo "PORTAL_SESSION_HTTP=$M"
+          test "$M" = "200"
+          jq -e '.success == true and .account.username == "'"$USER"'"' /tmp/portal-me.json >/dev/null
+          echo "PORTAL_COOKIE_PATH_ROOT=PASS"
+          echo "BROWSER_PORTAL_SESSION=PASS"
+
       - name: Require admin secret before release approval
         run: |
           BASE="https://pomp-net-mohammad-core-preview-v4.mobailebartar-app179.workers.dev"
