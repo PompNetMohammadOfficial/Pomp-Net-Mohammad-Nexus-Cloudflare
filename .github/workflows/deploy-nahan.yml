@@ -6,7 +6,13 @@ on:
     branches:
       - pompnet-nahan-jinx-final
     paths:
-      - "nahan/**"
+      - "worker/**"
+      - "src/**"
+      - "public/**"
+      - "index.html"
+      - "package.json"
+      - "package-lock.json"
+      - "vite.config.ts"
       - "wrangler.nahan.toml"
       - ".github/workflows/deploy-nahan.yml"
 
@@ -14,7 +20,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: pomp-net-mohammad
+  group: pomp-net-mohammad-production
   cancel-in-progress: true
 
 jobs:
@@ -29,6 +35,13 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: "22"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Build Persian mobile panel
+        run: npm run build
 
       - name: Validate Cloudflare credentials and D1 binding
         env:
@@ -38,21 +51,31 @@ jobs:
           test -n "$CLOUDFLARE_API_TOKEN" || { echo "::error::Missing CLOUDFLARE_API_TOKEN in production environment"; exit 1; }
           test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "::error::Missing CLOUDFLARE_ACCOUNT_ID in production environment"; exit 1; }
           grep -q 'database_id = "d3060b02-8396-47e4-ad61-b99b5a983839"' wrangler.nahan.toml || { echo "::error::Configured D1 database ID does not match expected database"; exit 1; }
-          echo "Checking Cloudflare token validity..."
           VERIFY="$(curl -fsS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" https://api.cloudflare.com/client/v4/user/tokens/verify)"
-          [ "$(printf '%s' "$VERIFY" | jq -r '.success')" = "true" ] || { echo "::error::Cloudflare token verification failed"; printf '%s' "$VERIFY" | jq -c '.errors'; exit 1; }
-          echo "Token is valid. Checking account access..."
+          [ "$(printf '%s' "$VERIFY" | jq -r '.success')" = "true" ] || { echo "::error::Cloudflare token verification failed"; exit 1; }
           ACCOUNT="$(curl -fsS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID")"
-          [ "$(printf '%s' "$ACCOUNT" | jq -r '.success')" = "true" ] || { echo "::error::Token cannot access CLOUDFLARE_ACCOUNT_ID"; printf '%s' "$ACCOUNT" | jq -c '.errors'; exit 1; }
+          [ "$(printf '%s' "$ACCOUNT" | jq -r '.success')" = "true" ] || { echo "::error::Token cannot access configured Cloudflare account"; exit 1; }
 
-      - name: Validate Worker bundle
+      - name: Validate built Worker and static assets
         run: npx --yes wrangler@4 deploy --dry-run --config wrangler.nahan.toml
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
 
-      - name: Deploy POMP NET MOHAMMAD Worker
+      - name: Deploy POMP NET MOHAMMAD application
         run: npx --yes wrangler@4 deploy --config wrangler.nahan.toml
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+
+      - name: Verify live panel, API and persistent database
+        run: |
+          BASE="https://pomp-net-mohammad-nahan.mobailebartar-app179.workers.dev"
+          HEALTH="$(curl --retry 5 --retry-delay 3 --retry-all-errors -fsS "$BASE/health")"
+          echo "$HEALTH" | jq .
+          echo "$HEALTH" | jq -e '.ok == true and .storage.configured == true and .storage.reachable == true' >/dev/null
+          AUTH="$(curl --retry 5 --retry-delay 3 --retry-all-errors -fsS "$BASE/api/auth/status")"
+          echo "$AUTH" | jq -e 'has("needsSetup") and has("envLocked")' >/dev/null
+          PAGE="$(curl --retry 5 --retry-delay 3 --retry-all-errors -fsS "$BASE/")"
+          printf '%s' "$PAGE" | grep -q 'POMP NET MOHAMMAD'
+          echo "LIVE_SMOKE_TEST=passed"
