@@ -1644,7 +1644,7 @@ async function handleUpdateApi(request, env, ctx) {
         const accountId = sysConfig.cfAccountId;
         const apiToken = sysConfig.cfApiToken;
         const workerName = sysConfig.cfWorkerName;
-        const repo = (sysConfig.githubRepo || "itsyebekhe/nahan").replace(/https?:\/\/github\.com\//, '').trim();
+        const repo = (sysConfig.githubRepo || "PompNetMohammadOfficial/Pomp-Net-Mohammad-Nexus-Cloudflare").replace(/https?:\/\/github\.com\//, '').trim();
 
         if (data.action === "check") {
             let remoteVer = null;
@@ -3196,7 +3196,7 @@ async function handleTelegramWebhook(request, env, hostName, ctx) {
                 } else if (data === "tg_settings_menu") {
                     const modeTxt = sysConfig.mode === 'alpha' ? 'Alpha (V)' : sysConfig.mode === 'beta' ? 'Beta (T)' : 'Both';
                     const portsTxt = sysConfig.socketPorts || '443';
-                    const passTxt = sysConfig.masterKey || 'admin';
+                    const passTxt = "•••••••• (مخفی)";
                     const dnsTxt = sysConfig.resolveIp || '1.1.1.1';
                     const relayTxt = sysConfig.backupRelay || '—';
                     const tfoTxt = sysConfig.enableOpt1 ? '✅' : '❌';
@@ -3374,7 +3374,7 @@ async function handleTelegramWebhook(request, env, hostName, ctx) {
                 } else if (data === "tg_edit_pass") {
                     tgState[chatId] = { step: "tg_edit_pass" };
                     ctx?.waitUntil(d1Put(env, "tg_bot_state", JSON.stringify(tgState)).catch(()=>{}));
-                    await sendOrEdit(chatId, `🔑 **${t("tg_pass")}**\n${t("tg_current_val")}: \`${sysConfig.masterKey}\`\n\n${t("tg_new_val")}`, { inline_keyboard: [[{ text: "❌ " + t("btn_cancel"), callback_data: "tg_settings_menu" }]] }, messageId);
+                    await sendOrEdit(chatId, `🔑 **${t("tg_pass")}**\n${t("tg_current_val")}: مخفی\n\n${t("tg_new_val")}`, { inline_keyboard: [[{ text: "❌ " + t("btn_cancel"), callback_data: "tg_settings_menu" }]] }, messageId);
                 } else if (data === "tg_edit_ports") {
                     tgState[chatId] = { step: "tg_edit_ports" };
                     ctx?.waitUntil(d1Put(env, "tg_bot_state", JSON.stringify(tgState)).catch(()=>{}));
