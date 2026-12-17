@@ -60,7 +60,7 @@ jobs:
           HEALTH="$(curl --retry 5 --retry-delay 3 --retry-all-errors -fsS "$BASE/health")"
           echo "$HEALTH" | jq .
           echo "ADMIN_SECRET_CONFIGURED=$(echo "$HEALTH" | jq -r '.security.adminSecretConfigured // "not-reported"')"
-          echo "$HEALTH" | jq -e '.ok == true and .d1.configured == true and .d1.reachable == true' >/dev/null
+          echo "$HEALTH" | jq -e '.ok == true and .d1.configured == true and .d1.reachable == true and .trafficUsage.ready == true' >/dev/null
           PAGE="$(curl --retry 5 --retry-delay 3 --retry-all-errors -fsS "$BASE/")"
           printf '%s' "$PAGE" | grep -q 'POMP NET MOHAMMAD'
           SYNC_STATUS="$(curl -sS -o /tmp/unauth-sync.json -w '%{http_code}' -X POST "$BASE/sync/api/sync" -H 'Content-Type: application/json' --data '{"config":{"name":"UNAUTHORIZED_TEST_SHOULD_NOT_SAVE"}}')"
