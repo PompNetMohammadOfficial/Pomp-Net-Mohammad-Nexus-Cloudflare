@@ -58,6 +58,28 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
 
+      - name: Capture Cloudflare runtime exception for Nahan health probe
+        continue-on-error: true
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set +e
+          BASE="https://pomp-net-mohammad-core-preview-v2.mobailebartar-app179.workers.dev"
+          timeout 35s npx --yes wrangler@4 tail pomp-net-mohammad-core-preview-v2 --format json > /tmp/nahan-runtime-tail.log 2>&1 &
+          TAIL_PID=$!
+          sleep 10
+          echo "=== Nahan /health probe while Cloudflare tail is attached ==="
+          curl -sS -D /tmp/nahan-health-headers.txt -o /tmp/nahan-health-body.txt "$BASE/health"
+          cat /tmp/nahan-health-headers.txt
+          cat /tmp/nahan-health-body.txt
+          sleep 5
+          kill "$TAIL_PID" 2>/dev/null
+          wait "$TAIL_PID" 2>/dev/null
+          echo "=== Cloudflare runtime tail output ==="
+          cat /tmp/nahan-runtime-tail.log
+          exit 0
+
       - name: Verify live Nahan health and branded dashboard
         run: |
           BASE="https://pomp-net-mohammad-core-preview-v2.mobailebartar-app179.workers.dev"
