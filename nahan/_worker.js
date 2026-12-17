@@ -136,7 +136,7 @@ async function d1Init(env) {
 async function flushTrafficUsage(env, uuid) {
     if (!env?.IOT_DB || !uuid) return;
     const existing = trafficPersistInFlight.get(uuid);
-    if (existing) return existing;
+    if (existing) return existing.then(() => flushTrafficUsage(env, uuid));
     const pending = trafficPersistPending.get(uuid);
     if (!pending || pending.totalBytes <= 0) return;
     const snapshot = { totalBytes: pending.totalBytes, dailyBytes: pending.dailyBytes, dayKey: pending.dayKey };
@@ -284,9 +284,9 @@ function extractAuthKey(request, data) {
 }
 
 function isAdminKey(key, env) {
-    if (!key) return false;
-    if (env && env.POMP_ADMIN_KEY) return key === env.POMP_ADMIN_KEY;
-    return Boolean(sysConfig.masterKey) && key === sysConfig.masterKey;
+    // Admin access is fail-closed: only the Cloudflare Worker Secret is accepted.
+    // Legacy plaintext keys stored in D1 are never used as an authentication fallback.
+    return Boolean(key && env?.POMP_ADMIN_KEY) && key === env.POMP_ADMIN_KEY;
 }
 
 function isAuthorized(request, data, env) {
@@ -332,7 +332,16 @@ async function trackUsage(uuid, bytes, env, ctx) {
         usage.bytesTotal += transferred;
         usage.bytesDaily += transferred;
         if (env?.IOT_DB) {
-            const pending = trafficPersistPending.get(uuid) || { totalBytes: 0, dailyBytes: 0, dayKey: today };
+            let pending = trafficPersistPending.get(uuid);
+            if (pending && pending.dayKey !== today) {
+                try { await flushTrafficUsage(env, uuid); } catch (persistError) {}
+                pending = trafficPersistPending.get(uuid);
+                if (pending && pending.dayKey !== today) {
+                    pending.dailyBytes = 0;
+                    pending.dayKey = today;
+                }
+            }
+            pending = pending || { totalBytes: 0, dailyBytes: 0, dayKey: today };
             pending.totalBytes += transferred;
             pending.dailyBytes += transferred;
             pending.dayKey = today;
@@ -429,7 +438,8 @@ export default {
                     ok: d1Reachable,
                     service: "POMP NET MOHAMMAD",
                     version: CURRENT_VERSION,
-                    d1: { configured: Boolean(env.IOT_DB), reachable: d1Reachable }
+                    d1: { configured: Boolean(env.IOT_DB), reachable: d1Reachable },
+                    adminSecretConfigured: Boolean(env.POMP_ADMIN_KEY)
                 };
                 return new Response(JSON.stringify(health), {
                     status: d1Reachable ? 200 : 503,
@@ -1307,14 +1317,11 @@ async function loadSysConfig(env) {
             if (!sysConfigLoading) {
                 sysConfigLoading = d1Get(env, "sys_config").then(async stored => {
                     sysConfig = { ...SYSTEM_DEFAULTS, ...(stored ? JSON.parse(stored) : null) };
-                    if (env.POMP_ADMIN_KEY && sysConfig.masterKey) {
+                    // Remove any legacy plaintext administrator key from D1.
+                    // Admin authentication is exclusively controlled by the POMP_ADMIN_KEY Worker Secret.
+                    if (sysConfig.masterKey) {
                         sysConfig.masterKey = "";
                         await d1Put(env, "sys_config", JSON.stringify(sysConfig));
-                    }
-                    // Upgrade only the untouched upstream default; preserve custom administrator passwords.
-                    if (sysConfig.masterKey === "admin") {
-                        sysConfig.masterKey = SYSTEM_DEFAULTS.masterKey;
-                        if (env.IOT_DB) await d1Put(env, "sys_config", JSON.stringify(sysConfig));
                     }
                     sysConfigCacheTime = Date.now();
                 }).catch(() => {
@@ -2154,6 +2161,8 @@ async function handleConfigSync(request, env, ctx) {
             for (const field of ["masterKey", "tgToken", "tgChatId", "tgAdminId", "cfApiToken", "cfAccountId", "syncApiKey"]) {
                 if (typeof data.config[field] !== "string" || data.config[field].length === 0) nextConfig[field] = sysConfig[field] || "";
             }
+            // Never persist or accept an administrator password from the dashboard payload.
+            nextConfig.masterKey = "";
             if (preserveApiKeys.length > 0 && (!data.config.panelApiKeys || data.config.panelApiKeys.length === 0)) {
                 nextConfig.panelApiKeys = preserveApiKeys;
             }
@@ -3796,14 +3805,10 @@ async function handleTelegramWebhook(request, env, hostName, ctx) {
                         return new Response("OK", { status: 200 });
                     }
                     if (state.step === "tg_edit_pass") {
-                        if (env.POMP_ADMIN_KEY) {
-                            tgState[chatId] = null;
-                            ctx?.waitUntil(d1Put(env, "tg_bot_state", JSON.stringify(tgState)).catch(()=>{}));
-                            await sendOrEdit(chatId, "رمز مدیر از Secret کلودفلر مدیریت می‌شود؛ برای تغییر آن مقدار POMP_ADMIN_KEY را در تنظیمات Worker عوض کنید.", { inline_keyboard: [[{ text: "◀️ " + t("btn_back"), callback_data: "tg_settings_menu" }]] });
-                            return new Response("OK", { status: 200 });
-                        }
-                        sysConfig.masterKey = text;
-                        await cachedD1Put(env, "sys_config", JSON.stringify(sysConfig));
+                        tgState[chatId] = null;
+                        ctx?.waitUntil(d1Put(env, "tg_bot_state", JSON.stringify(tgState)).catch(()=>{}));
+                        await sendOrEdit(chatId, "رمز مدیر فقط از Secret با نام POMP_ADMIN_KEY در تنظیمات Cloudflare مدیریت می‌شود؛ تغییر رمز از ربات غیرفعال است.", { inline_keyboard: [[{ text: "◀️ " + t("btn_back"), callback_data: "tg_settings_menu" }]] });
+                        return new Response("OK", { status: 200 });
                         tgState[chatId] = null;
                         ctx?.waitUntil(d1Put(env, "tg_bot_state", JSON.stringify(tgState)).catch(()=>{}));
                         await sendOrEdit(chatId, `✅ ${t("tg_pass")}: رمز مدیر تغییر کرد. مقدار رمز در پیام نمایش داده نمی‌شود.`, { inline_keyboard: [[{ text: "◀️ " + t("btn_back"), callback_data: "tg_settings_menu" }]] });
