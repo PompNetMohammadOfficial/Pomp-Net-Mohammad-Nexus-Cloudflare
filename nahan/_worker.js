@@ -69,10 +69,7 @@ const SYSTEM_DEFAULTS = {
     enableDirectConfigs: false,
     autoUpdate: false,
     autoUpdateFormat: "normal",
-    fakeConfigs: [
-        { name: "📊 {usage}", enabled: true },
-        { name: "📅 {expiry}", enabled: true }
-    ],
+    fakeConfigs: [],
 };
 
 let sysConfig = { ...SYSTEM_DEFAULTS };
@@ -527,7 +524,7 @@ export default {
                         // Safe auto-detect for raw sync or no-flag links using target browser / client User-Agent
                         if (ua.includes(getGamma()) || ua.includes("meta") || ua.includes("sta" + "sh") || ua.includes("verge") || ua.includes("mihomo") || ua.includes("cfw") || ua.includes("stash") || ua.includes("clash")) {
                             isClashYaml = true;
-                        } else if (ua.includes("sing-box") || ua.includes("singbox") || ua.includes("hiddify") || ua.includes("nekobox") || ua.includes("sfa") || ua.includes("karing") || ua.includes("v2rayng")) {
+                        } else if (ua.includes("sing-box") || ua.includes("singbox") || ua.includes("hiddify") || ua.includes("nekobox") || ua.includes("sfa") || ua.includes("karing")) {
                             isSingboxJson = true;
                         }
                     }
@@ -872,6 +869,26 @@ function serveSubscriptionInfoPage(user, host, url, request) {
         }
         @media(prefers-reduced-motion:reduce){#main-card *{scroll-behavior:auto!important;transition:none!important}}
     </style>
+<style id="pompnet-premium-theme">
+:root{color-scheme:dark}
+html.dark,html.dark body{background:#080a0d!important;background-image:radial-gradient(ellipse at 15% 8%,rgba(239,68,68,.13),transparent 38%),radial-gradient(ellipse at 88% 18%,rgba(245,158,11,.10),transparent 34%),radial-gradient(ellipse at 50% 100%,rgba(120,53,15,.10),transparent 46%)!important;color:#f8fafc!important}
+body{position:relative;isolation:isolate}
+body:before{content:"";position:fixed;z-index:9999;top:0;left:0;width:100%;height:3px;pointer-events:none;background:linear-gradient(90deg,transparent 0 38%,#7f1d1d 42%,#ef4444 47%,#fff1f2 49%,#ef4444 51%,#7f1d1d 56%,transparent 62%);background-size:220% 100%;animation:pompHeartbeatLine 3.2s ease-in-out infinite;box-shadow:0 0 12px rgba(239,68,68,.8)}
+@keyframes pompHeartbeatLine{0%,100%{background-position:100% 0;opacity:.65}50%{background-position:0 0;opacity:1}}
+@keyframes pompHeartBeat{0%,100%{transform:scale(1)}12%{transform:scale(1.18)}24%{transform:scale(1)}36%{transform:scale(1.12)}48%{transform:scale(1)}}
+#login-box{position:relative!important;overflow:visible!important;backdrop-filter:blur(24px)!important;border:1px solid rgba(248,113,113,.24)!important;box-shadow:0 22px 80px rgba(0,0,0,.52),0 0 36px rgba(239,68,68,.08)!important}
+#login-box:before{content:"♥";position:absolute;top:-19px;inset-inline-end:22px;color:#ef4444;font-size:23px;filter:drop-shadow(0 0 9px rgba(239,68,68,.8));animation:pompHeartBeat 1.8s ease-in-out infinite}
+html.dark aside{background:rgba(9,11,15,.78)!important;border-inline-end:1px solid rgba(248,113,113,.18)!important;backdrop-filter:blur(22px)!important}
+html.dark .bg-white,html.dark .bg-slate-50,html.dark .bg-darkcard{background:linear-gradient(145deg,rgba(24,27,33,.84),rgba(12,14,18,.78))!important;border:1px solid rgba(248,113,113,.16)!important;box-shadow:0 12px 34px rgba(0,0,0,.28),inset 0 1px 0 rgba(255,255,255,.035)!important;backdrop-filter:blur(18px)}
+html.dark .bg-primary,.login-btn{background:linear-gradient(120deg,#b91c1c,#ef4444 55%,#f97316)!important;color:#fff!important}
+html.dark .text-primary{color:#fb7185!important}
+html.dark .border-primary{border-color:rgba(248,113,113,.55)!important}
+.login-btn{font-weight:900!important;letter-spacing:.02em;box-shadow:0 8px 28px rgba(220,38,38,.26)!important}
+.login-btn:hover{box-shadow:0 10px 34px rgba(220,38,38,.4)!important}
+html.dark input:focus,html.dark select:focus,html.dark textarea:focus{border-color:rgba(248,113,113,.7)!important;box-shadow:0 0 0 3px rgba(239,68,68,.12)!important}
+html.dark .btn-top-bar:hover,html.dark .icon-btn:hover,html.dark .eye-btn:hover{color:#fb7185!important}
+@media(prefers-reduced-motion:reduce){body:before,#login-box:before{animation:none!important}}
+</style>
 </head>
 <body class="min-h-screen py-6 px-4 flex flex-col items-center justify-center fade-in">
 
