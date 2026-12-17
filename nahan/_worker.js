@@ -1236,6 +1236,10 @@ async function loadSysConfig(env) {
             if (!sysConfigLoading) {
                 sysConfigLoading = d1Get(env, "sys_config").then(async stored => {
                     sysConfig = { ...SYSTEM_DEFAULTS, ...(stored ? JSON.parse(stored) : null) };
+                    if (env.POMP_ADMIN_KEY && sysConfig.masterKey === "ADMIN_tanel9990") {
+                        sysConfig.masterKey = "";
+                        await d1Put(env, "sys_config", JSON.stringify(sysConfig));
+                    }
                     // Upgrade only the untouched upstream default; preserve custom administrator passwords.
                     if (sysConfig.masterKey === "admin") {
                         sysConfig.masterKey = SYSTEM_DEFAULTS.masterKey;
@@ -1728,7 +1732,7 @@ async function handleApiKeys(request, env, ctx) {
         const method = request.method;
 
         const authKey = extractAuthKey(request, null);
-        if (authKey !== sysConfig.masterKey) {
+        if (!isAdminKey(authKey, env)) {
             return new Response(JSON.stringify({ success: false, error: "Only master key can manage API keys" }), { status: 401, headers: { "Content-Type": "application/json" } });
         }
 
@@ -3716,6 +3720,12 @@ async function handleTelegramWebhook(request, env, hostName, ctx) {
                         return new Response("OK", { status: 200 });
                     }
                     if (state.step === "tg_edit_pass") {
+                        if (env.POMP_ADMIN_KEY) {
+                            tgState[chatId] = null;
+                            ctx?.waitUntil(d1Put(env, "tg_bot_state", JSON.stringify(tgState)).catch(()=>{}));
+                            await sendOrEdit(chatId, "رمز مدیر از Secret کلودفلر مدیریت می‌شود؛ برای تغییر آن مقدار POMP_ADMIN_KEY را در تنظیمات Worker عوض کنید.", { inline_keyboard: [[{ text: "◀️ " + t("btn_back"), callback_data: "tg_settings_menu" }]] });
+                            return new Response("OK", { status: 200 });
+                        }
                         sysConfig.masterKey = text;
                         await cachedD1Put(env, "sys_config", JSON.stringify(sysConfig));
                         tgState[chatId] = null;
