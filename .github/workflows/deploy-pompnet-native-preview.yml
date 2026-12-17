@@ -2,19 +2,6 @@ name: Deploy POMP NET MOHAMMAD native gateway preview
 
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - pompnet-native-nahan-core-preview
-      - pompnet-production-readiness
-    paths:
-      - "nahan/**"
-      - "diagnostics/**"
-      - "wrangler.socket-smoke.toml"
-      - "scripts/production-readiness-check.mjs"
-      - "wrangler.nahan-core.toml"
-      - "wrangler.nahan-import-test.toml"
-      - "wrangler.nahan-core-v2.toml"
-      - ".github/workflows/deploy-pompnet-native-preview.yml"
 
 permissions:
   contents: read
