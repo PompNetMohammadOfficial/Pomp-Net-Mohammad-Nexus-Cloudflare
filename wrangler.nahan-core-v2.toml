@@ -1,4 +1,4 @@
-name = "pomp-net-mohammad-core-preview-v2"
+name = "pomp-net-mohammad-core-preview-v3"
 main = "diagnostics/nahan-module-import-probe.js"
 compatibility_date = "2026-12-01"
 compatibility_flags = ["nodejs_compat"]
