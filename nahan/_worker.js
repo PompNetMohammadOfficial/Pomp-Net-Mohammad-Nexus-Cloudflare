@@ -1115,44 +1115,7 @@ body:before{background:linear-gradient(90deg,transparent 0 38%,rgba(239,124,39,.
 
 </style>
 
-<style id="pomp-net-cinematic-glass-v2">
-:root{--pomp-ink:#e8eef4;--pomp-muted:#b1bfcc;--pomp-amber:#eab36b;--pomp-ice:#83c9e5;--pomp-glass:rgba(7,15,23,.76);--pomp-glass-line:rgba(188,211,229,.20)}
-#login-box{isolation:isolate!important;position:relative!important;justify-content:flex-end!important;padding:clamp(14px,3.8vw,60px)!important;background-image:linear-gradient(90deg,rgba(2,7,12,.06) 0%,rgba(2,7,12,.16) 38%,rgba(2,7,12,.80) 59%,rgba(2,7,12,.94) 100%),linear-gradient(0deg,rgba(2,7,12,.26),transparent 30%,rgba(2,7,12,.12)),url('/pomp-login-scene.webp')!important;background-size:cover!important;background-position:center!important;background-repeat:no-repeat!important}
-#login-box .pomp-visual-orb{display:none!important}
-#login-box>.relative{z-index:2!important;width:min(100%,440px)!important;margin-inline-end:1.2vw!important}
-#login-box>.relative>div.rounded-3xl,#login-box .rounded-3xl.p-8{background:linear-gradient(145deg,rgba(10,20,30,.78),rgba(4,10,17,.88))!important;border:1px solid rgba(202,221,235,.25)!important;box-shadow:0 22px 70px rgba(0,0,0,.42),inset 0 1px 0 rgba(255,255,255,.09)!important;backdrop-filter:blur(20px) saturate(115%)!important;-webkit-backdrop-filter:blur(20px) saturate(115%)!important}
-#login-box h1,#login-box h2,#login-box h3{color:#f1f5f8!important;text-shadow:0 2px 18px rgba(0,0,0,.42)}
-#login-box label,#login-box p{color:rgba(224,234,242,.88)!important}
-#login-box .login-input{background:rgba(3,10,17,.52)!important;border:1px solid rgba(182,207,225,.28)!important;color:#f1f5f8!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.035)!important}
-#login-box .login-input::placeholder{color:#9eafbd!important}
-#login-box .login-input:focus{border-color:rgba(234,179,107,.72)!important;box-shadow:0 0 0 3px rgba(234,179,107,.10),0 0 20px rgba(74,164,203,.08)!important}
-#login-box .login-btn,#account-auth-card #account-submit{background:linear-gradient(105deg,#9c4c24,#d77e37 58%,#e8b36b)!important;color:#fff!important;border:1px solid rgba(255,221,177,.40)!important;box-shadow:0 9px 28px rgba(178,93,43,.22),inset 0 1px 0 rgba(255,255,255,.20)!important}
-#login-box #err-msg{background:rgba(105,35,34,.28)!important;border-color:rgba(235,143,134,.30)!important;color:#f3c0b9!important}
-#dash-box{background-image:linear-gradient(110deg,rgba(3,8,14,.78),rgba(4,10,17,.90)),url('/pomp-login-scene.webp')!important;background-size:cover!important;background-position:center!important;background-attachment:fixed!important;color:var(--pomp-ink)!important}
-#dash-box aside{background:rgba(5,13,21,.78)!important;border-color:var(--pomp-glass-line)!important;backdrop-filter:blur(22px)!important;-webkit-backdrop-filter:blur(22px)!important}
-#dash-box main,#dash-box .main-content,#dash-box .content-area{background:transparent!important}
-#dash-box .card,#dash-box [data-accordion],#dash-box .rounded-2xl,#dash-box .rounded-3xl,#account-auth-card,#account-portal{background:linear-gradient(145deg,rgba(12,24,35,.76),rgba(5,12,20,.78))!important;border:1px solid var(--pomp-glass-line)!important;box-shadow:0 14px 42px rgba(0,0,0,.22),inset 0 1px 0 rgba(255,255,255,.055)!important;backdrop-filter:blur(17px)!important;-webkit-backdrop-filter:blur(17px)!important}
-#dash-box [class*="bg-white"],#dash-box [class*="bg-slate-50"],#dash-box [class*="bg-slate-100"],#dash-box [class*="bg-darkcard"],#dash-box [class*="bg-slate-800"],#account-auth-card [class*="bg-white"],#account-portal [class*="bg-white"]{background:rgba(16,30,43,.66)!important;border-color:rgba(174,201,220,.18)!important;color:#e8eef4!important}
-#dash-box [class*="text-slate-900"],#dash-box [class*="text-slate-800"],#dash-box [class*="text-slate-700"],#account-auth-card [class*="text-slate-900"],#account-portal [class*="text-slate-900"]{color:#e8eef4!important}
-#dash-box [class*="text-slate-500"],#dash-box [class*="text-slate-400"],#account-auth-card [class*="text-slate-500"],#account-portal [class*="text-slate-500"]{color:#b1bfcc!important}
-#dash-box input,#dash-box select,#dash-box textarea,#account-auth-card input,#account-portal input{background:rgba(3,10,17,.52)!important;color:#f1f5f8!important;border:1px solid rgba(182,207,225,.25)!important}
-#dash-box input::placeholder,#account-auth-card input::placeholder,#account-portal input::placeholder{color:#9eafbd!important}
-#dash-box button,#account-auth-card button,#account-portal button{transition:filter .18s ease,border-color .18s ease}
-#dash-box button:hover,#account-auth-card button:hover,#account-portal button:hover{filter:brightness(1.08)}
-#dash-box .nav-item.active{color:#f0c58f!important;background:linear-gradient(90deg,rgba(226,145,67,.16),rgba(73,159,195,.06),transparent)!important;border-inline-start:3px solid #d99a58!important}
-#dash-box table{color:#e1eaf1!important}
-#dash-box th{color:#eac18b!important;background:rgba(231,162,88,.08)!important}
-#dash-box td,#dash-box hr{border-color:rgba(174,201,220,.15)!important}
-#account-auth-card,#account-portal{color:#e8eef4!important}
-#account-auth-card label,#account-portal p{color:#c1ced9!important}
-#account-auth-card h3,#account-portal h3{color:#f1f5f8!important}
-@media(max-width:767px){
-#login-box{justify-content:center!important;padding:14px!important;background-image:linear-gradient(180deg,rgba(2,7,12,.28),rgba(2,7,12,.68) 34%,rgba(2,7,12,.94) 100%),url('/pomp-login-scene.webp')!important;background-position:38% center!important}
-#login-box>.relative{margin:0!important;width:min(100%,440px)!important}
-#dash-box{background-attachment:scroll!important}
-}
-@media(prefers-reduced-motion:reduce){#login-box *,#dash-box *{animation:none!important;transition:none!important}}
-</style>
+
 </head>
 <body class="min-h-screen py-6 px-4 flex flex-col items-center justify-center fade-in">
 
@@ -6446,7 +6409,45 @@ body:before{background:linear-gradient(90deg,transparent 0 38%,rgba(239,124,39,.
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}}
 
 </style>
-  </head>
+  <style id="pomp-net-cinematic-glass-v2">
+:root{--pomp-ink:#e8eef4;--pomp-muted:#b1bfcc;--pomp-amber:#eab36b;--pomp-ice:#83c9e5;--pomp-glass:rgba(7,15,23,.76);--pomp-glass-line:rgba(188,211,229,.20)}
+#login-box{isolation:isolate!important;position:relative!important;justify-content:flex-end!important;padding:clamp(14px,3.8vw,60px)!important;background-image:linear-gradient(90deg,rgba(2,7,12,.06) 0%,rgba(2,7,12,.16) 38%,rgba(2,7,12,.80) 59%,rgba(2,7,12,.94) 100%),linear-gradient(0deg,rgba(2,7,12,.26),transparent 30%,rgba(2,7,12,.12)),url('/pomp-login-scene.webp')!important;background-size:cover!important;background-position:center!important;background-repeat:no-repeat!important}
+#login-box .pomp-visual-orb{display:none!important}
+#login-box>.relative{z-index:2!important;width:min(100%,440px)!important;margin-inline-end:1.2vw!important}
+#login-box>.relative>div.rounded-3xl,#login-box .rounded-3xl.p-8{background:linear-gradient(145deg,rgba(10,20,30,.78),rgba(4,10,17,.88))!important;border:1px solid rgba(202,221,235,.25)!important;box-shadow:0 22px 70px rgba(0,0,0,.42),inset 0 1px 0 rgba(255,255,255,.09)!important;backdrop-filter:blur(20px) saturate(115%)!important;-webkit-backdrop-filter:blur(20px) saturate(115%)!important}
+#login-box h1,#login-box h2,#login-box h3{color:#f1f5f8!important;text-shadow:0 2px 18px rgba(0,0,0,.42)}
+#login-box label,#login-box p{color:rgba(224,234,242,.88)!important}
+#login-box .login-input{background:rgba(3,10,17,.52)!important;border:1px solid rgba(182,207,225,.28)!important;color:#f1f5f8!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.035)!important}
+#login-box .login-input::placeholder{color:#9eafbd!important}
+#login-box .login-input:focus{border-color:rgba(234,179,107,.72)!important;box-shadow:0 0 0 3px rgba(234,179,107,.10),0 0 20px rgba(74,164,203,.08)!important}
+#login-box .login-btn,#account-auth-card #account-submit{background:linear-gradient(105deg,#9c4c24,#d77e37 58%,#e8b36b)!important;color:#fff!important;border:1px solid rgba(255,221,177,.40)!important;box-shadow:0 9px 28px rgba(178,93,43,.22),inset 0 1px 0 rgba(255,255,255,.20)!important}
+#login-box #err-msg{background:rgba(105,35,34,.28)!important;border-color:rgba(235,143,134,.30)!important;color:#f3c0b9!important}
+#dash-box{background-image:linear-gradient(110deg,rgba(3,8,14,.78),rgba(4,10,17,.90)),url('/pomp-login-scene.webp')!important;background-size:cover!important;background-position:center!important;background-attachment:fixed!important;color:var(--pomp-ink)!important}
+#dash-box aside{background:rgba(5,13,21,.78)!important;border-color:var(--pomp-glass-line)!important;backdrop-filter:blur(22px)!important;-webkit-backdrop-filter:blur(22px)!important}
+#dash-box main,#dash-box .main-content,#dash-box .content-area{background:transparent!important}
+#dash-box .card,#dash-box [data-accordion],#dash-box .rounded-2xl,#dash-box .rounded-3xl,#account-auth-card,#account-portal{background:linear-gradient(145deg,rgba(12,24,35,.76),rgba(5,12,20,.78))!important;border:1px solid var(--pomp-glass-line)!important;box-shadow:0 14px 42px rgba(0,0,0,.22),inset 0 1px 0 rgba(255,255,255,.055)!important;backdrop-filter:blur(17px)!important;-webkit-backdrop-filter:blur(17px)!important}
+#dash-box [class*="bg-white"],#dash-box [class*="bg-slate-50"],#dash-box [class*="bg-slate-100"],#dash-box [class*="bg-darkcard"],#dash-box [class*="bg-slate-800"],#account-auth-card [class*="bg-white"],#account-portal [class*="bg-white"]{background:rgba(16,30,43,.66)!important;border-color:rgba(174,201,220,.18)!important;color:#e8eef4!important}
+#dash-box [class*="text-slate-900"],#dash-box [class*="text-slate-800"],#dash-box [class*="text-slate-700"],#account-auth-card [class*="text-slate-900"],#account-portal [class*="text-slate-900"]{color:#e8eef4!important}
+#dash-box [class*="text-slate-500"],#dash-box [class*="text-slate-400"],#account-auth-card [class*="text-slate-500"],#account-portal [class*="text-slate-500"]{color:#b1bfcc!important}
+#dash-box input,#dash-box select,#dash-box textarea,#account-auth-card input,#account-portal input{background:rgba(3,10,17,.52)!important;color:#f1f5f8!important;border:1px solid rgba(182,207,225,.25)!important}
+#dash-box input::placeholder,#account-auth-card input::placeholder,#account-portal input::placeholder{color:#9eafbd!important}
+#dash-box button,#account-auth-card button,#account-portal button{transition:filter .18s ease,border-color .18s ease}
+#dash-box button:hover,#account-auth-card button:hover,#account-portal button:hover{filter:brightness(1.08)}
+#dash-box .nav-item.active{color:#f0c58f!important;background:linear-gradient(90deg,rgba(226,145,67,.16),rgba(73,159,195,.06),transparent)!important;border-inline-start:3px solid #d99a58!important}
+#dash-box table{color:#e1eaf1!important}
+#dash-box th{color:#eac18b!important;background:rgba(231,162,88,.08)!important}
+#dash-box td,#dash-box hr{border-color:rgba(174,201,220,.15)!important}
+#account-auth-card,#account-portal{color:#e8eef4!important}
+#account-auth-card label,#account-portal p{color:#c1ced9!important}
+#account-auth-card h3,#account-portal h3{color:#f1f5f8!important}
+@media(max-width:767px){
+#login-box{justify-content:center!important;padding:14px!important;background-image:linear-gradient(180deg,rgba(2,7,12,.28),rgba(2,7,12,.68) 34%,rgba(2,7,12,.94) 100%),url('/pomp-login-scene.webp')!important;background-position:38% center!important}
+#login-box>.relative{margin:0!important;width:min(100%,440px)!important}
+#dash-box{background-attachment:scroll!important}
+}
+@media(prefers-reduced-motion:reduce){#login-box *,#dash-box *{animation:none!important;transition:none!important}}
+</style>
+</head>
   <body class="text-slate-800 dark:text-slate-200 h-[100dvh] flex flex-col md:flex-row overflow-hidden selection:bg-primary selection:text-white transition-colors duration-300 bg-slate-50 dark:bg-darkbg">
 
       <!-- Global Controls -->
