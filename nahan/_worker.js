@@ -141,22 +141,21 @@ async function flushTrafficDeltas(env) {
         if (pendingUsageDeltas.size > 0) return flushTrafficDeltas(env);
         return;
     }
-    const snapshot = Array.from(pendingUsageDeltas.entries());
+    const snapshot = Array.from(pendingUsageDeltas.entries()).sort((a, b) => a[1].day.localeCompare(b[1].day));
     if (!snapshot.length) return;
-    for (const [id] of snapshot) pendingUsageDeltas.delete(id);
-    const statements = snapshot.map(([id, delta]) => env.IOT_DB.prepare(
+    for (const [key] of snapshot) pendingUsageDeltas.delete(key);
+    const statements = snapshot.map(([key, delta]) => env.IOT_DB.prepare(
         "INSERT INTO traffic_usage (user_id, total_bytes, daily_bytes, usage_date) VALUES (?, ?, ?, ?) " +
         "ON CONFLICT(user_id) DO UPDATE SET " +
         "total_bytes = traffic_usage.total_bytes + excluded.total_bytes, " +
         "daily_bytes = CASE WHEN traffic_usage.usage_date = excluded.usage_date THEN traffic_usage.daily_bytes + excluded.daily_bytes ELSE excluded.daily_bytes END, " +
         "usage_date = excluded.usage_date"
-    ).bind(id, delta.bytes, delta.bytes, delta.day));
+    ).bind(delta.userId, delta.bytes, delta.bytes, delta.day));
     usageDeltaFlushPromise = env.IOT_DB.batch(statements).catch(error => {
-        for (const [id, delta] of snapshot) {
-            const pending = pendingUsageDeltas.get(id) || { bytes: 0, day: delta.day };
+        for (const [key, delta] of snapshot) {
+            const pending = pendingUsageDeltas.get(key) || { userId: delta.userId, bytes: 0, day: delta.day };
             pending.bytes += delta.bytes;
-            pending.day = delta.day;
-            pendingUsageDeltas.set(id, pending);
+            pendingUsageDeltas.set(key, pending);
         }
         throw error;
     }).finally(() => { usageDeltaFlushPromise = null; });
@@ -180,7 +179,7 @@ async function loadTrafficUsage(env) {
 async function resetTrafficUsage(env, uuid) {
     if (!env || !env.IOT_DB) return;
     await flushTrafficDeltas(env);
-    pendingUsageDeltas.delete(uuid);
+    for (const [key, delta] of pendingUsageDeltas.entries()) if (delta.userId === uuid) pendingUsageDeltas.delete(key);
     const today = new Date().toISOString().split('T')[0];
     await env.IOT_DB.prepare("INSERT INTO traffic_usage (user_id, total_bytes, daily_bytes, usage_date) VALUES (?, 0, 0, ?) ON CONFLICT(user_id) DO UPDATE SET total_bytes = 0, daily_bytes = 0, usage_date = excluded.usage_date").bind(uuid, today).run();
 }
@@ -332,10 +331,10 @@ function trackUsage(uuid, bytes, env, ctx) {
     else {
         usage.bytesTotal += transferred;
         usage.bytesDaily += transferred;
-        const pending = pendingUsageDeltas.get(uuid) || { bytes: 0, day: today };
+        const deltaKey = uuid + '|' + today;
+        const pending = pendingUsageDeltas.get(deltaKey) || { userId: uuid, bytes: 0, day: today };
         pending.bytes += transferred;
-        pending.day = today;
-        pendingUsageDeltas.set(uuid, pending);
+        pendingUsageDeltas.set(deltaKey, pending);
         const flushNow = Date.now();
         if (env && env.IOT_DB && flushNow - lastUsageDeltaFlush >= 5000 && !usageDeltaFlushPromise) {
             lastUsageDeltaFlush = flushNow;
