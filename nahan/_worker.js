@@ -6,7 +6,7 @@ import { connect } from "cloudflare:sockets";
  * Handles real-time binary streams from remote sensor nodes.
  */
 
-const CURRENT_VERSION = "2.9.4";
+const CURRENT_VERSION = "2.9.5";
 
 const getAlpha = () => String.fromCharCode(118, 108, 101, 115, 115);
 const getBeta = () => String.fromCharCode(116, 114, 111, 106, 97, 110);
@@ -85,7 +85,7 @@ let lastSysUsageSync = 0;
 const trafficPersistPending = new Map();
 const trafficPersistLast = new Map();
 const trafficPersistInFlight = new Map();
-let d1InitPromise = null;
+
 
 const CACHE_TTL_CONFIG = 10000;
 const CACHE_TTL_USAGE = 10000;
@@ -129,16 +129,10 @@ async function deployWorkerToCloudflare(accountId, apiToken, workerName, code) {
 async function d1Init(env) {
     const db = env?.IOT_DB;
     if (!db) return;
-    if (!d1InitPromise) {
-        d1InitPromise = (async () => {
-            await db.prepare("CREATE TABLE IF NOT EXISTS kv_store (key TEXT PRIMARY KEY, value TEXT)").run();
-            await db.prepare("CREATE TABLE IF NOT EXISTS traffic_usage (user_id TEXT PRIMARY KEY, total_bytes INTEGER NOT NULL DEFAULT 0, daily_bytes INTEGER NOT NULL DEFAULT 0, day_key TEXT NOT NULL)").run();
-        })().catch(error => {
-            d1InitPromise = null;
-            throw error;
-        });
-    }
-    await d1InitPromise;
+    // D1 operations are request-scoped in Workers. Do not retain a D1-backed
+    // promise or binding in module-global state across requests.
+    await db.prepare("CREATE TABLE IF NOT EXISTS kv_store (key TEXT PRIMARY KEY, value TEXT)").run();
+    await db.prepare("CREATE TABLE IF NOT EXISTS traffic_usage (user_id TEXT PRIMARY KEY, total_bytes INTEGER NOT NULL DEFAULT 0, daily_bytes INTEGER NOT NULL DEFAULT 0, day_key TEXT NOT NULL)").run();
 }
 
 async function flushTrafficUsage(env, uuid) {
@@ -450,7 +444,7 @@ export default {
                     ok: d1Reachable && trafficUsageTableReady,
                     service: "POMP NET MOHAMMAD",
                     version: CURRENT_VERSION,
-                    build: "pompnet-byte-meter-d1-20261217-r3",
+                    build: "pompnet-byte-meter-d1-20261217-r4",
                     d1: { configured: Boolean(env.IOT_DB), reachable: d1Reachable },
                     trafficUsage: { tableReady: trafficUsageTableReady },
                     adminSecretConfigured: Boolean(env.POMP_ADMIN_KEY)
@@ -672,7 +666,16 @@ export default {
 
             return new Response(null, { status: 404 });
         } catch (err) {
-            return new Response(null, { status: 404 });
+            console.error("POMP_NET_WORKER_REQUEST_FAILED", err?.stack || err?.message || String(err));
+            return new Response(JSON.stringify({
+                ok: false,
+                service: "POMP NET MOHAMMAD",
+                error: "WORKER_REQUEST_FAILED",
+                detail: String(err?.message || err || "Unknown runtime error").slice(0, 500)
+            }), {
+                status: 500,
+                headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }
+            });
         }
     },
 };
