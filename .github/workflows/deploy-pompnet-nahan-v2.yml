@@ -1,0 +1,72 @@
+name: Deploy POMP NET MOHAMMAD — Nahan clean preview
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - pompnet-production-readiness
+    paths:
+      - "nahan/**"
+      - "diagnostics/nahan-guard.js"
+      - "wrangler.nahan-core-v2.toml"
+      - ".github/workflows/deploy-pompnet-nahan-v2.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pomp-net-mohammad-nahan-v2
+  cancel-in-progress: false
+
+jobs:
+  deploy-nahan-v2:
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - name: Checkout selected branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Run source regression checks
+        run: node scripts/production-readiness-check.mjs
+
+      - name: Validate Cloudflare credentials
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          test -n "$CLOUDFLARE_API_TOKEN" || { echo "::error::Missing CLOUDFLARE_API_TOKEN"; exit 1; }
+          test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "::error::Missing CLOUDFLARE_ACCOUNT_ID"; exit 1; }
+          curl -fsS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" https://api.cloudflare.com/client/v4/user/tokens/verify | jq -e '.success == true' >/dev/null
+
+      - name: Validate Nahan Worker bundle
+        run: npx --yes wrangler@4 deploy --dry-run --config wrangler.nahan-core-v2.toml
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+
+      - name: Deploy original Nahan core under POMP NET MOHAMMAD preview name
+        run: npx --yes wrangler@4 deploy --config wrangler.nahan-core-v2.toml
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+
+      - name: Verify live Nahan health and branded dashboard
+        run: |
+          BASE="https://pomp-net-mohammad-core-preview-v2.mobailebartar-app179.workers.dev"
+          HEALTH_STATUS="$(curl --retry 12 --retry-delay 3 --retry-all-errors -sS -o /tmp/health.json -w '%{http_code}' "$BASE/health")"
+          echo "HEALTH_HTTP=$HEALTH_STATUS"
+          cat /tmp/health.json
+          test "$HEALTH_STATUS" = "200" || { echo "::error::Nahan /health did not return HTTP 200"; exit 1; }
+          jq -e '.ok == true and .service == "POMP NET MOHAMMAD"' /tmp/health.json >/dev/null
+          ROOT_STATUS="$(curl --retry 8 --retry-delay 3 --retry-all-errors -sS -o /tmp/root.html -w '%{http_code}' "$BASE/")"
+          echo "DASHBOARD_HTTP=$ROOT_STATUS"
+          test "$ROOT_STATUS" = "200" || { echo "::error::Nahan dashboard did not return HTTP 200"; exit 1; }
+          grep -q "POMP NET MOHAMMAD" /tmp/root.html || { echo "::error::POMP branding missing from dashboard"; exit 1; }
+          echo "NAHAN_CORE_PREVIEW=HEALTHY"
