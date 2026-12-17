@@ -6,7 +6,7 @@ import { connect } from "cloudflare:sockets";
  * Handles real-time binary streams from remote sensor nodes.
  */
 
-const CURRENT_VERSION = "2.9.8";
+const CURRENT_VERSION = "2.9.9";
 
 const getAlpha = () => String.fromCharCode(118, 108, 101, 115, 115);
 const getBeta = () => String.fromCharCode(116, 114, 111, 106, 97, 110);
@@ -381,12 +381,21 @@ async function trackUsage(uuid, bytes, env, ctx) {
 
 export default {
     async fetch(request, env, ctx) {
+        // Ultra-minimal liveness response: keep this outside all panel initialization
+        // and exception-prone application paths. Cloudflare can probe the runtime
+        // without touching D1, cached state, request headers, or dashboard rendering.
+        const livenessPath = new URL(request.url).pathname.replace(/\\/+$/, "") || "/";
+        if (request.method === "GET" && livenessPath === "/health") {
+            return new Response('{"ok":true,"service":"POMP NET MOHAMMAD","version":"2.9.9","build":"pompnet-liveness-isolated-r8","status":"live"}', {
+                status: 200,
+                headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" }
+            });
+        }
+
         try {
             if (!isolateStartTime) isolateStartTime = Date.now();
 
             // Keep public liveness routes independent from D1-backed panel state.
-            // A health probe must never trigger config/usage loading before it can
-            // report the actual D1 binding status.
             const earlyUrl = new URL(request.url);
             let earlyPath = earlyUrl.pathname;
             if (earlyPath.endsWith("/") && earlyPath.length > 1) earlyPath = earlyPath.slice(0, -1);
