@@ -342,6 +342,35 @@ export default {
             const isApiKeysRoute = reqPath === routes.apiKeys || reqPath.endsWith('/api/keys');
             const isAuthorizedRoute = reqPath === routes.data || reqPath === routes.dash || reqPath === routes.auth || reqPath === routes.sync || reqPath === routes.tg || reqPath === routes.syncPanel || reqPath === routes.logs || isSyncRoute || isUsersRoute || isStatsRoute || isUpdateRoute || isApiKeysRoute;
 
+            // Serve the actual POMP NET MOHAMMAD panel at the Worker root.
+            // Do not expose the upstream camouflage/maintenance host as the homepage.
+            if (!isTelemetryStream && reqPath === "/") {
+                return Response.redirect(new URL(routes.dash, url).toString(), 302);
+            }
+
+            // Public health check: verify that the bound D1 database is reachable.
+            if (!isTelemetryStream && reqPath === "/health") {
+                let d1Reachable = false;
+                try {
+                    if (env.IOT_DB) {
+                        const row = await env.IOT_DB.prepare("SELECT 1 AS ok").first();
+                        d1Reachable = Number(row?.ok) === 1;
+                    }
+                } catch (healthError) {
+                    d1Reachable = false;
+                }
+                const health = {
+                    ok: d1Reachable,
+                    service: "POMP NET MOHAMMAD Nahan Worker",
+                    version: CURRENT_VERSION,
+                    d1: { configured: Boolean(env.IOT_DB), reachable: d1Reachable }
+                };
+                return new Response(JSON.stringify(health), {
+                    status: d1Reachable ? 200 : 503,
+                    headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }
+                });
+            }
+
             if (!isTelemetryStream && !isAuthorizedRoute) {
                 return serveMaintenancePage(request, url);
             }
