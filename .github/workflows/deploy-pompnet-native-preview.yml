@@ -89,7 +89,7 @@ jobs:
 
       - name: Capture real Nahan module response and exception
         run: |
-          STATUS="$(curl --retry 8 --retry-delay 3 --retry-all-errors -sS -o /tmp/pompnet-nahan-import.json -w '%{http_code}' https://pomp-net-mohammad-nahan-import-test.mobailebartar-app179.workers.dev/health)"
+          STATUS="$(curl --retry 30 --retry-delay 4 --retry-all-errors -sS -o /tmp/pompnet-nahan-import.json -w '%{http_code}' https://pomp-net-mohammad-nahan-import-test.mobailebartar-app179.workers.dev/health)"
           BODY="$(cat /tmp/pompnet-nahan-import.json)"
           echo "NAHAN_IMPORT_HTTP_STATUS=$STATUS"
           echo "--- REAL NAHAN MODULE RESULT ---"
