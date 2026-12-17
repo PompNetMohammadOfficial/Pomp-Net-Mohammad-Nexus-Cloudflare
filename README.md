@@ -1,105 +1,70 @@
 <div align="center">
 
-<img src="https://capsule-render.vercel.app/api?type=waving&color=0:08090b,55:30343b,100:ff234b&height=210&section=header&text=POMP%20NET%20MOHAMMAD&fontSize=38&fontColor=ffffff&fontAlignY=38&desc=EDGE%20GATEWAY%20%7C%20PRIVATE%20PANEL&descAlignY=62&descSize=15" alt="POMP NET MOHAMMAD" width="100%" />
+<img src="https://capsule-render.vercel.app/api?type=waving&color=0:08090b,55:30343b,100:ff234b&height=210&section=header&text=POMP%20NET%20MOHAMMAD&fontSize=38&fontColor=ffffff&fontAlignY=38&desc=PRIVATE%20EDGE%20CONTROL%20PANEL&descAlignY=62&descSize=15" alt="POMP NET MOHAMMAD" width="100%" />
 
-**پنل مدیریت و درگاه Edge با برند اختصاصی POMP NET MOHAMMAD**
+**پنل مدیریتی اختصاصی POMP NET MOHAMMAD**
 
-[ورود به پنل آنلاین](https://pomp-net-mohammad-nahan.mobailebartar-app179.workers.dev) · [گزارش انتشار](https://github.com/PompNetMohammadOfficial/Pomp-Net-Mohammad-Nexus-Cloudflare/actions) · [کانال و پشتیبانی تلگرام](https://t.me/NovaTunneli)
+[ورود به پنل زنده](https://pomp-net-mohammad-nahan.mobailebartar-app179.workers.dev/) · [گزارش انتشارها](https://github.com/PompNetMohammadOfficial/Pomp-Net-Mohammad-Nexus-Cloudflare/actions) · [پشتیبانی تلگرام](https://t.me/NovaTunneli)
 
 </div>
 
 ---
 
-## وضعیت واقعی پروژه
+## وضعیت عملیاتی فعلی
 
-> وضعیت این مخزن را از «انتشار Worker» جدا از «اتصال به سرویس‌های مبدأ» گزارش می‌کنیم. موفقیت Build یا پاسخ `/health` به‌تنهایی اتصال VPN یا PasarGuard را ثابت نمی‌کند.
-
-| مورد | وضعیت قابل ادعا |
+| بخش | وضعیت |
 |---|---|
-| رابط کاربری اختصاصی POMP NET MOHAMMAD | در مخزن موجود؛ پوستهٔ شیشه‌ای تیره با تأکید زرشکی/طلایی در Worker اعمال شده است |
-| Cloudflare Worker و مسیر عمومی `/health` | انتشار شمارهٔ ۳۲ موفق؛ `/health` پس از این انتشار هنوز دوباره تست زنده نشده است |
-| احراز هویت پنل Worker | پیاده‌سازی شده؛ تست ورود کامل باید جداگانه انجام شود |
-| API خواندنی PasarGuard | مسیرهای سلامت، کاربران، نودها، Inbounds و منابع پیاده‌سازی شده؛ اتصال زنده هنوز به‌علت خطای شبکهٔ مبدأ تأیید نشده است |
-| مدیریت کاربران PasarGuard | فرم ساخت کاربر با تنظیمات پیش‌فرض خود PasarGuard، ویرایش وضعیت/حجم/انقضا، حذف و صفرکردن مصرف به کد پنل اضافه شده؛ عملیات زنده هنوز به‌علت عدم دسترسی شبکهٔ مبدأ تست نشده‌اند |
-| لینک اشتراک PasarGuard | پراکسی `/pg-sub/{token}` پیاده‌سازی شده؛ تست آخر در انتشار ۱۱۸ با HTTP 521 شکست خورد، پس دسترسی به مبدأ و اتصال V2RayNG تأیید نشده است |
-| ویرایش حجم و انقضا در رابط کاربری | کنترل ویرایش سقف حجم و تاریخ انقضا اضافه شده؛ ثبت واقعی آن تا رفع دسترسی شبکه و تست با API Key معتبر تأیید نشده است |
-| نمایش نودها، Inbounds و گروه‌های PasarGuard | واکشی مستقیم API و نمایش پاسخ واقعی اضافه شده؛ عملیات ساخت/ویرایش/حذف این منابع در رابط POMP هنوز پیاده‌سازی نشده است |
-| شمارش مصرف واقعی از ترافیک کلاینت‌ها | فقط در صورتی قابل اتکاست که همان مسیر ترافیک واقعاً از موتور ثبت‌کننده عبور کند؛ آمار Worker نباید به‌جای آمار PasarGuard معرفی شود |
-| اجرای Xray روی Cloudflare Worker | وجود ندارد؛ endpoint تولید JSON ساختگی Xray غیرفعال و پاسخ 501 شفاف جایگزین شد |
-| Nahan و Failover خودکار | راه‌اندازی نشده؛ Worker مستقل Nahan، ذخیره‌سازی D1 و همگام‌سازی هویت کاربران لازم است |
-| واردکردن کد Genix/SuperJinX | انجام نشده؛ بدون مجوز بازبرندسازی قابل استناد، کد دارای محدودیت مجوز وارد نشده است |
+| رابط React فارسی و راست‌چین | در Worker به‌صورت asset منتشر می‌شود؛ build موفق |
+| پوستهٔ موبایل و طراحی اختصاصی | در src/index.css و کامپوننت‌های React ثبت شده |
+| Worker production | اجرای GitHub Actions شمارهٔ ۳۶ موفق |
+| D1 پایدار | binding با نام POMPNET_DB؛ تست زندهٔ SELECT 1 موفق |
+| صفحهٔ اصلی | پاسخ HTML و برند POMP NET MOHAMMAD در smoke test تأیید شد |
+| API وضعیت ورود | پاسخ /api/auth/status در smoke test تأیید شد |
+| ورود مدیر | راه‌اندازی اولیه در اولین ورود؛ باید نام کاربری و رمز قوی خودت را ثبت کنی |
+| PasarGuard API | نشانی پایه تنظیم شده؛ کلید API هنوز به‌عنوان Worker Secret ثبت نشده |
+| دریافت کاربران و مدیریت کاربران PasarGuard | کد API و رابط موجود؛ تا ثبت Secret و تست با سرور واقعی تأیید عملیاتی نشده |
+| لینک اشتراک PasarGuard | مسیر امن /pg-sub/{token} پیاده‌سازی شده؛ تست با توکن واقعی هنوز انجام نشده |
+| اتصال V2RayNG | تا تست یک کاربر و اشتراک واقعی روی گوشی تأیید نشده |
+| اجرای Xray داخل Worker | وجود ندارد؛ Worker جایگزین Xray روی VPS نیست و نباید آمار یا اتصال ساختگی نمایش دهد |
 
-## اصلاحات اخیر کد
+## معماری انتشار
 
-- فرم ساخت کاربر مستقیماً به `POST /api/user` در PasarGuard متصل شده و از `proxy_settings: {}` برای واگذاری تولید شناسه‌ها و تنظیمات پروتکل به خود PasarGuard استفاده می‌کند.
-- صفحهٔ نودها، Inboundها و گروه‌ها اطلاعات را از API واقعی می‌خواند؛ این بخش فعلاً فقط خواندنی است.
-- دکمهٔ افزودن نود از نتایج اسکن HTTP حذف شد؛ اسکن HTTP فقط دسترسی به میزبان را می‌سنجد و نود Xray نمی‌سازد.
-- endpoint قبلی `/api/xray/config` که JSON محلی را شبیه کانفیگ Core نشان می‌داد، اکنون با HTTP 501 و توضیح روشن غیرفعال شده است.
-- انتشارهای production در GitHub Actions اکنون با یک گروه concurrency اجرا می‌شوند تا نسخه‌های قدیمی‌تر هم‌زمان روی Worker منتشر نشوند.
+- رابط کاربری از src/ با Vite ساخته می‌شود.
+- Worker اصلی production: worker/index.ts.
+- فایل‌های خروجی رابط از dist/ با binding ASSETS ارائه می‌شوند.
+- پایگاه دادهٔ D1 با binding POMPNET_DB به Worker وصل است.
+- تنظیمات انتشار: wrangler.nahan.toml و wrangler.toml.
+- فایل قدیمی nahan/_worker.js دیگر entrypoint انتشار production نیست.
+- GitHub Actions قبل از deploy، build و dry-run را اجرا می‌کند و بعد از deploy سلامت D1، API وضعیت ورود و صفحهٔ اصلی را از URL عمومی بررسی می‌کند.
 
-## آخرین نتیجهٔ انتشار و طراحی
+## راه‌اندازی امن مدیر
 
-در GitHub Actions، اجرای شمارهٔ **۳۲** با commit `a652217eb220a7d3f5e27d699181a9065ab328f9` موفق شد. گزارش Wrangler تأیید می‌کند Worker با نام `pomp-net-mohammad-nahan` منتشر شده و D1 با binding برابر `IOT_DB` به فرایند deploy معرفی شده است. شناسهٔ نسخهٔ منتشرشده: `eb502feb-e669-46d0-9b41-e860901b0e33`.
+در اولین بازدید از پنل، صفحهٔ راه‌اندازی اولیه نمایش داده می‌شود. نام کاربری اختصاصی و رمز عبور قوی بساز؛ رمز را در گفت‌وگو یا GitHub قرار نده. رمز پیش‌فرض عمومی برای پنل تعریف نشده است.
 
-پوستهٔ بصری داشبورد Worker به سبک شیشه‌ای تیره با جزئیات زرشکی/قرمز و طلایی، کارت‌های شفاف، ورودی‌های هماهنگ و حالت موبایل به‌روزرسانی و در اجرای ۳۲ منتشر شد. این تغییر صرفاً CSS است و handlerها و مسیرهای API را عمداً دست‌کاری نمی‌کند. فایل‌های رابط GitHub (`src/index.css` و `index.html`) و README نیز با هویت بصری و نشانی جدید هماهنگ شده‌اند؛ این تغییرات در branch `pompnet-nahan-jinx-final` ثبت شده‌اند.
+## تکمیل اتصال PasarGuard
 
-موفقیت deploy به‌تنهایی سلامت زندهٔ `/health`، ورود مدیر، ساخت اشتراک یا اتصال واقعی PasarGuard و V2RayNG را اثبات نمی‌کند؛ این موارد باید جداگانه تست شوند.
+Worker برای اتصال به PasarGuard این متغیرها را استفاده می‌کند:
 
-## اتصال امن PasarGuard
+- PASARGUARD_BASE_URL: در تنظیمات انتشار روی https://mohammadpompnetpanel.paroond.ir قرار گرفته است.
+- PASARGUARD_API_KEY: باید در Cloudflare به‌عنوان Worker Secret ثبت شود؛ این مقدار نباید داخل فایل‌های مخزن قرار گیرد.
 
-1. کلید API قدیمیِ افشاشده را در PasarGuard باطل کنید.
-2. یک API Key تازه با حداقل مجوزهای لازم بسازید.
-3. مقدار کلید را فقط در Cloudflare Worker Secret با نام دقیق `PASARGUARD_API_KEY` ذخیره کنید؛ مقدار کلید را در GitHub، کد، README یا گفت‌وگو قرار ندهید.
-4. مقدار `PASARGUARD_BASE_URL` باید به آدرس HTTPS قابل‌دسترسی از Cloudflare اشاره کند. پورت سفارشی 8000 تنها وقتی قابل دسترسی است که مسیر DNS/شبکه اجازهٔ آن را بدهد.
-5. پس از انتشار، در تنظیمات پنل «تست اتصال» را اجرا کنید، سپس فهرست کاربران را تازه‌سازی کنید.
-6. برای تأیید اشتراک، لینک واقعی یک کاربر را در V2RayNG وارد و اتصال و مصرف را از خود PasarGuard بررسی کنید.
+در Cloudflare:
+1. Workers & Pages را باز کن.
+2. Worker با نام pomp-net-mohammad-nahan را انتخاب کن.
+3. Settings → Variables and Secrets را باز کن.
+4. در بخش Secrets یک Secret با نام دقیق PASARGUARD_API_KEY بساز و API Key صادرشده از PasarGuard را همان‌جا وارد کن.
+5. Worker را Deploy کن.
 
-مسیرهای مدیریتی Worker فقط از API احراز‌شدهٔ PasarGuard عبور می‌کنند و API Key را به مرورگر ارسال نمی‌کنند. این مسیرها تا زمان آزمایش با کلید واقعی و سرور قابل‌دسترسی، «پیاده‌سازی‌شده اما تأییدنشده» محسوب می‌شوند.
+بعد از ثبت Secret، وارد پنل شو و بخش کاربران یا نودها را تازه‌سازی کن. پاسخ موفق API، ایجاد کاربر و لینک /pg-sub/ باید جداگانه تست شوند. اگر اتصال شبکهٔ سرور از HTTPS عمومی به پورت داخلی 8000 محدود باشد، Nginx باید درخواست‌های /api/ و /sub/ را روی پورت 443 به سرویس محلی PasarGuard هدایت کند؛ تا آن زمان اتصال واقعی را موفق اعلام نمی‌کنیم.
 
-## امکانات موجود در کد پروژه
+## آدرس‌ها
 
-- پنل فارسی و راست‌چین با برند POMP NET MOHAMMAD
-- مدیریت کاربران و تنظیمات اشتراک در ذخیره‌ساز متصل به Worker
-- ساخت لینک‌های اشتراک VLESS و Trojan و خروجی‌های سازگار با چند قالب کلاینت
-- مسیر WebSocket در Worker و کد درگاه مبتنی بر Cloudflare Sockets
-- تنظیمات Kill Switch و وضعیت فعال/غیرفعال درگاه
-- بخش‌های ارتباط با ما، حمایت از پروژه و اطلاعیه‌ها
-- تنظیمات ربات تلگرام؛ فعال‌سازی واقعی نیازمند توکن معتبر و پیکربندی امن است
-
-وجود کد یا ساخته‌شدن لینک به‌تنهایی به معنی تأیید اتصال موفق VPN نیست. ورودی‌های Edge پیش‌فرض نیز نود فیزیکی VPS یا Xray مستقل نیستند.
-
-## معماری
-
-```text
-v2rayNG / Hiddify / Clash / sing-box
-                |
-                v
-       Cloudflare Worker
-          |          |
-          v          v
-   WebSocket Edge   API / Panel
-          |          |
-          +----+-----+
-               |
-          Cloudflare KV
-       (و D1 در صورت اتصال)
-```
-
-## انتشار
-
-مخزن با GitHub Actions منتشر می‌شود. برای انتشار خودکار، Secretهای `CLOUDFLARE_API_TOKEN` و `CLOUDFLARE_ACCOUNT_ID` باید فقط در تنظیمات امن GitHub Actions نگهداری شوند؛ مقدار آن‌ها را در کد، README یا گفت‌وگو قرار ندهید.
-
-## لینک‌های رسمی
-
-- تلگرام: [@NovaTunneli](https://t.me/NovaTunneli)
-- اینستاگرام: [mohammad_panel_pomp_net](https://instagram.com/mohammad_panel_pomp_net)
-- یوتیوب: [pompnetmohammad_m](https://youtube.com/@pompnetmohammad_m)
-- مخزن: [Pomp-Net-Mohammad-Nexus-Cloudflare](https://github.com/PompNetMohammadOfficial/Pomp-Net-Mohammad-Nexus-Cloudflare)
+- پنل زنده: https://pomp-net-mohammad-nahan.mobailebartar-app179.workers.dev/
+- Health: https://pomp-net-mohammad-nahan.mobailebartar-app179.workers.dev/health
+- مخزن: https://github.com/PompNetMohammadOfficial/Pomp-Net-Mohammad-Nexus-Cloudflare
+- شاخهٔ production: pompnet-nahan-jinx-final
+- پشتیبانی: [@NovaTunneli](https://t.me/NovaTunneli)
 
 ---
 
-<div align="center">
-
-**کدنویسی‌شده توسط تیم پمپ نت محمد**
-
-</div>
+**POMP NET MOHAMMAD**
