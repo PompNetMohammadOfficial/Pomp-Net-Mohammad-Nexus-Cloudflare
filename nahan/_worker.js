@@ -5716,6 +5716,107 @@ function getDashboardUI(hasDB) {
               display:block;text-align:center;letter-spacing:.22em;font-size:10px;font-weight:900;
               color:#fbbf24;margin:0 auto 14px;text-shadow:0 0 18px rgba(245,158,11,.35);
           }
+          /* POMP NET MOHAMMAD — cinematic glass interface inspired by the supplied artwork.
+             The existing login, dashboard and account actions remain real DOM controls. */
+          :root { --pomp-gold:#ff9d22; --pomp-fire:#ff5a16; --pomp-blue:#149ee8; --pomp-glass:rgba(5,10,18,.76); }
+          body { background:#03070d !important; }
+          #login-box {
+              justify-content:flex-end !important;
+              padding:clamp(14px,3vw,48px) clamp(14px,6.5vw,110px) !important;
+              background:
+                radial-gradient(ellipse at 18% 55%,rgba(0,142,220,.25),transparent 31%),
+                radial-gradient(ellipse at 30% 82%,rgba(255,104,16,.22),transparent 34%),
+                radial-gradient(ellipse at 12% 18%,rgba(24,73,125,.18),transparent 30%),
+                linear-gradient(110deg,#02050a 0%,#07111d 44%,#03070d 100%) !important;
+          }
+          #login-box:before {
+              content:""; position:absolute; z-index:0; pointer-events:none;
+              width:min(54vw,760px); height:min(54vw,760px); min-width:360px; min-height:360px;
+              left:clamp(-100px,3vw,65px); top:50%; transform:translateY(-50%);
+              border-radius:50%;
+              background:
+                radial-gradient(circle at 52% 43%,rgba(9,34,59,.08) 0 24%,rgba(5,13,24,.82) 48%,transparent 68%),
+                radial-gradient(circle at 42% 38%,rgba(0,177,255,.62),transparent 35%),
+                radial-gradient(circle at 64% 66%,rgba(255,106,13,.64),transparent 31%),
+                radial-gradient(circle,rgba(5,17,31,.1) 43%,rgba(15,100,150,.36) 48%,rgba(255,127,24,.62) 49%,transparent 52%);
+              border:1px solid rgba(112,192,232,.3);
+              box-shadow:inset -28px -20px 70px rgba(0,0,0,.8),0 0 90px rgba(0,130,220,.16),0 0 65px rgba(255,102,0,.13);
+              animation:pomp-globe-drift 14s ease-in-out infinite;
+          }
+          #login-box:after {
+              content:"";position:absolute;z-index:0;pointer-events:none;
+              width:min(58vw,820px);height:min(58vw,820px);left:-5vw;top:50%;
+              transform:translateY(-50%) rotate(-18deg);border-radius:50%;
+              border:2px solid rgba(255,128,35,.28);
+              box-shadow:0 0 18px rgba(255,105,20,.18),inset 0 0 22px rgba(0,155,230,.16);
+          }
+          #login-box > .relative.w-full.max-w-md {
+              z-index:2; width:min(100%,470px) !important; max-width:470px !important;
+              margin:0 0 0 auto; padding:clamp(18px,2.4vw,34px);
+              border-radius:30px;
+              background:linear-gradient(145deg,rgba(4,11,20,.88),rgba(4,8,15,.74)) !important;
+              border:1px solid rgba(191,211,228,.32);
+              box-shadow:0 28px 90px rgba(0,0,0,.58),0 0 42px rgba(255,116,22,.12),inset 0 1px 0 rgba(255,255,255,.13);
+              backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);
+              max-height:calc(100dvh - 26px);overflow-y:auto;scrollbar-width:thin;
+          }
+          #login-box .text-center h2 { font-size:clamp(25px,3vw,34px)!important;letter-spacing:.13em!important;color:#f5f7fb!important;text-shadow:0 0 24px rgba(255,129,28,.26); }
+          #login-box .text-center h2:after { content:"PASARGUARD";display:block;margin-top:5px;font-size:clamp(12px,1.3vw,16px);letter-spacing:.42em;color:#ff9b24;font-weight:800; }
+          #login-box .text-center > p { color:#b9c5d3!important; }
+          #login-box .pomp-vitals { margin-top:12px; }
+          #login-box .rounded-3xl.p-8,#login-box #account-auth-card,#login-box #account-portal {
+              background:linear-gradient(145deg,rgba(5,13,23,.91),rgba(5,9,16,.86))!important;
+              border:1px solid rgba(151,187,214,.34)!important;
+              box-shadow:0 20px 60px rgba(0,0,0,.38),inset 0 1px 0 rgba(255,255,255,.09)!important;
+              backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);
+          }
+          #login-box .login-input { background:rgba(1,8,16,.72)!important;border-color:rgba(177,197,215,.48)!important;min-height:54px!important; }
+          #login-box .login-input:focus { border-color:#ff9d22!important;box-shadow:0 0 0 3px rgba(255,157,34,.16),0 0 24px rgba(255,110,20,.12)!important; }
+          #login-box .login-btn { background:linear-gradient(100deg,#ff9b21,#ff5c12 48%,#b83b08)!important;box-shadow:0 8px 30px rgba(255,103,17,.34),inset 0 1px 0 rgba(255,255,255,.4)!important; }
+          #login-box .login-btn:hover { filter:brightness(1.12); }
+          #dash-box {
+              background:
+                radial-gradient(ellipse at 8% 12%,rgba(0,145,220,.13),transparent 28%),
+                radial-gradient(ellipse at 90% 86%,rgba(255,105,18,.12),transparent 32%),
+                linear-gradient(145deg,#03070d,#09121e 52%,#03070d)!important;
+          }
+          #dash-box aside {
+              background:linear-gradient(180deg,rgba(4,13,23,.96),rgba(5,9,16,.94))!important;
+              border-color:rgba(255,157,34,.24)!important;
+              box-shadow:10px 0 40px rgba(0,0,0,.24);
+          }
+          #dash-box .bg-white,#dash-box .dark\\:bg-darkcard,#dash-box .card-main,#dash-box .card-inner,
+          #dash-box [class*="rounded-2xl"],#dash-box [class*="rounded-xl"] {
+              border-color:rgba(145,182,211,.2)!important;
+          }
+          #dash-box .bg-white,#dash-box .dark\\:bg-darkcard {
+              background:linear-gradient(145deg,rgba(9,21,34,.88),rgba(5,12,21,.9))!important;
+              backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
+          }
+          #dash-box .nav-item { border:1px solid transparent;transition:all .22s ease; }
+          #dash-box .nav-item.active { background:linear-gradient(100deg,rgba(255,151,31,.2),rgba(7,18,30,.55))!important;color:#ffb34e!important;border-color:rgba(255,157,34,.22)!important;box-shadow:inset 3px 0 #ff941e,0 6px 20px rgba(0,0,0,.18); }
+          #dash-box button:not(.nav-item) { transition:filter .2s ease,transform .2s ease,box-shadow .2s ease; }
+          #dash-box button:not(.nav-item):hover { filter:brightness(1.12); }
+          #dash-box input,#dash-box select,#dash-box textarea {
+              background:rgba(2,9,17,.72)!important;color:#edf5fc!important;border-color:rgba(153,187,215,.28)!important;
+          }
+          #dash-box .text-primary { color:#ffad3d!important; }
+          #dash-box .border-slate-200,#dash-box .dark\\:border-darkborder { border-color:rgba(148,181,209,.2)!important; }
+          #dash-box .bg-indigo-50,#dash-box .dark\\:bg-indigo-900\\/40 { background:rgba(255,145,24,.12)!important;color:#ffb44d!important; }
+          #dash-box .bg-indigo-600,#dash-box .bg-primary { background:linear-gradient(100deg,#ff9b21,#ef6415,#a9320c)!important; }
+          @keyframes pomp-globe-drift { 0%,100%{transform:translateY(-50%) rotate(-2deg)}50%{transform:translateY(calc(-50% - 12px)) rotate(2deg)} }
+          @media(max-width:767px) {
+              #login-box { justify-content:center!important;padding:12px!important; }
+              #login-box:before { width:95vw;height:95vw;min-width:0;min-height:0;left:-32vw;top:24%;opacity:.48; }
+              #login-box:after { width:105vw;height:105vw;left:-42vw;top:25%;opacity:.4; }
+              #login-box > .relative.w-full.max-w-md { width:100%!important;max-width:460px!important;margin:auto;padding:14px;max-height:calc(100dvh - 24px); }
+              #login-box .text-center { margin-bottom:18px!important; }
+              #login-box .text-center h2 { font-size:24px!important; }
+              #login-box .pomp-vitals { margin-top:8px; }
+              #dash-box aside { display:none; }
+              #dash-box .card-main,#dash-box .card-inner { backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px); }
+          }
+          @media(prefers-reduced-motion:reduce) { #login-box:before { animation:none; } }
           @media(max-width:767px) {
               .scroll-content { padding-bottom:calc(88px + env(safe-area-inset-bottom)) !important; }
           }
