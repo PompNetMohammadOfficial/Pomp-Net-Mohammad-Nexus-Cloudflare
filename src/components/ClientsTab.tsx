@@ -143,6 +143,13 @@ export const ClientsTab: React.FC<ClientsTabProps> = ({
       setPasarGuardActionMessage('شناسهٔ گروه‌ها باید عدد صحیح مثبت و با کاما جدا شده باشد.');
       return;
     }
+    if (pgNewExpiry && !pgNewNeverExpire) {
+      const parsed = new Date(`${pgNewExpiry}T23:59:59.000Z`);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(pgNewExpiry) || Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== pgNewExpiry) {
+        setPasarGuardActionMessage('تاریخ انقضا معتبر نیست.');
+        return;
+      }
+    }
     const body: Record<string, unknown> = {
       username,
       status: 'active',
@@ -156,13 +163,6 @@ export const ClientsTab: React.FC<ClientsTabProps> = ({
     if (!pgNewUnlimited && (!Number.isFinite(Number(pgNewQuotaGb)) || Number(pgNewQuotaGb) <= 0)) {
       setPasarGuardActionMessage('حجم باید عددی بزرگ‌تر از صفر باشد یا گزینهٔ نامحدود را فعال کن.');
       return;
-    }
-    if (pgNewExpiry && !pgNewNeverExpire) {
-      const parsed = new Date(`${pgNewExpiry}T23:59:59.000Z`);
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(pgNewExpiry) || Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== pgNewExpiry) {
-        setPasarGuardActionMessage('تاریخ انقضا معتبر نیست.');
-        return;
-      }
     }
     if (!window.confirm(`کاربر واقعی «${username}» در PasarGuard ساخته شود؟`)) return;
     setPgCreating(true);
