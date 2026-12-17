@@ -602,10 +602,10 @@ function serveSubscriptionInfoPage(user, host, url, request) {
     let totalReqs = getUsageBytes(sysU);
 
     let todayDate = new Date().toISOString().split('T')[0];
-    let dailyReqs = sysU.lastDay === todayDate ? (sysU.dReqs || 0) : 0;
+    let dailyReqs = sysU.lastDay === todayDate ? getUsageBytes(sysU, true) : 0;
 
-    let limitTotal = user.limitTotalReq || 0;
-    let limitDaily = user.limitDailyReq || 0;
+    let limitTotal = getTrafficLimitBytes(user, false);
+    let limitDaily = getTrafficLimitBytes(user, true);
 
     let totalGb = formatTrafficGB(totalReqs);
     let limitTotalGb = limitTotal ? formatTrafficGB(limitTotal) : '9999';
@@ -1446,7 +1446,7 @@ async function handleUsersApi(request, env, ctx) {
                 if (u.isPaused && u.disabledReason) status = "auto-disabled";
                 else if (u.isPaused) status = "paused";
                 else if (isExpired) status = "expired";
-                return { ...u, usage: { total: usedBytes, limit: limitBytes, daily: sysU.dReqs || 0, dailyLimit: u.limitDailyReq || 0 }, status };
+                return { ...u, usage: { total: usedBytes, limit: limitBytes, daily: getUsageBytes(sysU, true), dailyLimit: getTrafficLimitBytes(u, true) }, status };
             });
             return new Response(JSON.stringify({ success: true, users: enriched, total: enriched.length }), { headers: { "Content-Type": "application/json" } });
         }
@@ -1465,7 +1465,7 @@ async function handleUsersApi(request, env, ctx) {
             else if (isExpired) status = "expired";
             const hostName = new URL(request.url).hostname;
             const subUrl = `https://${hostName}/${sysConfig.apiRoute}?sub=${encodeURIComponent(u.name)}`;
-            return new Response(JSON.stringify({ success: true, user: { ...u, usage: { total: usedBytes, limit: limitBytes, daily: sysU.dReqs || 0, dailyLimit: u.limitDailyReq || 0 }, status, subscriptionUrl: subUrl } }), { headers: { "Content-Type": "application/json" } });
+            return new Response(JSON.stringify({ success: true, user: { ...u, usage: { total: usedBytes, limit: limitBytes, daily: getUsageBytes(sysU, true), dailyLimit: getTrafficLimitBytes(u, true) }, status, subscriptionUrl: subUrl } }), { headers: { "Content-Type": "application/json" } });
         }
 
         if (method === "POST" && !userId) {
@@ -2657,14 +2657,15 @@ async function handleTelegramWebhook(request, env, hostName, ctx) {
             }
             
             const sysU = sysUsageCache?.users?.[u.id.replace(/-/g,'').toLowerCase()] || { reqs: 0, dReqs: 0, lastDay: '' };
-            const userReqs = sysU.reqs || 0;
+            const userReqs = getUsageBytes(sysU);
             const curDate = new Date().toISOString().split('T')[0];
-            const userDReqs = sysU.lastDay === curDate ? (sysU.dReqs || 0) : 0;
-            
-            const limitTotalTxt = u.limitTotalReq ? `${u.limitTotalReq}` : t("unlimited");
-            const limitDailyTxt = u.limitDailyReq ? `${u.limitDailyReq}` : t("unlimited");
-            const usedGB = (userReqs / 6000).toFixed(2);
-            const limitGB = u.limitTotalReq ? (u.limitTotalReq / 6000).toFixed(2) : t("unlimited");
+            const userDReqs = sysU.lastDay === curDate ? getUsageBytes(sysU, true) : 0;
+            const limitTotalBytes = getTrafficLimitBytes(u, false);
+            const limitDailyBytes = getTrafficLimitBytes(u, true);
+            const limitTotalTxt = limitTotalBytes ? formatTrafficGB(limitTotalBytes) + ' GB' : t("unlimited");
+            const limitDailyTxt = limitDailyBytes ? formatTrafficGB(limitDailyBytes) + ' GB' : t("unlimited");
+            const usedGB = formatTrafficGB(userReqs);
+            const limitGB = limitTotalBytes ? formatTrafficGB(limitTotalBytes) : t("unlimited");
             
             let expTxt = t("unlimited");
             let isExp = false;
@@ -2697,8 +2698,8 @@ async function handleTelegramWebhook(request, env, hostName, ctx) {
             text += `📛 **${t("name")}**: ${u.name}\n`;
             text += `🆔 **UUID**: \`${u.id}\`\n`;
             text += `🚦 **${t("lbl_status")}**: ${statusEmoji} ${statusText}\n`;
-            text += `📊 **${t("total")}**: ${usedGB} GB / ${limitGB} GB (${userReqs} reqs)\n`;
-            text += `⏱ **${t("daily")}**: ${userDReqs} / ${limitDailyTxt}\n`;
+            text += `📊 **${t("total")}**: ${usedGB} GB / ${limitGB} GB\n`;
+            text += `⏱ **${t("daily")}**: ${formatTrafficGB(userDReqs)} GB / ${limitDailyTxt}\n`;
             text += `📅 **${t("expiry")}**: ${expTxt}\n`;
             text += `⏳ **${t("days")}**: ${daysLeft}\n`;
             text += `📡 **${t("tg_u_mode")}**: ${modeTxt}\n`;
@@ -3033,8 +3034,8 @@ async function handleTelegramWebhook(request, env, hostName, ctx) {
                         users.forEach(u => {
                             const idClean = u.id.replace(/-/g, '').toLowerCase();
                             const sysU = sysUsageCache?.users?.[idClean] || { reqs: 0, dReqs: 0, lastDay: '' };
-                            totalReqs += (sysU.reqs || 0);
-                            if (sysU.lastDay === todayDate) dailyReqs += (sysU.dReqs || 0);
+                            totalReqs += getUsageBytes(sysU);
+                            if (sysU.lastDay === todayDate) dailyReqs += getUsageBytes(sysU, true);
                         });
                     }
                     let statsText = `📈 **${t("stats_title")}**\n`;
@@ -3042,8 +3043,8 @@ async function handleTelegramWebhook(request, env, hostName, ctx) {
                     statsText += `📌 **${t("current_panel")}**: ${activePanel.isLocal ? '🏠' : '🌐'} ${activePanel.name}\n`;
                     statsText += `━━━━━━━━━━━━━━━━\n`;
                     statsText += `👥 **${t("dash_total")}**: ${Array.isArray(users) ? users.length : 'N/A'}\n`;
-                    statsText += `📊 **${t("total_traffic")}**: ${(totalReqs / 6000).toFixed(2)} GB\n`;
-                    statsText += `📅 **${t("daily_traffic")}**: ${(dailyReqs / 6000).toFixed(2)} GB\n`;
+                    statsText += `📊 **${t("total_traffic")}**: ${formatTrafficGB(totalReqs)} GB\n`;
+                    statsText += `📅 **${t("daily_traffic")}**: ${formatTrafficGB(dailyReqs)} GB\n`;
                     if (!isRemotePanel) {
                         const upSeconds = Math.floor((Date.now() - isolateStartTime) / 1000);
                         const dh = Math.floor(upSeconds / 3600);
