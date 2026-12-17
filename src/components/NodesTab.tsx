@@ -94,6 +94,39 @@ export const NodesTab: React.FC<NodesTabProps> = ({
   const [xrayConfig, setXrayConfig] = useState<string>('');
   const [loadingXray, setLoadingXray] = useState(false);
   const [copiedConfig, setCopiedConfig] = useState(false);
+  const [pgNodesData, setPgNodesData] = useState<unknown>(null);
+  const [pgInboundsData, setPgInboundsData] = useState<unknown>(null);
+  const [pgLiveLoading, setPgLiveLoading] = useState(false);
+  const [pgLiveError, setPgLiveError] = useState('');
+  const loadPasarGuardTopology = async () => {
+    setPgLiveLoading(true);
+    setPgLiveError('');
+    try {
+      const headers = {Authorization: `Bearer ${authToken}`};
+      const [nodesResponse, inboundsResponse] = await Promise.all([
+        fetch('/api/integration/pasarguard/nodes', {headers, cache: 'no-store'}),
+        fetch('/api/integration/pasarguard/inbounds', {headers, cache: 'no-store'}),
+      ]);
+      const [nodesPayload, inboundsPayload] = await Promise.all([
+        nodesResponse.json().catch(() => ({})) as Promise<{data?: unknown; reason?: string; error?: string}>,
+        inboundsResponse.json().catch(() => ({})) as Promise<{data?: unknown; reason?: string; error?: string}>,
+      ]);
+      if (!nodesResponse.ok || !inboundsResponse.ok) {
+        throw new Error(nodesPayload.reason || nodesPayload.error || inboundsPayload.reason || inboundsPayload.error || `HTTP ${!nodesResponse.ok ? nodesResponse.status : inboundsResponse.status}`);
+      }
+      setPgNodesData(nodesPayload.data ?? null);
+      setPgInboundsData(inboundsPayload.data ?? null);
+    } catch (error) {
+      setPgLiveError(error instanceof Error ? error.message : 'دریافت اطلاعات واقعی PasarGuard ناموفق بود.');
+    } finally {
+      setPgLiveLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (authToken) void loadPasarGuardTopology();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [authToken]);
 
   const loadXrayConfig = async () => {
     setLoadingXray(true);
@@ -219,14 +252,35 @@ export const NodesTab: React.FC<NodesTabProps> = ({
 
   return (
     <div className="space-y-6">
-      {/* Live Clean IP Scanner */}
+      <section className="neon-panel-surface rounded-2xl border border-emerald-400/20 p-5 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="text-sm font-bold text-white">نودها و Inboundهای واقعی PasarGuard</h2>
+            <p className="mt-1 text-xs text-slate-300/70">اطلاعات زیر مستقیماً از API سرور خوانده می‌شود؛ این بخش فقط مشاهده و بررسی است و هنوز عملیات ویرایش/حذف نود یا Inbound در رابط کاربری فعال نیست.</p>
+          </div>
+          <button type="button" onClick={() => void loadPasarGuardTopology()} disabled={pgLiveLoading} className="rounded-xl bg-emerald-600/80 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">{pgLiveLoading ? 'در حال دریافت…' : 'تازه‌سازی اطلاعات زنده'}</button>
+        </div>
+        {pgLiveError && <p role="alert" className="rounded-xl border border-amber-400/20 bg-amber-500/10 p-3 text-xs text-amber-200">دریافت ناموفق: {pgLiveError}</p>}
+        <div className="grid gap-3 lg:grid-cols-2">
+          <div className="min-w-0 rounded-xl border border-white/10 bg-black/20 p-3">
+            <h3 className="mb-2 text-xs font-semibold text-emerald-200">پاسخ واقعی API نودها</h3>
+            <pre dir="ltr" className="max-h-72 overflow-auto whitespace-pre-wrap break-all text-[10px] leading-5 text-slate-200">{pgNodesData === null ? 'هنوز داده‌ای دریافت نشده است.' : JSON.stringify(pgNodesData, null, 2)}</pre>
+          </div>
+          <div className="min-w-0 rounded-xl border border-white/10 bg-black/20 p-3">
+            <h3 className="mb-2 text-xs font-semibold text-emerald-200">پاسخ واقعی API Inboundها</h3>
+            <pre dir="ltr" className="max-h-72 overflow-auto whitespace-pre-wrap break-all text-[10px] leading-5 text-slate-200">{pgInboundsData === null ? 'هنوز داده‌ای دریافت نشده است.' : JSON.stringify(pgInboundsData, null, 2)}</pre>
+          </div>
+        </div>
+      </section>
+
+      {/* HTTP reachability scan only; not a VPN/Xray node test */}
       <div className="neon-panel-surface rounded-2xl p-6 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-2.5">
             <Gauge className="w-5 h-5 text-[#ff234b]" />
             <div>
-              <h2 className="text-base font-bold text-white">{t.nodes.scannerTitle}</h2>
-              <p className="text-xs text-slate-300/70">{t.nodes.scannerSub}</p>
+              <h2 className="text-base font-bold text-white">بررسی دسترسی HTTP میزبان‌ها (نه تست نود VPN)</h2>
+              <p className="text-xs text-amber-200/80">این بررسی فقط پاسخ HTTP را می‌سنجد؛ نتیجهٔ آن نود واقعی Xray نمی‌سازد و کیفیت اتصال V2RayNG را تأیید نمی‌کند.</p>
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2.5">
@@ -238,16 +292,6 @@ export const NodesTab: React.FC<NodesTabProps> = ({
               placeholder="Custom IP / Host"
               className="px-3 py-2 rounded-xl bg-[#090512] border border-slate-500/30 text-xs font-mono text-white w-44"
             />
-            {scanResults.some((r) => r.latencyMs !== null) && (
-              <button
-                type="button"
-                disabled={addingTopThree}
-                onClick={handleAddTopThree}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600/80 hover:bg-emerald-500 text-white text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
-              >
-                + Top 3 Fastest
-              </button>
-            )}
             <button
               type="button"
               disabled={scanning}
@@ -300,24 +344,6 @@ export const NodesTab: React.FC<NodesTabProps> = ({
                       </div>
                     </div>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      onCreateNode({
-                        name: `CF-Fast-${item.host.split('.')[0]}`,
-                        address: item.host,
-                        port: 443,
-                        transport: 'ws',
-                        fingerprint: 'chrome',
-                        protocol: 'vless',
-                        tag: 'Cloudflare',
-                        tls: true,
-                      })
-                    }
-                    className="px-2.5 py-1.5 rounded-lg bg-slate-600/30 hover:bg-slate-600 text-slate-100 text-[11px] font-semibold transition-colors whitespace-nowrap shrink-0"
-                  >
-                    + {t.nodes.addFastest}
-                  </button>
                 </div>
               );
             })}
