@@ -644,7 +644,7 @@ export default {
                         }
                         
                         let usedBytes = totalReqs;
-                        let limitBytes = hasMultiUser ? getTrafficLimitBytes(targetUser) : getTrafficLimitBytes({ limitTotalReq });
+                        let limitBytes = hasMultiUser ? getTrafficLimitBytes(targetUser) : getTrafficLimitBytes(sysConfig);
                         let expireSec = expiryMs ? Math.floor(expiryMs / 1000) : 0;
                         
                         const subUserInfo = `upload=0; download=${usedBytes}; total=${limitBytes}; expire=${expireSec}`;
