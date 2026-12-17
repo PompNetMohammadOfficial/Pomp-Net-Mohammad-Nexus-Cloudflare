@@ -6,7 +6,7 @@ import { connect } from "cloudflare:sockets";
  * Handles real-time binary streams from remote sensor nodes.
  */
 
-const CURRENT_VERSION = "2.9.5";
+const CURRENT_VERSION = "2.9.6";
 
 const getAlpha = () => String.fromCharCode(118, 108, 101, 115, 115);
 const getBeta = () => String.fromCharCode(116, 114, 111, 106, 97, 110);
@@ -444,7 +444,7 @@ export default {
                     ok: d1Reachable && trafficUsageTableReady,
                     service: "POMP NET MOHAMMAD",
                     version: CURRENT_VERSION,
-                    build: "pompnet-byte-meter-d1-20261217-r4",
+                    build: "pompnet-byte-meter-d1-20261217-r5",
                     d1: { configured: Boolean(env.IOT_DB), reachable: d1Reachable },
                     trafficUsage: { tableReady: trafficUsageTableReady },
                     adminSecretConfigured: Boolean(env.POMP_ADMIN_KEY)
