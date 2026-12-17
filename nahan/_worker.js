@@ -4067,15 +4067,10 @@ function getSubscriptionStats(targetSub = null) {
     };
 }
 
-function getFakeConfigNames(targetSub = null) {
-    let stats = getSubscriptionStats(targetSub);
-    let configs = sysConfig.fakeConfigs || [
-        { name: "📊 {usage}", enabled: true },
-        { name: "📅 {expiry}", enabled: true }
-    ];
-    return configs.filter(f => f && f.enabled && f.name).map(f => {
-        return f.name.replace(/\{usage\}/g, stats.usedStr).replace(/\{expiry\}/g, stats.expiryStr);
-    });
+// Synthetic subscription entries are deliberately disabled for POMP NET MOHAMMAD.
+// Only real user profiles are emitted by subscription generators.
+function getFakeConfigNames(_targetSub = null) {
+    return [];
 }
 
 function getCleanIps(hostName, userCleanIps = null) {
@@ -6739,19 +6734,7 @@ html.dark #dash-box .rounded-2xl{scroll-margin-top:18px}
                                               <input type="text" id="cfg-name-prefix" placeholder="Core" class="w-full px-4 py-3 rounded-xl border border-slate-200 dark:border-darkborder bg-slate-50 dark:bg-slate-800 focus:border-primary outline-none text-sm">
                                           </div>
                                        </div>
-                                       <div class="border-t border-slate-100 dark:border-darkborder pt-4">
-                                          <div class="flex items-center justify-between mb-3">
-                                              <div>
-                                                  <h4 class="text-sm font-bold text-slate-600 dark:text-slate-300" data-i18n="lbl_fake_configs">Subscription Fake Entries</h4>
-                                                  <p class="text-[11px] text-slate-400 dark:text-slate-500 mt-0.5" data-i18n="desc_fake_configs">Customize info entries shown in subscription profiles. Use <code class="bg-slate-100 dark:bg-slate-800/80 px-1 py-0.5 rounded text-rose-500 font-mono">{usage}</code> and <code class="bg-slate-100 dark:bg-slate-800/80 px-1 py-0.5 rounded text-rose-500 font-mono">{expiry}</code> for dynamic values.</p>
-                                              </div>
-                                              <button onclick="addFakeConfig()" class="px-3 py-1.5 bg-primary/10 hover:bg-primary/20 text-primary border border-primary/20 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 shrink-0">
-                                                  <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6"></path></svg>
-                                                  <span data-i18n="btn_add_entry">Add Entry</span>
-                                              </button>
-                                          </div>
-                                          <div id="fake-configs-list" class="space-y-2"></div>
-                                      </div>
+                                       <!-- Synthetic subscription entries are disabled: only real user profiles are published. -->
                                   </div>
                               </div>
                           </div>
