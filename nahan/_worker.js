@@ -1,7 +1,7 @@
 import { connect } from "cloudflare:sockets";
 
 /* 
- * POMP NET MOHAMMAD — Nahan core (upstream: Drshahinka/Nahan-Panel)
+ * POMP NET MOHAMMAD — native Cloudflare gateway runtime
  * Upstream source retained with attribution; dashboard branding layer is customized separately.
  * Handles real-time binary streams from remote sensor nodes.
  */
