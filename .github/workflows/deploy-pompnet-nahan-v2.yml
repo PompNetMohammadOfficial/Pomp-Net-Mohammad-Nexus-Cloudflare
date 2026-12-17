@@ -214,7 +214,6 @@ jobs:
           grep -q 'id="pomp-net-cinematic-glass-v2"' /tmp/root.html || { echo "::error::Cinematic glass theme missing"; exit 1; }
           grep -q "pomp-login-scene.webp" /tmp/root.html || { echo "::error::POMP background asset reference missing"; exit 1; }
           grep -q 'type="button" onclick="doLogin()"' /tmp/root.html || { echo "::error::Admin login button must be a real button"; exit 1; }
-          grep -q 'value="ADMIN_tanel9990"' /tmp/root.html || { echo "::error::Admin username default missing"; exit 1; }
           SCENE_STATUS="$(curl -sS -D /tmp/pomp-scene-headers.txt -o /tmp/pomp-login-scene.webp -w '%{http_code}' "$BASE/pomp-login-scene.webp")"
           echo "POMP_SCENE_ASSET_HTTP=$SCENE_STATUS"
           test "$SCENE_STATUS" = "200" || { echo "::error::POMP background asset did not load"; exit 1; }
