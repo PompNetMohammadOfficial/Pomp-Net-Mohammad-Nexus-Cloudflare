@@ -2087,6 +2087,7 @@ async function handlePortalAccountApi(request, env, ctx) {
                         .bind(sessionHash, accountId, session.expires, now)
                 ]);
             } catch (writeError) {
+                console.error("POMP_ACCOUNT_REGISTER_WRITE_FAILED", writeError?.stack || writeError);
                 await env.IOT_DB.prepare("DELETE FROM portal_sessions WHERE account_id = ?").bind(accountId).run().catch(function(){});
                 throw writeError;
             }
@@ -2117,6 +2118,7 @@ async function handlePortalAccountApi(request, env, ctx) {
         }
         return portalJson({ success: false, error: "عملیات ناشناخته است." }, 400);
     } catch (error) {
+        console.error("POMP_ACCOUNT_API_FAILED", error?.stack || error);
         return portalJson({ success: false, error: "خطای داخلی حساب کاربری؛ دوباره تلاش کنید." }, 500);
     }
 }
