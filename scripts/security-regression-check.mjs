@@ -25,4 +25,6 @@ assert.match(worker, /CREATE TABLE IF NOT EXISTS traffic_usage/, "Byte totals mu
 assert.match(worker, /total_bytes = traffic_usage\.total_bytes \+ excluded\.total_bytes/, "Concurrent isolates must increment byte totals atomically.");
 assert.match(worker, /await loadTrafficUsage\(env\)/, "Persisted atomic totals must be reloaded into panel usage.");
 assert.match(worker, /await resetTrafficUsage\(env, uuidClean\)/, "All traffic reset paths must clear the atomic byte store.");
+assert.match(worker, /const deltaKey = uuid \+ '\|' \+ today/, "Pending usage deltas must be separated by user and UTC day.");
+assert.match(worker, /sort\(\(a, b\) => a\[1\]\.day\.localeCompare\(b\[1\]\.day\)\)/, "Date buckets must flush in chronological order.");
 console.log("Security, branding and atomic byte-metering regression checks passed.");
