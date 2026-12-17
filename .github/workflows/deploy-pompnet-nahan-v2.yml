@@ -70,4 +70,16 @@ jobs:
           echo "DASHBOARD_HTTP=$ROOT_STATUS"
           test "$ROOT_STATUS" = "200" || { echo "::error::Nahan dashboard did not return HTTP 200"; exit 1; }
           grep -q "POMP NET MOHAMMAD" /tmp/root.html || { echo "::error::POMP branding missing from dashboard"; exit 1; }
+          grep -q "ورود و ثبت‌نام کاربران" /tmp/root.html || { echo "::error::Customer register/login entry point missing"; exit 1; }
+          grep -q "account-tab-register" /tmp/root.html || { echo "::error::Customer registration form missing"; exit 1; }
+          grep -q "submitAccountAuth" /tmp/root.html || { echo "::error::Customer account submit handler missing"; exit 1; }
+          ACCOUNT_STATUS="$(curl -sS -o /tmp/account.json -w '%{http_code}' "$BASE/sync/api/account?action=me")"
+          echo "ACCOUNT_API_HTTP=$ACCOUNT_STATUS"
+          test "$ACCOUNT_STATUS" = "401" || { echo "::error::Unauthenticated account API should return HTTP 401"; cat /tmp/account.json; exit 1; }
+          jq -e '.success == false' /tmp/account.json >/dev/null
+          REGISTER_STATUS="$(curl -sS -o /tmp/register.json -w '%{http_code}' -X POST "$BASE/sync/api/account?action=register" -H "Content-Type: application/json" --data '{"username":"pomp-smoke","password":"short"}')"
+          echo "REGISTER_VALIDATION_HTTP=$REGISTER_STATUS"
+          test "$REGISTER_STATUS" = "400" || { echo "::error::Registration validation endpoint did not return HTTP 400 for invalid input"; cat /tmp/register.json; exit 1; }
+          jq -e '.success == false and (.error | length > 0)' /tmp/register.json >/dev/null
+          echo "CUSTOMER_PORTAL_ROUTE=READY"
           echo "NAHAN_CORE_PREVIEW=HEALTHY"
