@@ -80,6 +80,21 @@ jobs:
           test "$STATUS" = "200" || { echo "::error::Runtime compatibility Worker returned HTTP $STATUS"; exit 1; }
           echo "$BODY" | jq -e '.ok == true and .runtime == "module-fetch-with-sockets" and .d1BindingPresent == true and .socketImport == true' >/dev/null || { echo "::error::Runtime compatibility Worker returned unexpected payload"; exit 1; }
 
+      - name: Deploy compatibility-matched Cloudflare runtime test
+        run: npx --yes wrangler@4 deploy --config wrangler.compat-smoke.toml
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+
+      - name: Verify compatibility-matched runtime test
+        run: |
+          STATUS="$(curl --retry 5 --retry-delay 2 --retry-all-errors -sS -o /tmp/pompnet-compat.json -w '%{http_code}' https://pomp-net-mohammad-compat-test.mobailebartar-app179.workers.dev/health)"
+          BODY="$(cat /tmp/pompnet-compat.json)"
+          echo "COMPAT_HTTP_STATUS=$STATUS"
+          printf '%s\\n' "$BODY"
+          test "$STATUS" = "200" || { echo "::error::Compatibility test returned HTTP $STATUS"; exit 1; }
+          echo "$BODY" | jq -e '.ok == true and .runtime == "nahan-compat-fetch-ok" and .socketsImport == true and .d1BindingPresent == true' >/dev/null || { echo "::error::Compatibility test response did not match expected runtime"; exit 1; }
+
       - name: Validate native Nahan Worker bundle
         run: npx --yes wrangler@4 deploy --dry-run --config wrangler.nahan-core.toml
         env:
