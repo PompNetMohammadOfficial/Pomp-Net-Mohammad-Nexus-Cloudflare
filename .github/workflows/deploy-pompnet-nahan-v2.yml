@@ -270,13 +270,13 @@ jobs:
             fi
           }
           trap cleanup EXIT
-          REGISTER_STATUS="$(curl -sS -o /tmp/pomp-register.json -w '%{http_code}' -X POST "$BASE/sync/api/account?action=register" -H "Content-Type: application/json" --data "$(jq -nc --arg u "$SMOKE_USER" --arg p "$SMOKE_PASSWORD" '{username:$u,password:$p}')")"
+          REGISTER_STATUS="$(curl -sS -D /tmp/pomp-register-headers.txt -c "$COOKIE_JAR" -o /tmp/pomp-register.json -w '%{http_code}' -X POST "$BASE/sync/api/account?action=register" -H "Content-Type: application/json" --data "$(jq -nc --arg u "$SMOKE_USER" --arg p "$SMOKE_PASSWORD" '{username:$u,password:$p}')")"
           echo "REAL_REGISTER_HTTP=$REGISTER_STATUS"
           test "$REGISTER_STATUS" = "201" || { cat /tmp/pomp-register.json; exit 1; }
           jq -e '.success == true and .registered == true and .account.subscriptionStatus == "pending"' /tmp/pomp-register.json >/dev/null
-          NO_SESSION_STATUS="$(curl -sS -o /tmp/pomp-no-session.json -w '%{http_code}' "$BASE/sync/api/account?action=me")"
-          echo "REGISTER_BEFORE_LOGIN_HTTP=$NO_SESSION_STATUS"
-          test "$NO_SESSION_STATUS" = "401"
+          NO_SESSION_STATUS="$(curl -sS -b "$COOKIE_JAR" -o /tmp/pomp-no-session.json -w '%{http_code}' "$BASE/sync/api/account?action=me")"
+          echo "REGISTER_AUTO_LOGIN_SESSION_HTTP=$NO_SESSION_STATUS"
+          test "$NO_SESSION_STATUS" = "200"
           LOGIN_STATUS="$(curl -sS -D /tmp/pomp-login-headers.txt -c "$COOKIE_JAR" -o /tmp/pomp-login.json -w '%{http_code}' -X POST "$BASE/sync/api/account?action=login" -H "Content-Type: application/json" --data "$(jq -nc --arg u "$SMOKE_USER" --arg p "$SMOKE_PASSWORD" '{username:$u,password:$p}')")"
           echo "REAL_LOGIN_HTTP=$LOGIN_STATUS"
           echo "LOGIN_SET_COOKIE_HEADER=$(grep -i '^set-cookie:' /tmp/pomp-login-headers.txt | sed -E 's/(pomp_account_session=)[^;]*/\\1[REDACTED]/I' | tr -d '\\r' || true)"
