@@ -3809,10 +3809,6 @@ async function handleTelegramWebhook(request, env, hostName, ctx) {
                         ctx?.waitUntil(d1Put(env, "tg_bot_state", JSON.stringify(tgState)).catch(()=>{}));
                         await sendOrEdit(chatId, "رمز مدیر فقط از Secret با نام POMP_ADMIN_KEY در تنظیمات Cloudflare مدیریت می‌شود؛ تغییر رمز از ربات غیرفعال است.", { inline_keyboard: [[{ text: "◀️ " + t("btn_back"), callback_data: "tg_settings_menu" }]] });
                         return new Response("OK", { status: 200 });
-                        tgState[chatId] = null;
-                        ctx?.waitUntil(d1Put(env, "tg_bot_state", JSON.stringify(tgState)).catch(()=>{}));
-                        await sendOrEdit(chatId, `✅ ${t("tg_pass")}: رمز مدیر تغییر کرد. مقدار رمز در پیام نمایش داده نمی‌شود.`, { inline_keyboard: [[{ text: "◀️ " + t("btn_back"), callback_data: "tg_settings_menu" }]] });
-                        return new Response("OK", { status: 200 });
                     }
                     if (state.step === "tg_edit_strategy") {
                         sysConfig.nameStrategy = text;
