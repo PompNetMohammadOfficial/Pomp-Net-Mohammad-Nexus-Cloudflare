@@ -1,4 +1,7 @@
 import nahanWorker from "./_worker.js";
+import pompSceneBase64 from "./pompnet-scene-data.js";
+
+const POMP_SCENE_BYTES = Uint8Array.from(atob(pompSceneBase64), ch => ch.charCodeAt(0));
 
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), {
@@ -16,6 +19,14 @@ export default {
     const path = url.pathname.endsWith("/") && url.pathname.length > 1
       ? url.pathname.slice(0, -1)
       : url.pathname;
+
+    if (request.method === "GET" && path === "/pomp-login-scene.webp") {
+      return new Response(POMP_SCENE_BYTES, { headers: {
+        "content-type": "image/webp",
+        "cache-control": "public, max-age=31536000, immutable",
+        "x-content-type-options": "nosniff"
+      }});
+    }
 
     if (request.method === "GET" && path === "/health") {
       let d1Reachable = false;
