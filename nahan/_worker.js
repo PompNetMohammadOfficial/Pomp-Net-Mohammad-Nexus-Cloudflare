@@ -136,7 +136,11 @@ async function d1Init(env) {
 }
 async function flushTrafficDeltas(env) {
     if (!env || !env.IOT_DB) return;
-    if (usageDeltaFlushPromise) return usageDeltaFlushPromise;
+    if (usageDeltaFlushPromise) {
+        await usageDeltaFlushPromise;
+        if (pendingUsageDeltas.size > 0) return flushTrafficDeltas(env);
+        return;
+    }
     const snapshot = Array.from(pendingUsageDeltas.entries());
     if (!snapshot.length) return;
     for (const [id] of snapshot) pendingUsageDeltas.delete(id);
