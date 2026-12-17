@@ -1961,6 +1961,18 @@ async function handlePortalAccountApi(request, env, ctx) {
     }
 }
 
+function publicConfigForPanel(config) {
+    const safe = { ...config };
+    const secretFields = ["masterKey", "tgToken", "tgChatId", "tgAdminId", "cfApiToken", "cfAccountId", "syncApiKey", "panelApiKeys"];
+    const configured = {};
+    for (const field of secretFields) {
+        const value = safe[field];
+        configured[field] = Array.isArray(value) ? value.length > 0 : Boolean(value);
+        delete safe[field];
+    }
+    return { config: safe, configured };
+}
+
 async function handleAuth(request, hostName, ctx, env) {
     try {
         const data = await request.json();
@@ -1981,7 +1993,6 @@ async function handleAuth(request, hostName, ctx, env) {
                     name: sysConfig.name || hostName,
                     host: hostName,
                     apiRoute: sysConfig.apiRoute,
-                    masterKey: sysConfig.masterKey,
                     isLocal: true,
                     ts: Date.now()
                 };
@@ -1998,7 +2009,6 @@ async function handleAuth(request, hostName, ctx, env) {
                         panelName: sysConfig.name || hostName,
                         panelHost: hostName,
                         panelApiRoute: sysConfig.apiRoute,
-                        panelMasterKey: sysConfig.masterKey,
                         tgAdminId: sysConfig.tgAdminId,
                         ts: Date.now()
                     };
@@ -2031,7 +2041,7 @@ async function handleAuth(request, hostName, ctx, env) {
                 } catch(e) {}
             }
             return new Response(JSON.stringify({
-                success: true, config: isPanelApiKey(loginKey) ? { ...sysConfig, masterKey: "[PROTECTED]", panelApiKeys: "[PROTECTED]" } : sysConfig, deviceId: activeDeviceId, network: netInfo, usage: usageData, sysUsage: (sysUsageCache && sysUsageCache.users) ? sysUsageCache.users : {},
+                success: true, ...publicConfigForPanel(sysConfig), deviceId: activeDeviceId, network: netInfo, usage: usageData, sysUsage: (sysUsageCache && sysUsageCache.users) ? sysUsageCache.users : {},
                 version: CURRENT_VERSION,
                 profiles: getAllProfiles().map(p => {
                     let subSuffix = p.name === 'Default' ? '' : '?sub=' + encodeURIComponent(p.name);
@@ -2064,6 +2074,10 @@ async function handleConfigSync(request, env, ctx) {
         if (data.config) {
             const preserveApiKeys = sysConfig.panelApiKeys || [];
             nextConfig = { ...sysConfig, ...data.config };
+            // Dashboard secrets are write-only; blank fields never erase stored credentials.
+            for (const field of ["masterKey", "tgToken", "tgChatId", "tgAdminId", "cfApiToken", "cfAccountId", "syncApiKey"]) {
+                if (typeof data.config[field] !== "string" || data.config[field].length === 0) nextConfig[field] = sysConfig[field] || "";
+            }
             if (preserveApiKeys.length > 0 && (!data.config.panelApiKeys || data.config.panelApiKeys.length === 0)) {
                 nextConfig.panelApiKeys = preserveApiKeys;
             }
@@ -3701,7 +3715,7 @@ async function handleTelegramWebhook(request, env, hostName, ctx) {
                         await cachedD1Put(env, "sys_config", JSON.stringify(sysConfig));
                         tgState[chatId] = null;
                         ctx?.waitUntil(d1Put(env, "tg_bot_state", JSON.stringify(tgState)).catch(()=>{}));
-                        await sendOrEdit(chatId, `✅ ${t("tg_pass")}: \`${text}\``, { inline_keyboard: [[{ text: "◀️ " + t("btn_back"), callback_data: "tg_settings_menu" }]] });
+                        await sendOrEdit(chatId, `✅ ${t("tg_pass")}: رمز مدیر تغییر کرد. مقدار رمز در پیام نمایش داده نمی‌شود.`, { inline_keyboard: [[{ text: "◀️ " + t("btn_back"), callback_data: "tg_settings_menu" }]] });
                         return new Response("OK", { status: 200 });
                     }
                     if (state.step === "tg_edit_strategy") {
