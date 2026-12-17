@@ -4,7 +4,7 @@
 
 **پنل مدیریت و درگاه Edge با برند اختصاصی POMP NET MOHAMMAD**
 
-[ورود به پنل آنلاین](https://pomp-net-mohammad.mobailebartar-app179.workers.dev) · [گزارش انتشار](https://github.com/PompNetMohammadOfficial/Pomp-Net-Mohammad-Nexus-Cloudflare/actions) · [کانال و پشتیبانی تلگرام](https://t.me/NovaTunneli)
+[ورود به پنل آنلاین](https://pomp-net-mohammad-nahan.mobailebartar-app179.workers.dev) · [گزارش انتشار](https://github.com/PompNetMohammadOfficial/Pomp-Net-Mohammad-Nexus-Cloudflare/actions) · [کانال و پشتیبانی تلگرام](https://t.me/NovaTunneli)
 
 </div>
 
@@ -16,8 +16,8 @@
 
 | مورد | وضعیت قابل ادعا |
 |---|---|
-| رابط کاربری اختصاصی POMP NET MOHAMMAD | در مخزن موجود |
-| Cloudflare Worker و مسیر عمومی `/health` | انتشار شمارهٔ ۱۱۸ موفق؛ تست زندهٔ همان اجرا HTTP 200 و `ok:true` برگرداند |
+| رابط کاربری اختصاصی POMP NET MOHAMMAD | در مخزن موجود؛ پوستهٔ شیشه‌ای تیره با تأکید زرشکی/طلایی در Worker اعمال شده است |
+| Cloudflare Worker و مسیر عمومی `/health` | انتشار شمارهٔ ۳۱ موفق؛ `/health` پس از این انتشار هنوز دوباره تست زنده نشده است |
 | احراز هویت پنل Worker | پیاده‌سازی شده؛ تست ورود کامل باید جداگانه انجام شود |
 | API خواندنی PasarGuard | مسیرهای سلامت، کاربران، نودها، Inbounds و منابع پیاده‌سازی شده؛ اتصال زنده هنوز به‌علت خطای شبکهٔ مبدأ تأیید نشده است |
 | مدیریت کاربران PasarGuard | فرم ساخت کاربر با تنظیمات پیش‌فرض خود PasarGuard، ویرایش وضعیت/حجم/انقضا، حذف و صفرکردن مصرف به کد پنل اضافه شده؛ عملیات زنده هنوز به‌علت عدم دسترسی شبکهٔ مبدأ تست نشده‌اند |
@@ -37,9 +37,13 @@
 - endpoint قبلی `/api/xray/config` که JSON محلی را شبیه کانفیگ Core نشان می‌داد، اکنون با HTTP 501 و توضیح روشن غیرفعال شده است.
 - انتشارهای production در GitHub Actions اکنون با یک گروه concurrency اجرا می‌شوند تا نسخه‌های قدیمی‌تر هم‌زمان روی Worker منتشر نشوند.
 
-## آخرین نتیجهٔ تست انتشار
+## آخرین نتیجهٔ انتشار و طراحی
 
-در GitHub Actions، اجرای شمارهٔ ۱۱۸ با commit `fe50af036314abdcbe9dcdad0a65aad077a35562` موفق شد. نصب وابستگی‌ها بدون آسیب‌پذیری گزارش‌شده، TypeScript check و build موفق بودند؛ Worker با نسخهٔ `88e486cd-45cd-42cb-b25e-44f6c5a3eef6` منتشر شد. تست‌های عمومی همان اجرا: `/health` برابر HTTP 200، برند برابر HTTP 200 و وضعیت احراز هویت برابر HTTP 200 بود. اما تست درگاه اشتراک PasarGuard پاسخ HTTP 521 داد؛ بنابراین اتصال زنده به PasarGuard و کارکرد اشتراک در V2RayNG هنوز تأیید نشده است.
+در GitHub Actions، اجرای شمارهٔ **۳۱** با commit `7d34e34b407012ad9cb21df41075f3c323057fa9` موفق شد. گزارش Wrangler تأیید می‌کند Worker با نام `pomp-net-mohammad-nahan` منتشر شده و D1 با binding برابر `IOT_DB` به فرایند deploy معرفی شده است. شناسهٔ نسخهٔ منتشرشده: `44794804-e31f-4ebd-b94a-253bb3596892`.
+
+در commit بعدی، پوستهٔ بصری داشبورد Worker به سبک شیشه‌ای تیره با جزئیات زرشکی/قرمز و طلایی، کارت‌های شفاف، ورودی‌های هماهنگ و حالت موبایل به‌روزرسانی شد. این تغییر صرفاً CSS است و handlerها و مسیرهای API را عمداً دست‌کاری نمی‌کند. **انتشار این تغییر طراحی و تست بصری زنده هنوز تأیید نشده است.**
+
+موفقیت deploy به‌تنهایی سلامت `/health`، ورود مدیر، ساخت اشتراک یا اتصال واقعی PasarGuard و V2RayNG را اثبات نمی‌کند؛ این موارد باید جداگانه تست شوند.
 
 ## اتصال امن PasarGuard
 
