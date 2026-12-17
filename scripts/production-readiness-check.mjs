@@ -20,3 +20,5 @@ console.log("PASS: admin authentication is Worker-Secret-only; no known hardcode
 console.log("PASS: actual tunnel byte counters are accumulated and persisted in D1.");
 console.log("PASS: upload and download stream paths both invoke byte metering.");
 console.log("PASS: persisted traffic is reloaded and health reports admin-secret configuration.");
+
+assert.match(worker, /let d1InitPromise = null;/, "D1 initialization must use a module-scoped promise");
