@@ -1,0 +1,91 @@
+name: Deploy and verify POMP NET customer registration portal
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - pompnet-production-readiness
+    paths:
+      - "nahan/**"
+      - "diagnostics/nahan-guard.js"
+      - "wrangler.nahan-core-v2.toml"
+      - ".github/workflows/deploy-customer-portal-preview.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pompnet-customer-portal-preview
+  cancel-in-progress: true
+
+jobs:
+  deploy-and-test:
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Validate Cloudflare credentials
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          test -n "$CLOUDFLARE_API_TOKEN"
+          test -n "$CLOUDFLARE_ACCOUNT_ID"
+          curl -fsS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" https://api.cloudflare.com/client/v4/user/tokens/verify | jq -e '.success == true' >/dev/null
+
+      - name: Deploy clean-name preview with customer portal
+        run: npx --yes wrangler@4 deploy --config wrangler.nahan-core-v2.toml
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+
+      - name: Verify registration-first homepage and admin route
+        run: |
+          BASE="https://pomp-net-mohammad-core-preview-v2.mobailebartar-app179.workers.dev"
+          curl --retry 10 --retry-delay 3 --retry-all-errors -fsS "$BASE/" -o /tmp/home.html
+          grep -q 'ثبت‌نام' /tmp/home.html
+          grep -q 'ورود' /tmp/home.html
+          curl --retry 10 --retry-delay 3 --retry-all-errors -fsS "$BASE/portal" -o /tmp/portal.html
+          grep -q 'ساخت حساب کاربری' /tmp/portal.html
+          curl --retry 10 --retry-delay 3 --retry-all-errors -fsS "$BASE/admin" -o /tmp/admin.html
+          grep -q 'POMP NET MOHAMMAD' /tmp/admin.html
+          echo "PUBLIC_PORTAL=registration-first"
+          echo "ADMIN_ROUTE=/admin"
+
+      - name: Verify real D1 registration, login, session, and cleanup
+        env:
+          BASE: https://pomp-net-mohammad-core-preview-v2.mobailebartar-app179.workers.dev
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          USERNAME="ci${RUN_ID}"
+          PASSWORD="Portal-CI-${RUN_ID}-Strong!"
+          API="$BASE/portal/api/account"
+          COOKIE=/tmp/pompnet-portal-cookie.txt
+          REGISTER_STATUS="$(curl -sS -c "$COOKIE" -b "$COOKIE" -o /tmp/register.json -w '%{http_code}' -X POST "$API?action=register" -H 'Content-Type: application/json' --data "$(jq -nc --arg u "$USERNAME" --arg p "$PASSWORD" '{username:$u,password:$p}')")"
+          echo "REGISTER_HTTP_STATUS=$REGISTER_STATUS"
+          cat /tmp/register.json
+          test "$REGISTER_STATUS" = "201"
+          jq -e '.success == true and .registered == true' /tmp/register.json >/dev/null
+          LOGIN_STATUS="$(curl -sS -c "$COOKIE" -b "$COOKIE" -o /tmp/login.json -w '%{http_code}' -X POST "$API?action=login" -H 'Content-Type: application/json' --data "$(jq -nc --arg u "$USERNAME" --arg p "$PASSWORD" '{username:$u,password:$p}')")"
+          echo "LOGIN_HTTP_STATUS=$LOGIN_STATUS"
+          cat /tmp/login.json
+          test "$LOGIN_STATUS" = "200"
+          jq -e '.success == true and .account.username == "'"$USERNAME"'"' /tmp/login.json >/dev/null
+          ME_STATUS="$(curl -sS -b "$COOKIE" -o /tmp/me.json -w '%{http_code}' "$API?action=me")"
+          echo "SESSION_ME_HTTP_STATUS=$ME_STATUS"
+          cat /tmp/me.json
+          test "$ME_STATUS" = "200"
+          jq -e '.success == true and .account.username == "'"$USERNAME"'"' /tmp/me.json >/dev/null
+          DELETE_STATUS="$(curl -sS -c "$COOKIE" -b "$COOKIE" -o /tmp/delete.json -w '%{http_code}' -X POST "$API?action=delete" -H 'Content-Type: application/json' --data '{}')"
+          echo "TEST_ACCOUNT_CLEANUP_HTTP_STATUS=$DELETE_STATUS"
+          test "$DELETE_STATUS" = "200"
+          jq -e '.success == true' /tmp/delete.json >/dev/null
+          echo "CUSTOMER_REGISTER_LOGIN_SESSION=passed"
