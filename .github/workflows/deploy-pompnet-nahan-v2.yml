@@ -158,7 +158,9 @@ jobs:
           npx --yes wrangler@4 deploy --config wrangler.nahan-core-v2.toml
           if [ -n "$POMP_ADMIN_KEY" ]; then
             printf '%s' "$POMP_ADMIN_KEY" | npx --yes wrangler@4 secret put POMP_ADMIN_KEY --config wrangler.nahan-core-v2.toml
+            printf '%s' "$POMP_ADMIN_USERNAME" | npx --yes wrangler@4 secret put POMP_ADMIN_USERNAME --config wrangler.nahan-core-v2.toml
             echo "POMP_ADMIN_SECRET_CONFIGURED=YES"
+            echo "POMP_ADMIN_USERNAME_CONFIGURED=YES"
           else
             echo "::warning::POMP_ADMIN_KEY GitHub Actions secret is not set; admin login remains disabled."
             echo "POMP_ADMIN_SECRET_CONFIGURED=NO"
@@ -167,6 +169,7 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           POMP_ADMIN_KEY: ${{ secrets.POMP_ADMIN_KEY }}
+          POMP_ADMIN_USERNAME: ADMIN_tanel9990
 
       - name: Capture Cloudflare runtime exception for Nahan health probe
         continue-on-error: true
@@ -320,7 +323,24 @@ jobs:
           echo "ADMIN_SECRET_HEALTH_HTTP=$STATUS"
           cat /tmp/admin-health.json
           test "$STATUS" = "200"
-          jq -e '.adminSecretConfigured == true' /tmp/admin-health.json >/dev/null || {
-            echo "::error::Set the POMP_ADMIN_KEY secret in GitHub Actions secrets, then rerun this workflow."
+          jq -e '.adminSecretConfigured == true and .adminUsernameConfigured == true' /tmp/admin-health.json >/dev/null || {
+            echo "::error::Administrator credentials are not configured in the preview Worker."
             exit 1
           }
+
+      - name: Verify Nahan administrator username and password login
+        env:
+          POMP_ADMIN_KEY: ${{ secrets.POMP_ADMIN_KEY }}
+          POMP_ADMIN_USERNAME: ADMIN_tanel9990
+        run: |
+          set -euo pipefail
+          BASE="https://pomp-net-mohammad-core-preview-v4.mobailebartar-app179.workers.dev"
+          AUTH="$BASE/sync/api/auth"
+          GOOD="$(curl -sS -o /tmp/pomp-admin-login.json -w '%{http_code}' -X POST "$AUTH" -H "Content-Type: application/json" --data "$(jq -nc --arg u "$POMP_ADMIN_USERNAME" --arg k "$POMP_ADMIN_KEY" '{username:$u,key:$k}')")"
+          echo "REAL_ADMIN_LOGIN_HTTP=$GOOD"
+          test "$GOOD" = "200" || { cat /tmp/pomp-admin-login.json; exit 1; }
+          jq -e '.success == true' /tmp/pomp-admin-login.json >/dev/null
+          BAD="$(curl -sS -o /tmp/pomp-admin-reject.json -w '%{http_code}' -X POST "$AUTH" -H "Content-Type: application/json" --data "$(jq -nc --arg u "$POMP_ADMIN_USERNAME-wrong" --arg k "$POMP_ADMIN_KEY" '{username:$u,key:$k}')")"
+          echo "WRONG_ADMIN_USERNAME_HTTP=$BAD"
+          test "$BAD" = "401"
+          echo "NAHAN_ADMIN_USERNAME_PASSWORD_AUTH=PASS"
