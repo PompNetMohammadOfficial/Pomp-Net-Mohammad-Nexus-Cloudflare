@@ -436,7 +436,7 @@ export default {
                     version: CURRENT_VERSION,
                     d1: { configured: Boolean(env.IOT_DB), reachable: d1Reachable },
                     trafficUsage: { configured: Boolean(env.IOT_DB), ready: trafficStoreReady },
-                    security: { adminSecretConfigured: Boolean(env.POMP_ADMIN_KEY) }
+                    security: { adminSecretConfigured: Boolean(env.POMP_ADMIN_KEY), legacyAdminKeyConfigured: Boolean(sysConfig.masterKey) }
                 };
                 return new Response(JSON.stringify(health), {
                     status: d1Reachable && trafficStoreReady ? 200 : 503,
