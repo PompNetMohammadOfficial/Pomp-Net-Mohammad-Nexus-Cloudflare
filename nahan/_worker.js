@@ -437,6 +437,7 @@ export default {
                     d1: { configured: Boolean(env?.IOT_DB), reachable },
                     trafficUsage: { tableReady },
                     adminSecretConfigured: Boolean(env?.POMP_ADMIN_KEY),
+                    adminUsernameConfigured: Boolean(env?.POMP_ADMIN_USERNAME),
                     ...(detail ? { error: detail } : {})
                 };
                 return new Response(JSON.stringify(result), {
@@ -2165,7 +2166,10 @@ async function handleAuth(request, hostName, ctx, env) {
         const data = await request.json();
         const ip = request.headers.get("cf-connecting-ip") || "Unknown";
         const loginKey = data.key || "";
-        const isKeyAuth = isAdminKey(loginKey, env) || isPanelApiKey(loginKey);
+        const loginUsername = typeof data.username === "string" ? data.username.trim() : "";
+        const isAdminLogin = Boolean(env?.POMP_ADMIN_USERNAME && loginUsername) &&
+            loginUsername === env.POMP_ADMIN_USERNAME && isAdminKey(loginKey, env);
+        const isKeyAuth = isAdminLogin || isPanelApiKey(loginKey);
         if (isKeyAuth) {
             if (isPanelApiKey(loginKey)) {
                 const apiKeyEntry = (sysConfig.panelApiKeys || []).find(k => k.key === loginKey);
@@ -6403,6 +6407,10 @@ html.dark #dash-box .rounded-2xl{scroll-margin-top:18px}
                       </div>
                       ${!hasDB ? `<div class="mb-5 p-4 rounded-2xl flex items-start gap-3" style="background:rgba(239,68,68,0.08);border:1px solid rgba(239,68,68,0.2);"><span style="color:#f87171;">&#9888;&#65039;</span><span class="text-sm" style="color:#fca5a5;" data-i18n="missing_db">Database not connected. Settings won't be saved.</span></div>` : ''}
                       <div class="mb-5">
+                          <label class="block text-sm font-semibold mb-2.5" style="color:#94a3b8;">نام کاربری مدیر</label>
+                          <input type="text" id="admin-username" autocomplete="username" placeholder="نام کاربری مدیر" class="login-input w-full px-4 py-3.5 text-sm rounded-2xl outline-none transition-all" style="background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.1);color:#e2e8f0;">
+                      </div>
+                      <div class="mb-5">
                           <label class="block text-sm font-semibold mb-2.5" style="color:#94a3b8;" data-i18n="login_password">Password</label>
                           <div class="relative">
                               <div class="absolute inset-y-0 start-0 flex items-center ps-4" style="color:rgba(99,102,241,0.7);">
@@ -8923,13 +8931,16 @@ html.dark #dash-box .rounded-2xl{scroll-margin-top:18px}
               const origText = btn.innerText; 
               if(!silent) btn.innerText = "...";
               try {
+                  const savedSession = silent ? JSON.parse(localStorage.getItem('nahan_session') || '{}') : {};
+                  const username = silent ? (savedSession.username || '') : document.getElementById('admin-username').value.trim();
                   const pass = silent ? sessionKey : document.getElementById('pwd').value;
+                  if (!username) throw new Error('نام کاربری مدیر را وارد کنید.');
                   const authEndpoint = (baseRoute || configuredApiBase).replace(/\/+$/, '') + '/api/auth';
                   const res = await fetch(authEndpoint, {
                       method: 'POST',
                       headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
                       cache: 'no-store',
-                      body: JSON.stringify({ key: pass })
+                      body: JSON.stringify({ key: pass, username: username })
                   });
                   const responseType = res.headers.get('content-type') || '';
                   if (!responseType.includes('application/json')) {
@@ -8938,7 +8949,7 @@ html.dark #dash-box .rounded-2xl{scroll-margin-top:18px}
                   const data = await res.json();
                   if (data.success) {
                       sessionKey = pass; localUUID = data.deviceId;
-                      localStorage.setItem('nahan_session', JSON.stringify({ key: pass, expiry: Date.now() + 30 * 60 * 1000 }));
+                      localStorage.setItem('nahan_session', JSON.stringify({ key: pass, username: username, expiry: Date.now() + 30 * 60 * 1000 }));
                       
                       document.getElementById('login-box').classList.add('hidden');
                       document.getElementById('dash-box').classList.remove('hidden');
