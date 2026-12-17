@@ -59,6 +59,26 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
 
+      - name: Capture Cloudflare runtime exception for live probe
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set +e
+          timeout 25s npx --yes wrangler@4 tail pomp-net-mohammad-core-preview --format json > /tmp/pompnet-runtime-tail.log 2>&1 &
+          TAIL_PID=$!
+          sleep 5
+          curl -sS -D /tmp/pompnet-probe-headers.txt -o /tmp/pompnet-probe-body.txt https://pomp-net-mohammad-core-preview.mobailebartar-app179.workers.dev/health
+          sleep 3
+          kill "$TAIL_PID" 2>/dev/null || true
+          wait "$TAIL_PID" 2>/dev/null || true
+          echo "--- Cloudflare runtime tail ---"
+          cat /tmp/pompnet-runtime-tail.log
+          echo "--- Probe response headers ---"
+          cat /tmp/pompnet-probe-headers.txt
+          echo "--- Probe response body ---"
+          cat /tmp/pompnet-probe-body.txt
+
       - name: Verify live preview and persistent D1
         run: |
           BASE="https://pomp-net-mohammad-core-preview.mobailebartar-app179.workers.dev"
