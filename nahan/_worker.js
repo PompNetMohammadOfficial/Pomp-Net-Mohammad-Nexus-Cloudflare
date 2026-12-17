@@ -401,13 +401,6 @@ export default {
             if (earlyPath.endsWith("/") && earlyPath.length > 1) earlyPath = earlyPath.slice(0, -1);
             const earlyUpgrade = (request.headers.get("Upgrade") || "").toLowerCase();
 
-            if (earlyUpgrade !== "websocket" && earlyPath === "/") {
-                return new Response(getDashboardUI(env?.IOT_DB !== undefined), {
-                    status: 200,
-                    headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" }
-                });
-            }
-
             if (earlyUpgrade !== "websocket" && earlyPath === "/health") {
                 return new Response(JSON.stringify({
                     ok: true,
@@ -485,8 +478,8 @@ export default {
             const isAccountRoute = reqPath === routes.account || reqPath === "/portal/api/account";
             const isAuthorizedRoute = reqPath === "/admin" || reqPath === routes.data || reqPath === routes.dash || reqPath === routes.auth || reqPath === routes.sync || reqPath === routes.tg || reqPath === routes.syncPanel || reqPath === routes.logs || isSyncRoute || isUsersRoute || isStatsRoute || isUpdateRoute || isApiKeysRoute || isAccountRoute;
 
-            // Customer registration/login is the public first screen. Admin dashboard stays available at /admin and /<apiRoute>/dash.
-            if (!isTelemetryStream && (reqPath === "/" || reqPath === "/portal")) {
+            // Keep Nahan's root camouflage behavior unchanged. Customer accounts are available at /portal and from the native dashboard login.
+            if (!isTelemetryStream && reqPath === "/portal") {
                 return new Response(getPortalUI(), {
                     status: 200,
                     headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" }
@@ -2088,28 +2081,21 @@ async function handlePortalAccountApi(request, env, ctx) {
                 createdAt: now, isPaused: true
             };
             const nextConfig = { ...sysConfig, users: [...(sysConfig.users || []), subscriber] };
-            const sessionToken = portalRandomToken();
-            const session = { token: sessionToken, expires: now + 7 * 24 * 60 * 60 * 1000 };
-            const sessionHash = await portalSha256(session.token);
             try {
                 await env.IOT_DB.batch([
                     env.IOT_DB.prepare("INSERT INTO portal_accounts (id, username, username_norm, password_salt, password_hash, status, subscriber_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?, 'active', ?, ?, ?)")
                         .bind(accountId, username, usernameNorm, salt, passwordHash, subscriberId, now, now),
                     env.IOT_DB.prepare("INSERT INTO kv_store (key, value) VALUES ('sys_config', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value")
-                        .bind(JSON.stringify(nextConfig)),
-                    env.IOT_DB.prepare("INSERT INTO portal_sessions (token_hash, account_id, expires_at, created_at) VALUES (?, ?, ?, ?)")
-                        .bind(sessionHash, accountId, session.expires, now)
+                        .bind(JSON.stringify(nextConfig))
                 ]);
             } catch (writeError) {
                 console.error("POMP_ACCOUNT_REGISTER_WRITE_FAILED", writeError?.stack || writeError);
-                await env.IOT_DB.prepare("DELETE FROM portal_sessions WHERE account_id = ?").bind(accountId).run().catch(function(){});
                 throw writeError;
             }
             sysConfig = nextConfig;
             sysConfigCacheTime = Date.now();
             ctx?.waitUntil(logActivity(env, "Customer Registered", "Customer account created: " + username).catch(function(){}));
-            const response = portalJson({ success: true, registered: true, account: { username: username, subscriptionStatus: "pending" }, message: "حساب ساخته شد. برای فعال‌شدن اشتراک، منتظر تأیید مدیر بمانید." }, 201, { "Set-Cookie": portalSetCookie(session.token, 604800) });
-            return response;
+            return portalJson({ success: true, registered: true, account: { username: username, subscriptionStatus: "pending" }, message: "ثبت‌نام کامل شد. اکنون با نام کاربری و رمز عبور خود وارد شوید؛ اشتراک پس از تأیید مدیر فعال می‌شود." }, 201);
         }
         if (action === "login") {
             const usernameNorm = String(body.username || "").trim().toLowerCase();
@@ -6305,6 +6291,32 @@ html.dark #dash-box .rounded-2xl{scroll-margin-top:18px}
       <div id="login-box" class="absolute inset-0 flex items-center justify-center p-4 z-40 overflow-hidden" style="background:linear-gradient(145deg,#08090c 0%,#11100f 48%,#090a0d 100%);">
           <div class="absolute pointer-events-none" style="width:500px;height:500px;top:-100px;left:-150px;background:radial-gradient(circle,rgba(185,28,28,0.18) 0%,transparent 65%);"></div>
           <div class="absolute pointer-events-none" style="width:400px;height:400px;bottom:-80px;right:-100px;background:radial-gradient(circle,rgba(245,158,11,0.13) 0%,transparent 65%);"></div>
+          <div class="pomp-visual-orb" aria-hidden="true">
+            <svg viewBox="0 0 900 760" role="presentation">
+              <defs>
+                <radialGradient id="pompSea" cx="48%" cy="42%" r="62%"><stop stop-color="#7dd3fc" stop-opacity=".42"/><stop offset=".48" stop-color="#0284c7" stop-opacity=".20"/><stop offset="1" stop-color="#020617" stop-opacity="0"/></radialGradient>
+                <linearGradient id="pompGlass" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#e0f2fe" stop-opacity=".66"/><stop offset=".38" stop-color="#38bdf8" stop-opacity=".16"/><stop offset=".72" stop-color="#f8fafc" stop-opacity=".28"/><stop offset="1" stop-color="#0ea5e9" stop-opacity=".12"/></linearGradient>
+                <linearGradient id="pompWave" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#e0f2fe"/><stop offset=".35" stop-color="#0ea5e9"/><stop offset=".72" stop-color="#075985"/><stop offset="1" stop-color="#f97316"/></linearGradient>
+                <linearGradient id="pompFire" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fef3c7"/><stop offset=".35" stop-color="#fb923c"/><stop offset=".72" stop-color="#ea580c"/><stop offset="1" stop-color="#991b1b"/></linearGradient>
+                <filter id="pompBlur"><feGaussianBlur stdDeviation="13"/></filter>
+              </defs>
+              <ellipse cx="430" cy="390" rx="340" ry="330" fill="url(#pompSea)" filter="url(#pompBlur)"/>
+              <path d="M75 390C130 110 390 20 625 145c175 94 230 295 130 475-96 172-355 210-545 91C65 620 15 500 75 390Z" fill="url(#pompGlass)" stroke="#bae6fd" stroke-opacity=".62" stroke-width="5"/>
+              <path d="M87 400C130 170 335 62 540 115M150 602c140 125 380 111 520-26" fill="none" stroke="#f8fafc" stroke-opacity=".52" stroke-width="8" stroke-linecap="round"/>
+              <path d="M118 472c120-68 196-60 292 2s177 72 286 0 128-58 152-42v150c-145 105-284 128-422 62-120-58-208-52-308 20Z" fill="url(#pompWave)" opacity=".86"/>
+              <path d="M102 500c115-46 182-42 276 14 92 55 170 56 269-4 74-44 133-55 196-28M110 554c116-35 179-28 266 21 93 53 173 51 272-6 69-40 125-45 184-21" fill="none" stroke="#bae6fd" stroke-opacity=".75" stroke-width="9" stroke-linecap="round"/>
+              <path d="M300 425l25-180h54l24 180Z" fill="#e2e8f0" stroke="#f8fafc" stroke-width="5"/>
+              <path d="M318 245h68l-13-35h-42Z" fill="#f97316" stroke="#fed7aa" stroke-width="4"/>
+              <path d="M326 210v-22h50v22M339 188v-35h24v35" fill="#f8fafc" stroke="#f97316" stroke-width="4"/>
+              <path d="M344 153v-27h13v27" stroke="#fde68a" stroke-width="5" stroke-linecap="round"/>
+              <path d="M331 290h42M326 345h50M320 395h60" stroke="#64748b" stroke-width="4" opacity=".7"/>
+              <circle cx="356" cy="228" r="13" fill="#fef3c7" filter="url(#pompBlur)"/>
+              <circle cx="356" cy="228" r="6" fill="#fff7ed"/>
+              <path d="M600 90c-50-55 22-84 47-120 12 49 67 60 41 116-18 40-68 46-88 4Z" fill="url(#pompFire)" opacity=".9"/>
+              <path d="M625 92c-14-28 18-40 23-63 25 30 31 51 8 71-12 10-25 6-31-8Z" fill="#fef3c7"/>
+              <path d="M110 290c-90-45-84-120-15-170M680 570c80 15 128 70 95 132" fill="none" stroke="url(#pompFire)" stroke-width="16" stroke-linecap="round" opacity=".8" filter="url(#pompBlur)"/>
+            </svg>
+          </div>
           <div class="relative w-full max-w-md">
               <style>
                   @keyframes pulse-ring{0%{transform:scale(1);opacity:0.5}100%{transform:scale(1.7);opacity:0}}
@@ -6314,7 +6326,27 @@ html.dark #dash-box .rounded-2xl{scroll-margin-top:18px}
                   .btn-shimmer::after{content:'';position:absolute;top:0;left:-100%;width:60%;height:100%;background:linear-gradient(90deg,transparent,rgba(255,255,255,0.12),transparent);animation:shimmer 2.5s ease-in-out infinite;}
               
 
-#login-box{position:relative;isolation:isolate;background:radial-gradient(ellipse at 50% 0%,rgba(127,29,29,.22),transparent 46%),linear-gradient(145deg,#08090c 0%,#11100f 48%,#090a0d 100%)!important}
+#login-box{position:relative;isolation:isolate;justify-content:flex-end!important;padding:clamp(16px,4vw,64px)!important;background:radial-gradient(ellipse at 22% 48%,rgba(4,117,166,.20),transparent 34%),radial-gradient(ellipse at 38% 82%,rgba(249,115,22,.15),transparent 35%),linear-gradient(90deg,rgba(3,6,10,.06) 0%,rgba(3,6,10,.18) 40%,rgba(3,6,10,.86) 62%,#05070b 100%),linear-gradient(145deg,#08090c,#11100f 48%,#090a0d)!important}
+#login-box .pomp-visual-orb{position:absolute;left:1.5%;top:50%;transform:translateY(-50%);width:min(61vw,790px);max-height:92%;opacity:.94;pointer-events:none;filter:drop-shadow(0 0 42px rgba(2,132,199,.20));z-index:0}
+#login-box .pomp-visual-orb svg{display:block;width:100%;height:auto;overflow:visible}
+#login-box>.relative{z-index:2;width:min(100%,440px);margin-right:1.5vw}
+#login-box .rounded-3xl.p-8{background:linear-gradient(145deg,rgba(8,15,23,.88),rgba(4,8,14,.91))!important;border:1px solid rgba(255,195,112,.20);box-shadow:0 28px 90px rgba(0,0,0,.62),inset 0 1px 0 rgba(255,255,255,.10)!important;backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px)}
+#login-box .rounded-3xl.p-px{background:linear-gradient(145deg,rgba(255,190,92,.72),rgba(7,119,164,.28) 42%,rgba(185,28,28,.55))!important}
+#login-box .lock-pulse{background:linear-gradient(145deg,rgba(245,158,11,.20),rgba(4,112,159,.14),rgba(127,29,29,.18))!important;border-color:rgba(255,196,110,.55)!important}
+#login-box .login-input{border-color:rgba(185,205,225,.30)!important;background:linear-gradient(110deg,rgba(255,255,255,.09),rgba(255,255,255,.025))!important}
+#login-box .login-btn{background:linear-gradient(105deg,#9b2b21 0%,#e65b1c 48%,#f2a52d 100%)!important;box-shadow:0 10px 32px rgba(234,88,12,.28),0 0 28px rgba(245,158,11,.16),inset 0 1px 0 rgba(255,255,255,.28)!important}
+#login-box .login-btn:hover{box-shadow:0 16px 42px rgba(234,88,12,.38),0 0 36px rgba(245,158,11,.22)!important}
+#login-box .pomp-scene-footer{position:absolute;left:24px;right:24px;bottom:15px;z-index:1;display:flex;justify-content:space-between;gap:12px;color:rgba(226,232,240,.76);font-size:11px;letter-spacing:.04em;border-top:1px solid rgba(255,190,92,.18);padding-top:10px}
+#login-box .pomp-scene-footer b{color:#fbbf24;font-weight:700}
+#account-auth-card,#account-portal{background:linear-gradient(145deg,rgba(7,17,26,.94),rgba(10,10,14,.96))!important;border:1px solid rgba(245,158,11,.28)!important;box-shadow:0 24px 80px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.08)!important;backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px)}
+#account-auth-card .login-input{min-height:50px!important}
+@media(max-width:767px){
+#login-box{justify-content:center!important;padding:16px!important;background:linear-gradient(180deg,rgba(3,6,10,.48),rgba(3,6,10,.86) 34%,#05070b 72%),radial-gradient(ellipse at 50% 18%,rgba(4,117,166,.28),transparent 42%),#05070b!important}
+#login-box .pomp-visual-orb{left:-28%;top:1%;transform:none;width:130vw;max-width:none;opacity:.52}
+#login-box>.relative{margin:0 auto;width:min(100%,440px)}
+#login-box .pomp-scene-footer{font-size:9px;left:14px;right:14px;bottom:6px}
+}
+
 #login-box:before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(circle at 12% 18%,rgba(220,38,38,.16),transparent 28%),radial-gradient(circle at 88% 82%,rgba(245,158,11,.12),transparent 30%);filter:blur(22px)}
 #login-box:after{content:"";position:absolute;inset:18px;border:1px solid rgba(245,158,11,.07);border-radius:30px;pointer-events:none}
 #login-box .text-center h2{letter-spacing:.075em;text-shadow:0 3px 30px rgba(245,158,11,.22)}
@@ -6378,7 +6410,7 @@ html.dark #dash-box .rounded-2xl{scroll-margin-top:18px}
                       <button onclick="doLogin()" class="login-btn btn-shimmer w-full py-3.5 rounded-2xl font-bold text-sm relative overflow-hidden transition-all" style="background:linear-gradient(110deg,#991b1b,#dc2626 48%,#b45309);color:white;box-shadow:0 4px 24px rgba(99,102,241,0.4),inset 0 1px 0 rgba(255,255,255,0.1);" data-i18n="login_btn">
                           Sign In
                       </button>
-                      <button onclick="openAccountPortal()" type="button" class="w-full mt-4 py-3 rounded-xl text-sm font-bold transition-all" style="border:1px solid rgba(245,158,11,.28);background:rgba(245,158,11,.06);color:#fbbf24;">ورود و ثبت‌نام کاربران <span aria-hidden="true">←</span></button>
+                      <button onclick="openAccountPortal()" type="button" class="w-full mt-4 py-3 rounded-xl text-sm font-bold transition-all" style="border:1px solid rgba(245,158,11,.38);background:linear-gradient(110deg,rgba(127,29,29,.22),rgba(245,158,11,.10));color:#ffd27a;">ثبت‌نام / ورود کاربران <span aria-hidden="true">←</span></button>
 
                   </div>
               </div>
@@ -8282,14 +8314,14 @@ html.dark #dash-box .rounded-2xl{scroll-margin-top:18px}
           }
 
 
-          let accountMode = 'login';
+          let accountMode = 'register';
           const portalApiUrl = configuredApiBase + '/api/account';
           function openAccountPortal() {
               const adminCard = document.getElementById('login-box').querySelector('.rounded-3xl.p-px');
               if (adminCard) adminCard.classList.add('hidden');
               document.getElementById('account-auth-card').classList.remove('hidden');
               document.getElementById('account-portal').classList.add('hidden');
-              setAccountMode('login');
+              setAccountMode('register');
           }
           function closeAccountPortal() {
               const adminCard = document.getElementById('login-box').querySelector('.rounded-3xl.p-px');
@@ -8331,13 +8363,22 @@ html.dark #dash-box .rounded-2xl{scroll-margin-top:18px}
                   const data = await response.json();
                   if (!response.ok || !data.success) throw new Error(data.error || 'عملیات انجام نشد.');
                   if (accountMode === 'register') {
-                      document.getElementById('account-error').textContent = data.message || 'حساب ساخته شد.';
+                      document.getElementById('account-password').value = '';
+                      document.getElementById('account-confirm').value = '';
+                      error.textContent = data.message || 'ثبت‌نام انجام شد؛ اکنون وارد شوید.';
+                      error.style.color = '#86efac';
+                      error.style.background = 'rgba(34,197,94,.10)';
+                      error.style.borderColor = 'rgba(34,197,94,.28)';
+                      error.classList.remove('hidden');
+                      setAccountMode('login');
+                      return;
                   }
                   const restored = await restoreAccountPortal();
                   if (!restored) {
-                      error.textContent = accountMode === 'register'
-                          ? 'حساب ساخته شد، اما دریافت وضعیت حساب کامل نشد. دوباره ثبت‌نام نکنید؛ صفحه را تازه‌سازی و وارد شوید.'
-                          : 'ورود انجام شد، اما بارگذاری حساب کامل نشد. صفحه را تازه‌سازی کنید.';
+                      error.textContent = 'ورود انجام شد، اما بارگذاری حساب کامل نشد. صفحه را تازه‌سازی کنید.';
+                      error.style.color = '#fca5a5';
+                      error.style.background = 'rgba(239,68,68,.08)';
+                      error.style.borderColor = 'rgba(239,68,68,.2)';
                       error.classList.remove('hidden');
                   }
               } catch (e) {
