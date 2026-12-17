@@ -6454,6 +6454,7 @@ html.dark #dash-box .rounded-2xl{scroll-margin-top:18px}
                   <a href="https://youtube.com/@pompnetmohammad_m" target="_blank" rel="noopener noreferrer" class="group flex flex-col items-center justify-center gap-2 rounded-2xl px-2 py-3 transition-all" style="color:#fbbf24;background:linear-gradient(145deg,rgba(245,158,11,.13),rgba(15,17,22,.55));border:1px solid rgba(245,158,11,.28)"><span class="flex h-10 w-10 items-center justify-center rounded-xl" style="background:rgba(239,68,68,.14);color:#f87171"><svg viewBox="0 0 24 24" class="h-6 w-6" fill="currentColor"><path d="M23.5 6.2a3 3 0 0 0-2.1-2.1C19.5 3.6 12 3.6 12 3.6s-7.5 0-9.4.5A3 3 0 0 0 .5 6.2 31 31 0 0 0 0 12a31 31 0 0 0 .5 5.8 3 3 0 0 0 2.1 2.1c1.9.5 9.4.5 9.4.5s7.5 0 9.4-.5a3 3 0 0 0 2.1-2.1A31 31 0 0 0 24 12a31 31 0 0 0-.5-5.8zM9.6 15.6V8.4L15.8 12z"/></svg></span><b>YouTube</b><span class="text-[9px] opacity-70">POMP MOHAMMAD</span></a>
               </div>
           </div>
+          <div class="pomp-scene-footer"><span>POMP NET © 2026</span><span><b>⚡</b> Ultra Fast&nbsp; • &nbsp;Secure Connection&nbsp; • &nbsp;Global Access</span></div>
       </div>
 
       <!-- DASHBOARD CONTAINER -->
