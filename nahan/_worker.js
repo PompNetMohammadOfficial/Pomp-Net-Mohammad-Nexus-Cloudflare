@@ -6,7 +6,7 @@ import { connect } from "cloudflare:sockets";
  * Handles real-time binary streams from remote sensor nodes.
  */
 
-const CURRENT_VERSION = "2.9.6";
+const CURRENT_VERSION = "2.9.7";
 
 const getAlpha = () => String.fromCharCode(118, 108, 101, 115, 115);
 const getBeta = () => String.fromCharCode(116, 114, 111, 106, 97, 110);
@@ -383,6 +383,53 @@ export default {
     async fetch(request, env, ctx) {
         try {
             if (!isolateStartTime) isolateStartTime = Date.now();
+
+            // Keep public liveness routes independent from D1-backed panel state.
+            // A health probe must never trigger config/usage loading before it can
+            // report the actual D1 binding status.
+            const earlyUrl = new URL(request.url);
+            let earlyPath = earlyUrl.pathname;
+            if (earlyPath.endsWith("/") && earlyPath.length > 1) earlyPath = earlyPath.slice(0, -1);
+            const earlyUpgrade = (request.headers.get("Upgrade") || "").toLowerCase();
+
+            if (earlyUpgrade !== "websocket" && earlyPath === "/") {
+                return new Response(getDashboardUI(env?.IOT_DB !== undefined), {
+                    status: 200,
+                    headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" }
+                });
+            }
+
+            if (earlyUpgrade !== "websocket" && earlyPath === "/health") {
+                let d1Reachable = false;
+                let trafficUsageTableReady = false;
+                try {
+                    if (env?.IOT_DB) {
+                        await d1Init(env);
+                        const row = await env.IOT_DB.prepare("SELECT 1 AS ok").first();
+                        d1Reachable = Number(row?.ok) === 1;
+                        const usageTable = await env.IOT_DB.prepare("SELECT COUNT(*) AS row_count FROM traffic_usage").first();
+                        trafficUsageTableReady = Number.isFinite(Number(usageTable?.row_count));
+                    }
+                } catch (healthError) {
+                    console.error("POMP_HEALTH_CHECK_FAILED", healthError?.stack || healthError?.message || String(healthError));
+                    d1Reachable = false;
+                    trafficUsageTableReady = false;
+                }
+                const health = {
+                    ok: d1Reachable && trafficUsageTableReady,
+                    service: "POMP NET MOHAMMAD",
+                    version: CURRENT_VERSION,
+                    build: "pompnet-byte-meter-d1-20261217-r6",
+                    d1: { configured: Boolean(env?.IOT_DB), reachable: d1Reachable },
+                    trafficUsage: { tableReady: trafficUsageTableReady },
+                    adminSecretConfigured: Boolean(env?.POMP_ADMIN_KEY)
+                };
+                return new Response(JSON.stringify(health), {
+                    status: d1Reachable && trafficUsageTableReady ? 200 : 503,
+                    headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }
+                });
+            }
+
             await loadSysConfig(env);
             activeDeviceId = sysConfig.deviceId || generateHardwareId(sysConfig.apiRoute);
 
@@ -444,7 +491,7 @@ export default {
                     ok: d1Reachable && trafficUsageTableReady,
                     service: "POMP NET MOHAMMAD",
                     version: CURRENT_VERSION,
-                    build: "pompnet-byte-meter-d1-20261217-r5",
+                    build: "pompnet-byte-meter-d1-20261217-r6",
                     d1: { configured: Boolean(env.IOT_DB), reachable: d1Reachable },
                     trafficUsage: { tableReady: trafficUsageTableReady },
                     adminSecretConfigured: Boolean(env.POMP_ADMIN_KEY)
