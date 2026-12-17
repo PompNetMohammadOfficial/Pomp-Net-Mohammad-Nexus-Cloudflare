@@ -3026,8 +3026,8 @@ async function handleTelegramWebhook(request, env, hostName, ctx) {
                         if (statsRes.success && statsRes.stats) {
                             const s = statsRes.stats;
                             users = [];
-                            totalReqs = s.traffic?.totalRequests || 0;
-                            dailyReqs = s.traffic?.dailyRequests || 0;
+                            totalReqs = s.traffic?.totalBytes || 0;
+                            dailyReqs = s.traffic?.dailyBytes || 0;
                         } else {
                             const panelUsers = await getPanelUsers();
                             users = panelUsers || [];
@@ -3530,8 +3530,8 @@ async function handleTelegramWebhook(request, env, hostName, ctx) {
                         if (isRemotePanel) {
                             await remotePanelWriteAction(activePanel, 'PUT', uuid, {
                                 key: activePanel.apiKey,
-                                trafficLimit: tReq ? tReq / 6000 : 0,
-                                dailyLimit: dReq ? dReq / 6000 : 0,
+                                trafficLimit: tReq || 0,
+                                dailyLimit: dReq || 0,
                                 expiryDays: days || 0
                             });
                         } else if (sysConfig.users) {
