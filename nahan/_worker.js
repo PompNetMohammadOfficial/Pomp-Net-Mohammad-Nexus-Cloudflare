@@ -5192,7 +5192,7 @@ function getDashboardUI(hasDB) {
           
           /* Replace inline hover handlers with CSS */
           .btn-top-bar { transition: border-color 0.15s, color 0.15s; }
-          .btn-top-bar:hover { border-color: rgba(99,102,241,0.4) !important; color: #818cf8 !important; }
+          .btn-top-bar:hover { border-color: rgba(185,28,28,0.38) !important; color: #818cf8 !important; }
           .login-input { transition: border-color 0.15s, background 0.15s, box-shadow 0.15s; }
           .login-input:focus { border-color: rgba(99,102,241,0.6) !important; background: rgba(99,102,241,0.06) !important; box-shadow: 0 0 0 3px rgba(99,102,241,0.1) !important; outline: none !important; }
           .login-input:not(:focus) { border-color: rgba(255,255,255,0.1) !important; background: rgba(255,255,255,0.04) !important; box-shadow: none !important; }
@@ -5557,23 +5557,31 @@ function getDashboardUI(hasDB) {
                   .lock-pulse::before,.lock-pulse::after{content:'';position:absolute;inset:-8px;border-radius:50%;border:1px solid rgba(99,102,241,0.35);animation:pulse-ring 2.5s ease-out infinite;}
                   .lock-pulse::after{animation-delay:1.25s;}
                   .btn-shimmer::after{content:'';position:absolute;top:0;left:-100%;width:60%;height:100%;background:linear-gradient(90deg,transparent,rgba(255,255,255,0.12),transparent);animation:shimmer 2.5s ease-in-out infinite;}
-              </style>
+              
+/* POMP NET MOHAMMAD — premium graphite / crimson / gold login */
+.login-input{background:rgba(255,255,255,.055)!important;border:1px solid rgba(245,158,11,.22)!important;border-radius:16px!important;min-height:54px!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.035)!important}
+.login-input:focus{border-color:rgba(245,158,11,.78)!important;box-shadow:0 0 0 3px rgba(245,158,11,.10),0 0 28px rgba(185,28,28,.12)!important}
+.login-btn{background:linear-gradient(105deg,#7f1d1d 0%,#dc2626 48%,#b45309 100%)!important;min-height:54px!important;letter-spacing:.01em;box-shadow:0 12px 30px rgba(127,29,29,.28),inset 0 1px 0 rgba(255,255,255,.16)!important}
+.login-btn:hover{filter:brightness(1.12);transform:translateY(-1px)}
+.lock-pulse{border-radius:26px!important;animation:pompOrbitGlow 4s ease-in-out infinite}
+@keyframes pompOrbitGlow{0%,100%{box-shadow:0 0 28px rgba(185,28,28,.18),inset 0 1px 0 rgba(255,255,255,.08)}50%{box-shadow:0 0 48px rgba(245,158,11,.24),0 0 72px rgba(185,28,28,.13),inset 0 1px 0 rgba(255,255,255,.12)}}
+</style>
               <div class="text-center mb-8">
                   <div class="relative inline-flex items-center justify-center mb-5">
-                      <div class="lock-pulse relative w-20 h-20 rounded-3xl flex items-center justify-center" style="background:linear-gradient(145deg,rgba(99,102,241,0.25),rgba(99,102,241,0.08));border:1px solid rgba(99,102,241,0.45);box-shadow:0 0 40px rgba(99,102,241,0.25),inset 0 1px 0 rgba(255,255,255,0.08);">
+                      <div class="lock-pulse relative w-20 h-20 rounded-3xl flex items-center justify-center" style="background:linear-gradient(145deg,rgba(245,158,11,.16),rgba(127,29,29,.12));border:1px solid rgba(245,158,11,.42);box-shadow:0 0 48px rgba(185,28,28,.22),inset 0 1px 0 rgba(255,255,255,.1);">
                           <svg class="w-12 h-12" viewBox="0 0 64 64" fill="none" role="img" aria-label="POMP NET MOHAMMAD"><defs><linearGradient id="pompGold" x1="8" y1="8" x2="56" y2="56"><stop stop-color="#FDE68A"/><stop offset=".52" stop-color="#F59E0B"/><stop offset="1" stop-color="#B91C1C"/></linearGradient></defs><circle cx="32" cy="32" r="22" stroke="url(#pompGold)" stroke-width="2.8"/><ellipse cx="32" cy="32" rx="29" ry="10" transform="rotate(-28 32 32)" stroke="#FBBF24" stroke-width="2.4"/><path d="M25 45V19h10a8 8 0 010 16h-10" stroke="url(#pompGold)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="49" cy="14" r="3" fill="#FCA5A5"/><path d="M13 14l1.5 3.5L18 19l-3.5 1.5L13 24l-1.5-3.5L8 19l3.5-1.5L13 14z" fill="#FDE68A"/></svg>
                       </div>
                   </div>
                   <h2 class="text-3xl font-black" style="color:#f1f5f9;" data-i18n="title">POMP NET MOHAMMAD</h2>
-                  <p class="text-sm mt-2" style="color:#64748b;">Sign in to manage your gateway</p>
+                  <p class="text-sm mt-2" style="color:#64748b;">برای ورود امن به پنل مدیریت، کلید دسترسی را وارد کنید</p>
               </div>
-              <div class="rounded-3xl p-px" style="background:linear-gradient(145deg,rgba(99,102,241,0.45),rgba(99,102,241,0.08) 50%,rgba(139,92,246,0.3));box-shadow:0 25px 60px rgba(0,0,0,0.5);">
-                  <div class="rounded-3xl p-8" style="background:linear-gradient(145deg,rgba(15,20,40,0.98),rgba(13,17,23,0.98));">
+              <div class="rounded-3xl p-px" style="background:linear-gradient(145deg,rgba(245,158,11,.55),rgba(127,29,29,.14) 52%,rgba(185,28,28,.38));box-shadow:0 25px 60px rgba(0,0,0,0.5);">
+                  <div class="rounded-3xl p-8" style="background:linear-gradient(145deg,rgba(20,19,18,.99),rgba(10,11,13,.99));">
                       <div class="flex items-center gap-2 mb-7 pb-6" style="border-bottom:1px solid rgba(255,255,255,0.06);">
                           <span class="w-2 h-2 rounded-full flex-shrink-0" style="background:#22c55e;box-shadow:0 0 8px #22c55e;"></span>
-                          <span class="text-xs" style="color:#4ade80;">System online</span>
+                          <span class="text-xs" style="color:#4ade80;">سامانه فعال است</span>
                           <span class="flex-1"></span>
-                          <span class="text-xs" style="color:#334155;">&#128274; Secure connection</span>
+                          <span class="text-xs" style="color:#334155;">&#128274; ارتباط امن</span>
                       </div>
                       ${!hasDB ? `<div class="mb-5 p-4 rounded-2xl flex items-start gap-3" style="background:rgba(239,68,68,0.08);border:1px solid rgba(239,68,68,0.2);"><span style="color:#f87171;">&#9888;&#65039;</span><span class="text-sm" style="color:#fca5a5;" data-i18n="missing_db">Database not connected. Settings won't be saved.</span></div>` : ''}
                       <div class="mb-5">
@@ -5589,7 +5597,7 @@ function getDashboardUI(hasDB) {
                           </div>
                       </div>
                       <p id="err-msg" class="hidden text-sm mb-4 flex items-center gap-2 px-3 py-2.5 rounded-xl" style="background:rgba(239,68,68,0.08);border:1px solid rgba(239,68,68,0.2);color:#f87171;"><span>&#9888;&#65039;</span><span data-i18n="err_pass">Wrong password, please try again.</span></p>
-                      <button onclick="doLogin()" class="login-btn btn-shimmer w-full py-3.5 rounded-2xl font-bold text-sm relative overflow-hidden transition-all" style="background:linear-gradient(135deg,#6366f1,#7c3aed);color:white;box-shadow:0 4px 24px rgba(99,102,241,0.4),inset 0 1px 0 rgba(255,255,255,0.1);" data-i18n="login_btn">
+                      <button onclick="doLogin()" class="login-btn btn-shimmer w-full py-3.5 rounded-2xl font-bold text-sm relative overflow-hidden transition-all" style="background:linear-gradient(110deg,#991b1b,#dc2626 48%,#b45309);color:white;box-shadow:0 4px 24px rgba(99,102,241,0.4),inset 0 1px 0 rgba(255,255,255,0.1);" data-i18n="login_btn">
                           Sign In
                       </button>
                   </div>
@@ -6984,7 +6992,7 @@ function getDashboardUI(hasDB) {
                     html_desc_strategy: "Supported placeholders: <code class='bg-slate-100 dark:bg-slate-800/80 px-1 py-0.5 rounded text-rose-500 font-mono'>{FLAG}</code>, <code class='bg-slate-100 dark:bg-slate-800/80 px-1 py-0.5 rounded text-rose-500 font-mono'>{COUNTRY}</code>, <code class='bg-slate-100 dark:bg-slate-800/80 px-1 py-0.5 rounded text-rose-500 font-mono'>{CITY}</code>, <code class='bg-slate-100 dark:bg-slate-800/80 px-1 py-0.5 rounded text-rose-500 font-mono'>{ISP}</code>, <code class='bg-slate-100 dark:bg-slate-800/80 px-1 py-0.5 rounded text-rose-500 font-mono'>{PROTOCOL}</code>, <code class='bg-slate-100 dark:bg-slate-800/80 px-1 py-0.5 rounded text-rose-500 font-mono'>{USER}</code>, <code class='bg-slate-100 dark:bg-slate-800/80 px-1 py-0.5 rounded text-rose-500 font-mono'>{PORT}</code>, <code class='bg-slate-100 dark:bg-slate-800/80 px-1 py-0.5 rounded text-rose-500 font-mono'>{PREFIX}</code>, <code class='bg-slate-100 dark:bg-slate-800/80 px-1 py-0.5 rounded text-rose-500 font-mono'>{IP}</code>, <code class='bg-slate-100 dark:bg-slate-800/80 px-1 py-0.5 rounded text-rose-500 font-mono'>{HOST}</code>, <code class='bg-slate-100 dark:bg-slate-800/80 px-1 py-0.5 rounded text-rose-500 font-mono'>{DATE}</code>, <code class='bg-slate-100 dark:bg-slate-800/80 px-1 py-0.5 rounded text-rose-500 font-mono'>{INDEX}</code>, <code class='bg-slate-100 dark:bg-slate-800/80 px-1 py-0.5 rounded text-rose-500 font-mono'>{WORKER}</code>.<br><span class='text-[10px] text-slate-400 dark:text-slate-500 leading-snug'>• <b>{FLAG}</b>: Country flag emoji (e.g. 🇺🇸).<br>• <b>{COUNTRY}</b>: Country name (e.g. United States).<br>• <b>{CITY}</b>: City name (e.g. San Francisco).<br>• <b>{ISP}</b>: ISP / ASN org (e.g. Cloudflare, Inc.).<br>• <b>{PROTOCOL}</b>: Core mode (VLESS / Trojan).<br>• <b>{USER}</b>: Subscriber name.<br>• <b>{PORT}</b>: Active port.<br>• <b>{PREFIX}</b>: Custom prefix.<br>• <b>{IP}</b>: Clean IP address.<br>• <b>{HOST}</b>: Hostname.<br>• <b>{DATE}</b>: Current date (YYYY-MM-DD).<br>• <b>{INDEX}</b>: Config index (0, 1, 2...).<br>• <b>{WORKER}</b>: Worker name from config.</span><br>Pre-defined strategies: <code>default</code>, <code>type-user-port</code>, <code>user-port</code>, <code>host-port-user</code>, <code>prefix-user-port</code>, <code>ip</code>.",
                },
               fa: {
-                  title: "دروازه نهان", pass_ph: "کلید اصلی", login_btn: "ورود به سیستم", err_pass: "دسترسی مسدود شد", missing_db: "⚠️ فضای پایگاه داده یافت نشد! تنظیمات ذخیره نمی‌شوند.",
+                  title: "POMP NET MOHAMMAD", pass_ph: "کلید اصلی", login_btn: "ورود به سیستم", err_pass: "دسترسی مسدود شد", missing_db: "⚠️ فضای پایگاه داده یافت نشد! تنظیمات ذخیره نمی‌شوند.",
                   logout: "خروج", tab_overview: "نمای کلی", tab_info: "نقاط اتصال", tab_status: "وضعیت شبکه", tab_settings: "تنظیمات پایه", tab_adv: "پیشرفته", tab_logs: "گزارش فعالیت",
                   qr_title: "لینک اتصال مستقیم", badge_multi: "ترکیب ترانزیت پیشرفته دوگانه", copy: "کپی", copied: "در حافظه کپی شد!", sync_link: "لینک ساب (همگام سازی ابری)", active_id: "شناسه سخت‌افزار",
                   stat_ip: "آی‌پی مبدا", stat_dc: "گره لبه", stat_loc: "منطقه داده",
