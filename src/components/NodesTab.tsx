@@ -88,10 +88,10 @@ export const NodesTab: React.FC<NodesTabProps> = ({
   const [scanning, setScanning] = useState(false);
   const [scanResults, setScanResults] = useState<ScanResult[]>([]);
   const [customTestHost, setCustomTestHost] = useState('');
-  const [addingTopThree, setAddingTopThree] = useState(false);
 
   const [pgNodesData, setPgNodesData] = useState<unknown>(null);
   const [pgInboundsData, setPgInboundsData] = useState<unknown>(null);
+  const [pgGroupsData, setPgGroupsData] = useState<unknown>(null);
   const [pgLiveLoading, setPgLiveLoading] = useState(false);
   const [pgLiveError, setPgLiveError] = useState('');
   const loadPasarGuardTopology = async () => {
@@ -99,19 +99,23 @@ export const NodesTab: React.FC<NodesTabProps> = ({
     setPgLiveError('');
     try {
       const headers = {Authorization: `Bearer ${authToken}`};
-      const [nodesResponse, inboundsResponse] = await Promise.all([
+      const [nodesResponse, inboundsResponse, groupsResponse] = await Promise.all([
         fetch('/api/integration/pasarguard/nodes', {headers, cache: 'no-store'}),
         fetch('/api/integration/pasarguard/inbounds', {headers, cache: 'no-store'}),
+        fetch('/api/integration/pasarguard/groups', {headers, cache: 'no-store'}),
       ]);
-      const [nodesPayload, inboundsPayload] = await Promise.all([
+      const [nodesPayload, inboundsPayload, groupsPayload] = await Promise.all([
         nodesResponse.json().catch(() => ({})) as Promise<{data?: unknown; reason?: string; error?: string}>,
         inboundsResponse.json().catch(() => ({})) as Promise<{data?: unknown; reason?: string; error?: string}>,
+        groupsResponse.json().catch(() => ({})) as Promise<{data?: unknown; reason?: string; error?: string}>,
       ]);
-      if (!nodesResponse.ok || !inboundsResponse.ok) {
-        throw new Error(nodesPayload.reason || nodesPayload.error || inboundsPayload.reason || inboundsPayload.error || `HTTP ${!nodesResponse.ok ? nodesResponse.status : inboundsResponse.status}`);
+      if (!nodesResponse.ok || !inboundsResponse.ok || !groupsResponse.ok) {
+        const failed = !nodesResponse.ok ? nodesResponse : !inboundsResponse.ok ? inboundsResponse : groupsResponse;
+        throw new Error(nodesPayload.reason || nodesPayload.error || inboundsPayload.reason || inboundsPayload.error || groupsPayload.reason || groupsPayload.error || `HTTP ${failed.status}`);
       }
       setPgNodesData(nodesPayload.data ?? null);
       setPgInboundsData(inboundsPayload.data ?? null);
+      setPgGroupsData(groupsPayload.data ?? null);
     } catch (error) {
       setPgLiveError(error instanceof Error ? error.message : 'دریافت اطلاعات واقعی PasarGuard ناموفق بود.');
     } finally {
@@ -201,22 +205,6 @@ export const NodesTab: React.FC<NodesTabProps> = ({
     setScanning(false);
   };
 
-  const handleAddTopThree = async () => {
-    const fastest = scanResults.filter((r) => r.latencyMs !== null).slice(0, 3);
-    if (fastest.length === 0) return;
-    setAddingTopThree(true);
-    try {
-      await onBulkCloudflare({
-        ips: fastest.map((f) => f.host).join('\n'),
-        port: 443,
-        prefix: 'PompNet-Radar',
-        protocol: 'vless',
-      });
-    } finally {
-      setAddingTopThree(false);
-    }
-  };
-
   return (
     <div className="space-y-6">
       <section className="neon-panel-surface rounded-2xl border border-emerald-400/20 p-5 space-y-4">
@@ -236,6 +224,10 @@ export const NodesTab: React.FC<NodesTabProps> = ({
           <div className="min-w-0 rounded-xl border border-white/10 bg-black/20 p-3">
             <h3 className="mb-2 text-xs font-semibold text-emerald-200">پاسخ واقعی API Inboundها</h3>
             <pre dir="ltr" className="max-h-72 overflow-auto whitespace-pre-wrap break-all text-[10px] leading-5 text-slate-200">{pgInboundsData === null ? 'هنوز داده‌ای دریافت نشده است.' : JSON.stringify(pgInboundsData, null, 2)}</pre>
+          </div>
+          <div className="min-w-0 rounded-xl border border-white/10 bg-black/20 p-3 lg:col-span-2">
+            <h3 className="mb-2 text-xs font-semibold text-emerald-200">پاسخ واقعی API گروه‌ها</h3>
+            <pre dir="ltr" className="max-h-72 overflow-auto whitespace-pre-wrap break-all text-[10px] leading-5 text-slate-200">{pgGroupsData === null ? 'هنوز داده‌ای دریافت نشده است.' : JSON.stringify(pgGroupsData, null, 2)}</pre>
           </div>
         </div>
       </section>
