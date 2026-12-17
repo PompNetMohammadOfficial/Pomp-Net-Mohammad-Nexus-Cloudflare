@@ -187,6 +187,22 @@ jobs:
           cat /tmp/health.json
           test "$HEALTH_STATUS" = "200" || { echo "::error::Nahan /health did not return HTTP 200"; exit 1; }
           jq -e '.ok == true and .service == "POMP NET MOHAMMAD"' /tmp/health.json >/dev/null
+          DB_STATUS="$(curl -sS -o /tmp/health-db.json -w '%{http_code}' "$BASE/health/db")"
+          echo "HEALTH_DB_HTTP=$DB_STATUS"
+          cat /tmp/health-db.json
+          test "$DB_STATUS" = "200"
+          jq -e '.ok == true and .d1.reachable == true and .trafficUsage.tableReady == true' /tmp/health-db.json >/dev/null
+          ADMIN_PAGE_STATUS="$(curl -sS -o /tmp/admin.html -w '%{http_code}' "$BASE/admin")"
+          echo "ADMIN_PAGE_HTTP=$ADMIN_PAGE_STATUS"
+          test "$ADMIN_PAGE_STATUS" = "200"
+          grep -q "POMP NET MOHAMMAD" /tmp/admin.html
+          SUB_STATUS="$(curl -sS -H "User-Agent: v2rayNG" -o /tmp/subscription.txt -w '%{http_code}' "$BASE/sync")"
+          echo "SUBSCRIPTION_HTTP=$SUB_STATUS"
+          test "$SUB_STATUS" = "200"
+          test -s /tmp/subscription.txt
+          base64 -d /tmp/subscription.txt > /tmp/subscription-decoded.txt
+          grep -Eq '^(vless|trojan)://' /tmp/subscription-decoded.txt
+          echo "SUBSCRIPTION_PROFILE_FORMAT=PASS"
           IMPORT_STATUS="$(curl -sS -o /tmp/nahan-import.json -w '%{http_code}' "$BASE/__diag/nahan-import")"
           echo "NAHAN_IMPORT_DIAGNOSTIC_HTTP=$IMPORT_STATUS"
           cat /tmp/nahan-import.json
