@@ -8,3 +8,6 @@ workers_dev = true
 binding = "IOT_DB"
 database_name = "pomp-net-mohammad-db"
 database_id = "d3060b02-8396-47e4-ad61-b99b5a983839"
+
+[observability]
+enabled = true
