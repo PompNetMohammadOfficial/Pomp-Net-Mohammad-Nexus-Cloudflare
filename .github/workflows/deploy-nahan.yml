@@ -74,7 +74,16 @@ jobs:
           echo "$HEALTH" | jq .
           echo "$HEALTH" | jq -e '.ok == true and .storage.configured == true and .storage.reachable == true' >/dev/null
           AUTH="$(curl --retry 5 --retry-delay 3 --retry-all-errors -fsS "$BASE/api/auth/status")"
+          echo "$AUTH" | jq .
           echo "$AUTH" | jq -e 'has("needsSetup") and has("envLocked")' >/dev/null
           PAGE="$(curl --retry 5 --retry-delay 3 --retry-all-errors -fsS "$BASE/")"
           printf '%s' "$PAGE" | grep -q 'POMP NET MOHAMMAD'
+          echo "PANEL_HTML=passed"
+          PG_PROBE_CODE="$(curl --max-time 15 -sS -o /tmp/pompnet-pg-probe.txt -w '%{http_code}' "$BASE/pg-sub/pompnet-health-probe-00000000" || true)"
+          echo "PASARGUARD_SUBSCRIPTION_PROBE_HTTP=$PG_PROBE_CODE"
+          if [ "$PG_PROBE_CODE" = "404" ]; then
+            echo "PASARGUARD_SUBSCRIPTION_ROUTE=reachable_nonexistent_probe_token"
+          else
+            echo "::warning::PasarGuard subscription origin has not been verified by the unauthenticated probe (HTTP $PG_PROBE_CODE)."
+          fi
           echo "LIVE_SMOKE_TEST=passed"
