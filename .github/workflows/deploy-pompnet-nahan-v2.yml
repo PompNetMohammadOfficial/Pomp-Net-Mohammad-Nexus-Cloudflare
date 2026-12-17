@@ -10,6 +10,8 @@ on:
       - "scripts/production-readiness-check.mjs"
       - "diagnostics/nahan-guard.js"
       - "wrangler.nahan-core-v2.toml"
+      - "wrangler.runtime-isolation.toml"
+      - "diagnostics/runtime-isolation.js"
       - ".github/workflows/deploy-pompnet-nahan-v2.yml"
 
 permissions:
@@ -45,6 +47,19 @@ jobs:
           test -n "$CLOUDFLARE_API_TOKEN" || { echo "::error::Missing CLOUDFLARE_API_TOKEN"; exit 1; }
           test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "::error::Missing CLOUDFLARE_ACCOUNT_ID"; exit 1; }
           curl -fsS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" https://api.cloudflare.com/client/v4/user/tokens/verify | jq -e '.success == true' >/dev/null
+
+      - name: Deploy and verify minimal Cloudflare runtime isolation probe
+        run: |
+          npx --yes wrangler@4 deploy --config wrangler.runtime-isolation.toml
+          BASE="https://pomp-net-mohammad-runtime-isolation.mobailebartar-app179.workers.dev"
+          STATUS="$(curl --retry 5 --retry-delay 2 --retry-all-errors -sS -o /tmp/runtime-probe.json -w '%{http_code}' "$BASE/health")"
+          echo "MINIMAL_RUNTIME_HTTP=$STATUS"
+          cat /tmp/runtime-probe.json
+          test "$STATUS" = "200"
+          jq -e '.ok == true and .probe == "minimal-worker-no-imports-no-bindings"' /tmp/runtime-probe.json >/dev/null
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
 
       - name: Validate Nahan Worker bundle
         run: npx --yes wrangler@4 deploy --dry-run --config wrangler.nahan-core-v2.toml
