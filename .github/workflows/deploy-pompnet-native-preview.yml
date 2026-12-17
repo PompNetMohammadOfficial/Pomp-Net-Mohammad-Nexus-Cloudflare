@@ -66,11 +66,14 @@ jobs:
         run: |
           set +e
           rm -f /tmp/pompnet-runtime-tail.log /tmp/pompnet-probe-headers.txt /tmp/pompnet-probe-body.txt
-          curl -sS -D /tmp/pompnet-probe-headers.txt -o /tmp/pompnet-probe-body.txt https://pomp-net-mohammad-core-preview.mobailebartar-app179.workers.dev/health &
-          PROBE_PID=$!
-          timeout 20s npx --yes wrangler@4 tail pomp-net-mohammad-core-preview --format pretty > /tmp/pompnet-runtime-tail.log 2>&1
+          timeout 30s npx --yes wrangler@4 tail pomp-net-mohammad-core-preview --format pretty > /tmp/pompnet-runtime-tail.log 2>&1 &
+          TAIL_PID=$!
+          sleep 8
+          curl -sS -D /tmp/pompnet-probe-headers.txt -o /tmp/pompnet-probe-body.txt https://pomp-net-mohammad-core-preview.mobailebartar-app179.workers.dev/health
+          sleep 5
+          kill "$TAIL_PID" 2>/dev/null || true
+          wait "$TAIL_PID" 2>/dev/null
           TAIL_EXIT=$?
-          wait "$PROBE_PID" 2>/dev/null || true
           echo "WRANGLER_TAIL_EXIT=$TAIL_EXIT"
           echo "--- Cloudflare runtime tail ---"
           cat /tmp/pompnet-runtime-tail.log
