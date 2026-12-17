@@ -164,8 +164,8 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           set +e
-          BASE="https://pomp-net-mohammad-core-preview-v2.mobailebartar-app179.workers.dev"
-          timeout 35s npx --yes wrangler@4 tail pomp-net-mohammad-core-preview-v2 --format json > /tmp/nahan-runtime-tail.log 2>&1 &
+          BASE="https://pomp-net-mohammad-core-preview-v3.mobailebartar-app179.workers.dev"
+          timeout 35s npx --yes wrangler@4 tail pomp-net-mohammad-core-preview-v3 --format json > /tmp/nahan-runtime-tail.log 2>&1 &
           TAIL_PID=$!
           sleep 10
           echo "=== Nahan /health probe while Cloudflare tail is attached ==="
@@ -181,7 +181,7 @@ jobs:
 
       - name: Verify live Nahan health and branded dashboard
         run: |
-          BASE="https://pomp-net-mohammad-core-preview-v2.mobailebartar-app179.workers.dev"
+          BASE="https://pomp-net-mohammad-core-preview-v3.mobailebartar-app179.workers.dev"
           HEALTH_STATUS="$(curl --retry 12 --retry-delay 3 --retry-all-errors -sS -o /tmp/health.json -w '%{http_code}' "$BASE/health")"
           echo "HEALTH_HTTP=$HEALTH_STATUS"
           cat /tmp/health.json
@@ -220,7 +220,7 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           set -euo pipefail
-          BASE="https://pomp-net-mohammad-core-preview-v2.mobailebartar-app179.workers.dev"
+          BASE="https://pomp-net-mohammad-core-preview-v3.mobailebartar-app179.workers.dev"
           SMOKE_USER="pompqa$(date +%s)"
           SMOKE_PASSWORD="PompNet-$(openssl rand -hex 12)"
           COOKIE_JAR="/tmp/pomp-account-cookies.txt"
