@@ -1,4 +1,4 @@
-name: Validate and deploy Pomp Net Mohammad Nahan
+name: Deploy POMP NET MOHAMMAD
 
 on:
   workflow_dispatch:
