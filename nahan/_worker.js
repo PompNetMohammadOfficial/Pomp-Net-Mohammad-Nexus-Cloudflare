@@ -3821,6 +3821,7 @@ async function processTelemetryStream(env, ctx, wsRelayIdx) {
 async function startDataPipe(webSocket, env, ctx, wsRelayIdx) {
     activeConnections++;
     webSocket.addEventListener('close', () => {
+        if (env && env.IOT_DB) ctx?.waitUntil(cachedD1Put(env, 'sys_usage', JSON.stringify(sysUsageCache)).catch(() => {}));
         activeConnections--;
         if (activeClientHash) {
             let cur = activeConns.get(activeClientHash) || 0;
@@ -3884,7 +3885,8 @@ async function startDataPipe(webSocket, env, ctx, wsRelayIdx) {
                 if (!activeProfile) return false;
                 activeClientHash = activeProfile.id.replace(/-/g, '').toLowerCase();
             }
-            trackUsage(activeClientHash, 0, env, ctx);
+            if (activeProfile && (activeProfile.isPaused || (activeProfile.expiryMs && Date.now() > activeProfile.expiryMs))) return false;
+            if (!trackUsage(activeClientHash, 0, env, ctx)) return false;
             
             if (activeProfile && activeProfile.connLimit) {
                 let currentConns = activeConns.get(activeClientHash) || 0;
@@ -3933,7 +3935,8 @@ async function startDataPipe(webSocket, env, ctx, wsRelayIdx) {
                     }
                 }
             }
-            trackUsage(activeClientHash, 0, env, ctx);
+            if (activeProfile && (activeProfile.isPaused || (activeProfile.expiryMs && Date.now() > activeProfile.expiryMs))) return false;
+            if (!trackUsage(activeClientHash, 0, env, ctx)) return false;
             if (activeProfile && activeProfile.connLimit) {
                 let currentConns = activeConns.get(activeClientHash) || 0;
                 if (currentConns >= activeProfile.connLimit) {
