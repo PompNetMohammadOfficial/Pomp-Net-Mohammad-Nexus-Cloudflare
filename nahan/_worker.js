@@ -479,7 +479,14 @@ export default {
             const isAccountRoute = reqPath === routes.account || reqPath === "/portal/api/account";
             const isAuthorizedRoute = reqPath === "/admin" || reqPath === routes.data || reqPath === routes.dash || reqPath === routes.auth || reqPath === routes.sync || reqPath === routes.tg || reqPath === routes.syncPanel || reqPath === routes.logs || isSyncRoute || isUsersRoute || isStatsRoute || isUpdateRoute || isApiKeysRoute || isAccountRoute;
 
-            // Keep Nahan's root camouflage behavior unchanged. Customer accounts are available at /portal and from the native dashboard login.
+            // Serve the branded administrator sign-in page at the panel root.
+            // Customer registration and login remain isolated at /portal.
+            if (!isTelemetryStream && reqPath === "/") {
+                return new Response(getDashboardUI(env.IOT_DB !== undefined), {
+                    status: 200,
+                    headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" }
+                });
+            }
             if (!isTelemetryStream && reqPath === "/portal") {
                 return new Response(getPortalUI(), {
                     status: 200,
