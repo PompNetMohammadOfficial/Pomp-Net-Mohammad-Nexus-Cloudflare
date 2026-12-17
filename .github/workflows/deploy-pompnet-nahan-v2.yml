@@ -319,11 +319,13 @@ jobs:
       - name: Require admin secret before release approval
         run: |
           BASE="https://pomp-net-mohammad-core-preview-v4.mobailebartar-app179.workers.dev"
-          STATUS="$(curl -sS -o /tmp/admin-health.json -w '%{http_code}' "$BASE/health")"
+          # /health is intentionally minimal liveness and does not expose configuration flags.
+          # /health/db reports the D1 and admin configuration state.
+          STATUS="$(curl -sS -o /tmp/admin-health.json -w '%{http_code}' "$BASE/health/db")"
           echo "ADMIN_SECRET_HEALTH_HTTP=$STATUS"
           cat /tmp/admin-health.json
           test "$STATUS" = "200"
-          jq -e '.adminSecretConfigured == true and .adminUsernameConfigured == true' /tmp/admin-health.json >/dev/null || {
+          jq -e '.ok == true and .adminSecretConfigured == true and .adminUsernameConfigured == true' /tmp/admin-health.json >/dev/null || {
             echo "::error::Administrator credentials are not configured in the preview Worker."
             exit 1
           }
