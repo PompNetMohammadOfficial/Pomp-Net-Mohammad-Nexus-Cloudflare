@@ -1451,6 +1451,7 @@ export default {
         }
         headers.set('profile-web-page-url', `${url.origin}${pathname}`);
         headers.set('cache-control', 'no-store');
+        headers.set('x-pompnet-subscription-source', 'pasarguard');
         return new Response(upstream.body, {
           status: upstream.status,
           statusText: upstream.statusText,
