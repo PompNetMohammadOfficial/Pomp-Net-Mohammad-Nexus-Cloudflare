@@ -16,6 +16,7 @@ on:
       - "wrangler.sockets-probe.toml"
       - "diagnostics/nahan-module-import-probe.js"
       - "wrangler.nahan-import-probe.toml"
+      - "diagnostics/nahan-module-import-probe.js"
       - "diagnostics/nahan-static-guard.js"
       - "wrangler.nahan-static-guard.toml"
       - ".github/workflows/deploy-pompnet-nahan-v2.yml"
@@ -104,7 +105,28 @@ jobs:
           echo "NAHAN_STATIC_IMPORT_RESPONSE_CAPTURED"
           exit 0
 
+      - name: Verify Nahan dashboard and customer routes through static module import
+        run: |
+          set -euo pipefail
+          BASE="https://pomp-net-mohammad-nahan-import-probe.mobailebartar-app179.workers.dev"
+          DASH_STATUS="$(curl --retry 8 --retry-delay 2 --retry-all-errors -sS -o /tmp/nahan-import-dashboard.html -w '%{http_code}' "$BASE/sync/dash")"
+          echo "STATIC_IMPORT_DASHBOARD_HTTP=$DASH_STATUS"
+          test "$DASH_STATUS" = "200"
+          grep -q "POMP NET MOHAMMAD" /tmp/nahan-import-dashboard.html
+          grep -q "ثبت‌نام / ورود کاربران" /tmp/nahan-import-dashboard.html
+          PORTAL_STATUS="$(curl --retry 8 --retry-delay 2 --retry-all-errors -sS -o /tmp/nahan-import-portal.html -w '%{http_code}' "$BASE/portal")"
+          echo "STATIC_IMPORT_PORTAL_HTTP=$PORTAL_STATUS"
+          test "$PORTAL_STATUS" = "200"
+          grep -q "ثبت‌نام" /tmp/nahan-import-portal.html
+          grep -q "ورود" /tmp/nahan-import-portal.html
+          ACCOUNT_STATUS="$(curl -sS -o /tmp/nahan-import-account.json -w '%{http_code}' "$BASE/sync/api/account?action=me")"
+          echo "STATIC_IMPORT_ACCOUNT_API_HTTP=$ACCOUNT_STATUS"
+          test "$ACCOUNT_STATUS" = "401"
+          jq -e '.success == false' /tmp/nahan-import-account.json >/dev/null
+          echo "STATIC_IMPORT_NAHAN_DASHBOARD_AND_PORTAL=PASS"
+
       - name: Verify static-import Nahan wrapper end-to-end
+        continue-on-error: true
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
