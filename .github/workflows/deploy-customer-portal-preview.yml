@@ -49,7 +49,10 @@ jobs:
       - name: Verify registration-first homepage and admin route
         run: |
           BASE="https://pomp-net-mohammad-core-preview-v2.mobailebartar-app179.workers.dev"
-          curl --retry 10 --retry-delay 3 --retry-all-errors -fsS "$BASE/" -o /tmp/home.html
+          ROOT_STATUS="$(curl -sS -o /tmp/home.html -w '%{http_code}' "$BASE/")"
+          echo "ROOT_HTTP_STATUS=$ROOT_STATUS"
+          head -c 5000 /tmp/home.html || true
+          test "$ROOT_STATUS" = "200"
           grep -q 'ثبت‌نام' /tmp/home.html
           grep -q 'ورود' /tmp/home.html
           curl --retry 10 --retry-delay 3 --retry-all-errors -fsS "$BASE/portal" -o /tmp/portal.html
