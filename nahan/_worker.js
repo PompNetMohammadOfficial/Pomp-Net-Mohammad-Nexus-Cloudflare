@@ -1035,7 +1035,36 @@ function serveSubscriptionInfoPage(user, host, url, request) {
           #main-card .card-inner{padding:14px!important}
         }
         @media(prefers-reduced-motion:reduce){#main-card *{scroll-behavior:auto!important;transition:none!important}}
-    </style>
+    
+/* POMP NET MOHAMMAD — unified lighthouse / ember glass theme; visual-only overrides */
+:root{color-scheme:dark;--pomp-amber:#f5a33b;--pomp-fire:#f07824;--pomp-ice:#4bb8e8;--pomp-glass:rgba(7,15,24,.76);--pomp-line:rgba(185,211,231,.20)}
+html,html.dark,body,html.dark body{background-color:#05090f!important;color:#edf4fa!important}
+body{background-image:radial-gradient(ellipse at 14% 20%,rgba(0,132,190,.15),transparent 36%),radial-gradient(ellipse at 84% 78%,rgba(239,111,25,.13),transparent 38%),linear-gradient(145deg,#03070d,#0a1420 52%,#05080d)!important;background-attachment:fixed!important}
+#main-card,#login-box,#dash-box,#account-auth-card,#account-portal,.card,.modal-card{background:linear-gradient(145deg,rgba(8,18,29,.88),rgba(4,10,17,.91))!important;border:1px solid rgba(169,201,224,.24)!important;box-shadow:0 22px 72px rgba(0,0,0,.42),inset 0 1px 0 rgba(255,255,255,.07)!important;backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);color:#edf4fa!important}
+#main-card .card-main,#main-card .card-inner,.card-main,.card-inner,html.dark .bg-white,html.dark .bg-slate-50,html.dark .bg-indigo-50,html.dark .bg-darkcard,#dash-box .bg-white,#dash-box .bg-slate-50{background:linear-gradient(145deg,rgba(15,29,43,.78),rgba(6,14,23,.82))!important;border:1px solid rgba(160,194,218,.18)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.045),0 12px 30px rgba(0,0,0,.20)!important;color:#edf4fa!important;backdrop-filter:blur(16px)}
+#main-card h1,#main-card h2,#main-card h3,#dash-box h1,#dash-box h2,#dash-box h3,#login-box h1,#login-box h2{color:#f4f7fb!important;text-shadow:0 2px 20px rgba(245,163,59,.12)}
+#main-card p,#main-card label,#dash-box p,#dash-box label,#login-box p,#login-box label{color:rgba(226,236,245,.86)!important}
+#main-card .text-secondary,#dash-box .text-secondary{color:#b8c9d8!important}
+#main-card .text-muted,#dash-box .text-muted{color:#91a5b8!important}
+#main-card input,#main-card select,#main-card textarea,#login-box input,#dash-box input,#dash-box select,#dash-box textarea,.login-input{background:linear-gradient(110deg,rgba(255,255,255,.075),rgba(255,255,255,.025))!important;color:#f2f6fa!important;border:1px solid rgba(172,201,223,.27)!important;border-radius:14px!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.035)!important}
+#main-card input::placeholder,#login-box input::placeholder,#dash-box input::placeholder{color:#92a4b5!important}
+#main-card input:focus,#main-card select:focus,#main-card textarea:focus,#login-box input:focus,#dash-box input:focus,#dash-box select:focus,#dash-box textarea:focus,.login-input:focus{border-color:rgba(245,163,59,.78)!important;box-shadow:0 0 0 3px rgba(245,163,59,.10),0 0 22px rgba(75,184,232,.08)!important;outline:none!important}
+#main-card .btn-primary,#main-card button.btn-primary,#login-box .login-btn,#dash-box .btn-primary,html.dark .bg-primary,.login-btn{background:linear-gradient(105deg,#9d421c 0%,#e87925 52%,#f2ad43 100%)!important;color:#fff!important;border:1px solid rgba(255,205,135,.38)!important;box-shadow:0 9px 28px rgba(220,105,30,.22),inset 0 1px 0 rgba(255,255,255,.20)!important}
+#main-card .btn-secondary,#theme-toggle,#lang-toggle,#dash-box .btn-secondary,.btn-top-bar,.icon-btn{background:rgba(10,24,37,.72)!important;color:#e8f0f7!important;border:1px solid rgba(158,195,221,.22)!important}
+#main-card a,#dash-box a{color:#f4b65f}
+#main-card .progress-bar-bg,#dash-box .progress-bar-bg{background:rgba(149,180,205,.18)!important}
+#main-card [style*="background: var(--accent)"],#dash-box [style*="background: var(--accent)"]{background:linear-gradient(90deg,#f5b04a,#e87525)!important}
+#main-card .modal-overlay,#dash-box .modal-overlay{background:rgba(0,0,0,.72)!important;backdrop-filter:blur(9px)}
+html.dark aside{background:rgba(5,12,20,.78)!important;border-inline-end:1px solid rgba(157,194,220,.18)!important;backdrop-filter:blur(22px)!important}
+.nav-item.active,.dark .nav-item.active,html.dark .nav-item.active{background:linear-gradient(90deg,rgba(240,130,43,.16),rgba(57,157,202,.06),transparent)!important;color:#ffd18d!important;border-inline-start:3px solid #ee9b3b!important}
+.mobile-nav-item.active,.dark .mobile-nav-item.active{color:#f3ad53!important}
+.login-btn:hover,#main-card button:hover,#dash-box button:hover{filter:brightness(1.08)}
+#login-box:before{content:none!important}
+body:before{background:linear-gradient(90deg,transparent 0 38%,rgba(239,124,39,.45) 46%,rgba(255,215,156,.72) 50%,rgba(75,184,232,.35) 54%,transparent 62%)!important;box-shadow:0 0 9px rgba(239,124,39,.25)!important}
+@media(max-width:767px){#main-card,#dash-box,#login-box{border-radius:22px!important}html.dark aside{background:rgba(5,12,20,.92)!important}}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}}
+
+</style>
 <style id="pompnet-premium-theme">
 :root{color-scheme:dark}
 html.dark,html.dark body{background:#080a0d!important;background-image:radial-gradient(ellipse at 15% 8%,rgba(239,68,68,.13),transparent 38%),radial-gradient(ellipse at 88% 18%,rgba(245,158,11,.10),transparent 34%),radial-gradient(ellipse at 50% 100%,rgba(120,53,15,.10),transparent 46%)!important;color:#f8fafc!important}
@@ -1055,6 +1084,35 @@ html.dark .border-primary{border-color:rgba(248,113,113,.55)!important}
 html.dark input:focus,html.dark select:focus,html.dark textarea:focus{border-color:rgba(248,113,113,.7)!important;box-shadow:0 0 0 3px rgba(239,68,68,.12)!important}
 html.dark .btn-top-bar:hover,html.dark .icon-btn:hover,html.dark .eye-btn:hover{color:#fb7185!important}
 @media(prefers-reduced-motion:reduce){body:before,#login-box:before{animation:none!important}}
+
+/* POMP NET MOHAMMAD — unified lighthouse / ember glass theme; visual-only overrides */
+:root{color-scheme:dark;--pomp-amber:#f5a33b;--pomp-fire:#f07824;--pomp-ice:#4bb8e8;--pomp-glass:rgba(7,15,24,.76);--pomp-line:rgba(185,211,231,.20)}
+html,html.dark,body,html.dark body{background-color:#05090f!important;color:#edf4fa!important}
+body{background-image:radial-gradient(ellipse at 14% 20%,rgba(0,132,190,.15),transparent 36%),radial-gradient(ellipse at 84% 78%,rgba(239,111,25,.13),transparent 38%),linear-gradient(145deg,#03070d,#0a1420 52%,#05080d)!important;background-attachment:fixed!important}
+#main-card,#login-box,#dash-box,#account-auth-card,#account-portal,.card,.modal-card{background:linear-gradient(145deg,rgba(8,18,29,.88),rgba(4,10,17,.91))!important;border:1px solid rgba(169,201,224,.24)!important;box-shadow:0 22px 72px rgba(0,0,0,.42),inset 0 1px 0 rgba(255,255,255,.07)!important;backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);color:#edf4fa!important}
+#main-card .card-main,#main-card .card-inner,.card-main,.card-inner,html.dark .bg-white,html.dark .bg-slate-50,html.dark .bg-indigo-50,html.dark .bg-darkcard,#dash-box .bg-white,#dash-box .bg-slate-50{background:linear-gradient(145deg,rgba(15,29,43,.78),rgba(6,14,23,.82))!important;border:1px solid rgba(160,194,218,.18)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.045),0 12px 30px rgba(0,0,0,.20)!important;color:#edf4fa!important;backdrop-filter:blur(16px)}
+#main-card h1,#main-card h2,#main-card h3,#dash-box h1,#dash-box h2,#dash-box h3,#login-box h1,#login-box h2{color:#f4f7fb!important;text-shadow:0 2px 20px rgba(245,163,59,.12)}
+#main-card p,#main-card label,#dash-box p,#dash-box label,#login-box p,#login-box label{color:rgba(226,236,245,.86)!important}
+#main-card .text-secondary,#dash-box .text-secondary{color:#b8c9d8!important}
+#main-card .text-muted,#dash-box .text-muted{color:#91a5b8!important}
+#main-card input,#main-card select,#main-card textarea,#login-box input,#dash-box input,#dash-box select,#dash-box textarea,.login-input{background:linear-gradient(110deg,rgba(255,255,255,.075),rgba(255,255,255,.025))!important;color:#f2f6fa!important;border:1px solid rgba(172,201,223,.27)!important;border-radius:14px!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.035)!important}
+#main-card input::placeholder,#login-box input::placeholder,#dash-box input::placeholder{color:#92a4b5!important}
+#main-card input:focus,#main-card select:focus,#main-card textarea:focus,#login-box input:focus,#dash-box input:focus,#dash-box select:focus,#dash-box textarea:focus,.login-input:focus{border-color:rgba(245,163,59,.78)!important;box-shadow:0 0 0 3px rgba(245,163,59,.10),0 0 22px rgba(75,184,232,.08)!important;outline:none!important}
+#main-card .btn-primary,#main-card button.btn-primary,#login-box .login-btn,#dash-box .btn-primary,html.dark .bg-primary,.login-btn{background:linear-gradient(105deg,#9d421c 0%,#e87925 52%,#f2ad43 100%)!important;color:#fff!important;border:1px solid rgba(255,205,135,.38)!important;box-shadow:0 9px 28px rgba(220,105,30,.22),inset 0 1px 0 rgba(255,255,255,.20)!important}
+#main-card .btn-secondary,#theme-toggle,#lang-toggle,#dash-box .btn-secondary,.btn-top-bar,.icon-btn{background:rgba(10,24,37,.72)!important;color:#e8f0f7!important;border:1px solid rgba(158,195,221,.22)!important}
+#main-card a,#dash-box a{color:#f4b65f}
+#main-card .progress-bar-bg,#dash-box .progress-bar-bg{background:rgba(149,180,205,.18)!important}
+#main-card [style*="background: var(--accent)"],#dash-box [style*="background: var(--accent)"]{background:linear-gradient(90deg,#f5b04a,#e87525)!important}
+#main-card .modal-overlay,#dash-box .modal-overlay{background:rgba(0,0,0,.72)!important;backdrop-filter:blur(9px)}
+html.dark aside{background:rgba(5,12,20,.78)!important;border-inline-end:1px solid rgba(157,194,220,.18)!important;backdrop-filter:blur(22px)!important}
+.nav-item.active,.dark .nav-item.active,html.dark .nav-item.active{background:linear-gradient(90deg,rgba(240,130,43,.16),rgba(57,157,202,.06),transparent)!important;color:#ffd18d!important;border-inline-start:3px solid #ee9b3b!important}
+.mobile-nav-item.active,.dark .mobile-nav-item.active{color:#f3ad53!important}
+.login-btn:hover,#main-card button:hover,#dash-box button:hover{filter:brightness(1.08)}
+#login-box:before{content:none!important}
+body:before{background:linear-gradient(90deg,transparent 0 38%,rgba(239,124,39,.45) 46%,rgba(255,215,156,.72) 50%,rgba(75,184,232,.35) 54%,transparent 62%)!important;box-shadow:0 0 9px rgba(239,124,39,.25)!important}
+@media(max-width:767px){#main-card,#dash-box,#login-box{border-radius:22px!important}html.dark aside{background:rgba(5,12,20,.92)!important}}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}}
+
 </style>
 </head>
 <body class="min-h-screen py-6 px-4 flex flex-col items-center justify-center fade-in">
@@ -5670,6 +5728,35 @@ label{display:block;font-size:12px;color:#d4dbe4;margin:13px 0 7px}input{width:1
 .msg{display:none;margin:14px 0 0;padding:11px 13px;border-radius:11px;font-size:12px;line-height:1.9}.msg.show{display:block}.error{background:#7f1d1d44;border:1px solid #ef444466;color:#fecaca}.success{background:#14532d44;border:1px solid #22c55e66;color:#bbf7d0}
 .hint{font-size:11px;color:#9aa7b7;line-height:1.9;margin-top:14px}.account{display:none}.account.show{display:block}.status{border:1px solid #ffffff22;border-radius:14px;padding:14px;margin:18px 0;background:#ffffff08}.link{display:block;color:#ffbd70;word-break:break-all;margin-top:12px}.logout{background:#242b36;border:1px solid #ffffff24;color:#fff;border-radius:11px;padding:10px 16px;font:600 12px Vazirmatn}
 footer{text-align:center;color:#758194;font-size:10px;padding:0 16px 20px}
+
+/* POMP NET MOHAMMAD — unified lighthouse / ember glass theme; visual-only overrides */
+:root{color-scheme:dark;--pomp-amber:#f5a33b;--pomp-fire:#f07824;--pomp-ice:#4bb8e8;--pomp-glass:rgba(7,15,24,.76);--pomp-line:rgba(185,211,231,.20)}
+html,html.dark,body,html.dark body{background-color:#05090f!important;color:#edf4fa!important}
+body{background-image:radial-gradient(ellipse at 14% 20%,rgba(0,132,190,.15),transparent 36%),radial-gradient(ellipse at 84% 78%,rgba(239,111,25,.13),transparent 38%),linear-gradient(145deg,#03070d,#0a1420 52%,#05080d)!important;background-attachment:fixed!important}
+#main-card,#login-box,#dash-box,#account-auth-card,#account-portal,.card,.modal-card{background:linear-gradient(145deg,rgba(8,18,29,.88),rgba(4,10,17,.91))!important;border:1px solid rgba(169,201,224,.24)!important;box-shadow:0 22px 72px rgba(0,0,0,.42),inset 0 1px 0 rgba(255,255,255,.07)!important;backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);color:#edf4fa!important}
+#main-card .card-main,#main-card .card-inner,.card-main,.card-inner,html.dark .bg-white,html.dark .bg-slate-50,html.dark .bg-indigo-50,html.dark .bg-darkcard,#dash-box .bg-white,#dash-box .bg-slate-50{background:linear-gradient(145deg,rgba(15,29,43,.78),rgba(6,14,23,.82))!important;border:1px solid rgba(160,194,218,.18)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.045),0 12px 30px rgba(0,0,0,.20)!important;color:#edf4fa!important;backdrop-filter:blur(16px)}
+#main-card h1,#main-card h2,#main-card h3,#dash-box h1,#dash-box h2,#dash-box h3,#login-box h1,#login-box h2{color:#f4f7fb!important;text-shadow:0 2px 20px rgba(245,163,59,.12)}
+#main-card p,#main-card label,#dash-box p,#dash-box label,#login-box p,#login-box label{color:rgba(226,236,245,.86)!important}
+#main-card .text-secondary,#dash-box .text-secondary{color:#b8c9d8!important}
+#main-card .text-muted,#dash-box .text-muted{color:#91a5b8!important}
+#main-card input,#main-card select,#main-card textarea,#login-box input,#dash-box input,#dash-box select,#dash-box textarea,.login-input{background:linear-gradient(110deg,rgba(255,255,255,.075),rgba(255,255,255,.025))!important;color:#f2f6fa!important;border:1px solid rgba(172,201,223,.27)!important;border-radius:14px!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.035)!important}
+#main-card input::placeholder,#login-box input::placeholder,#dash-box input::placeholder{color:#92a4b5!important}
+#main-card input:focus,#main-card select:focus,#main-card textarea:focus,#login-box input:focus,#dash-box input:focus,#dash-box select:focus,#dash-box textarea:focus,.login-input:focus{border-color:rgba(245,163,59,.78)!important;box-shadow:0 0 0 3px rgba(245,163,59,.10),0 0 22px rgba(75,184,232,.08)!important;outline:none!important}
+#main-card .btn-primary,#main-card button.btn-primary,#login-box .login-btn,#dash-box .btn-primary,html.dark .bg-primary,.login-btn{background:linear-gradient(105deg,#9d421c 0%,#e87925 52%,#f2ad43 100%)!important;color:#fff!important;border:1px solid rgba(255,205,135,.38)!important;box-shadow:0 9px 28px rgba(220,105,30,.22),inset 0 1px 0 rgba(255,255,255,.20)!important}
+#main-card .btn-secondary,#theme-toggle,#lang-toggle,#dash-box .btn-secondary,.btn-top-bar,.icon-btn{background:rgba(10,24,37,.72)!important;color:#e8f0f7!important;border:1px solid rgba(158,195,221,.22)!important}
+#main-card a,#dash-box a{color:#f4b65f}
+#main-card .progress-bar-bg,#dash-box .progress-bar-bg{background:rgba(149,180,205,.18)!important}
+#main-card [style*="background: var(--accent)"],#dash-box [style*="background: var(--accent)"]{background:linear-gradient(90deg,#f5b04a,#e87525)!important}
+#main-card .modal-overlay,#dash-box .modal-overlay{background:rgba(0,0,0,.72)!important;backdrop-filter:blur(9px)}
+html.dark aside{background:rgba(5,12,20,.78)!important;border-inline-end:1px solid rgba(157,194,220,.18)!important;backdrop-filter:blur(22px)!important}
+.nav-item.active,.dark .nav-item.active,html.dark .nav-item.active{background:linear-gradient(90deg,rgba(240,130,43,.16),rgba(57,157,202,.06),transparent)!important;color:#ffd18d!important;border-inline-start:3px solid #ee9b3b!important}
+.mobile-nav-item.active,.dark .mobile-nav-item.active{color:#f3ad53!important}
+.login-btn:hover,#main-card button:hover,#dash-box button:hover{filter:brightness(1.08)}
+#login-box:before{content:none!important}
+body:before{background:linear-gradient(90deg,transparent 0 38%,rgba(239,124,39,.45) 46%,rgba(255,215,156,.72) 50%,rgba(75,184,232,.35) 54%,transparent 62%)!important;box-shadow:0 0 9px rgba(239,124,39,.25)!important}
+@media(max-width:767px){#main-card,#dash-box,#login-box{border-radius:22px!important}html.dark aside{background:rgba(5,12,20,.92)!important}}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}}
+
 </style></head>
 <body><main class="card"><div class="line"></div><section class="inner">
 <div class="brand">🔮 POMP NET MOHAMMAD</div><div class="sub">درگاه امن کاربران و مدیریت اشتراک</div>
@@ -6290,7 +6377,36 @@ html.dark #dash-box .rounded-2xl{scroll-margin-top:18px}
   #dash-box *{scroll-behavior:auto!important;transition:none!important}
 }
 
-      </style>
+      
+/* POMP NET MOHAMMAD — unified lighthouse / ember glass theme; visual-only overrides */
+:root{color-scheme:dark;--pomp-amber:#f5a33b;--pomp-fire:#f07824;--pomp-ice:#4bb8e8;--pomp-glass:rgba(7,15,24,.76);--pomp-line:rgba(185,211,231,.20)}
+html,html.dark,body,html.dark body{background-color:#05090f!important;color:#edf4fa!important}
+body{background-image:radial-gradient(ellipse at 14% 20%,rgba(0,132,190,.15),transparent 36%),radial-gradient(ellipse at 84% 78%,rgba(239,111,25,.13),transparent 38%),linear-gradient(145deg,#03070d,#0a1420 52%,#05080d)!important;background-attachment:fixed!important}
+#main-card,#login-box,#dash-box,#account-auth-card,#account-portal,.card,.modal-card{background:linear-gradient(145deg,rgba(8,18,29,.88),rgba(4,10,17,.91))!important;border:1px solid rgba(169,201,224,.24)!important;box-shadow:0 22px 72px rgba(0,0,0,.42),inset 0 1px 0 rgba(255,255,255,.07)!important;backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);color:#edf4fa!important}
+#main-card .card-main,#main-card .card-inner,.card-main,.card-inner,html.dark .bg-white,html.dark .bg-slate-50,html.dark .bg-indigo-50,html.dark .bg-darkcard,#dash-box .bg-white,#dash-box .bg-slate-50{background:linear-gradient(145deg,rgba(15,29,43,.78),rgba(6,14,23,.82))!important;border:1px solid rgba(160,194,218,.18)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.045),0 12px 30px rgba(0,0,0,.20)!important;color:#edf4fa!important;backdrop-filter:blur(16px)}
+#main-card h1,#main-card h2,#main-card h3,#dash-box h1,#dash-box h2,#dash-box h3,#login-box h1,#login-box h2{color:#f4f7fb!important;text-shadow:0 2px 20px rgba(245,163,59,.12)}
+#main-card p,#main-card label,#dash-box p,#dash-box label,#login-box p,#login-box label{color:rgba(226,236,245,.86)!important}
+#main-card .text-secondary,#dash-box .text-secondary{color:#b8c9d8!important}
+#main-card .text-muted,#dash-box .text-muted{color:#91a5b8!important}
+#main-card input,#main-card select,#main-card textarea,#login-box input,#dash-box input,#dash-box select,#dash-box textarea,.login-input{background:linear-gradient(110deg,rgba(255,255,255,.075),rgba(255,255,255,.025))!important;color:#f2f6fa!important;border:1px solid rgba(172,201,223,.27)!important;border-radius:14px!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.035)!important}
+#main-card input::placeholder,#login-box input::placeholder,#dash-box input::placeholder{color:#92a4b5!important}
+#main-card input:focus,#main-card select:focus,#main-card textarea:focus,#login-box input:focus,#dash-box input:focus,#dash-box select:focus,#dash-box textarea:focus,.login-input:focus{border-color:rgba(245,163,59,.78)!important;box-shadow:0 0 0 3px rgba(245,163,59,.10),0 0 22px rgba(75,184,232,.08)!important;outline:none!important}
+#main-card .btn-primary,#main-card button.btn-primary,#login-box .login-btn,#dash-box .btn-primary,html.dark .bg-primary,.login-btn{background:linear-gradient(105deg,#9d421c 0%,#e87925 52%,#f2ad43 100%)!important;color:#fff!important;border:1px solid rgba(255,205,135,.38)!important;box-shadow:0 9px 28px rgba(220,105,30,.22),inset 0 1px 0 rgba(255,255,255,.20)!important}
+#main-card .btn-secondary,#theme-toggle,#lang-toggle,#dash-box .btn-secondary,.btn-top-bar,.icon-btn{background:rgba(10,24,37,.72)!important;color:#e8f0f7!important;border:1px solid rgba(158,195,221,.22)!important}
+#main-card a,#dash-box a{color:#f4b65f}
+#main-card .progress-bar-bg,#dash-box .progress-bar-bg{background:rgba(149,180,205,.18)!important}
+#main-card [style*="background: var(--accent)"],#dash-box [style*="background: var(--accent)"]{background:linear-gradient(90deg,#f5b04a,#e87525)!important}
+#main-card .modal-overlay,#dash-box .modal-overlay{background:rgba(0,0,0,.72)!important;backdrop-filter:blur(9px)}
+html.dark aside{background:rgba(5,12,20,.78)!important;border-inline-end:1px solid rgba(157,194,220,.18)!important;backdrop-filter:blur(22px)!important}
+.nav-item.active,.dark .nav-item.active,html.dark .nav-item.active{background:linear-gradient(90deg,rgba(240,130,43,.16),rgba(57,157,202,.06),transparent)!important;color:#ffd18d!important;border-inline-start:3px solid #ee9b3b!important}
+.mobile-nav-item.active,.dark .mobile-nav-item.active{color:#f3ad53!important}
+.login-btn:hover,#main-card button:hover,#dash-box button:hover{filter:brightness(1.08)}
+#login-box:before{content:none!important}
+body:before{background:linear-gradient(90deg,transparent 0 38%,rgba(239,124,39,.45) 46%,rgba(255,215,156,.72) 50%,rgba(75,184,232,.35) 54%,transparent 62%)!important;box-shadow:0 0 9px rgba(239,124,39,.25)!important}
+@media(max-width:767px){#main-card,#dash-box,#login-box{border-radius:22px!important}html.dark aside{background:rgba(5,12,20,.92)!important}}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}}
+
+</style>
   </head>
   <body class="text-slate-800 dark:text-slate-200 h-[100dvh] flex flex-col md:flex-row overflow-hidden selection:bg-primary selection:text-white transition-colors duration-300 bg-slate-50 dark:bg-darkbg">
 
@@ -6393,6 +6509,35 @@ html.dark #dash-box .rounded-2xl{scroll-margin-top:18px}
 .pomp-vitals-caption{font:700 8px/1.2 ui-monospace,monospace;letter-spacing:.18em;color:#d6a64b}
 @keyframes pompHeartbeat{0%,100%{transform:scale(1)}12%{transform:scale(1.28)}24%{transform:scale(.96)}36%{transform:scale(1.18)}52%{transform:scale(1)}}
 @media(prefers-reduced-motion:reduce){.pomp-heart{animation:none}}
+
+/* POMP NET MOHAMMAD — unified lighthouse / ember glass theme; visual-only overrides */
+:root{color-scheme:dark;--pomp-amber:#f5a33b;--pomp-fire:#f07824;--pomp-ice:#4bb8e8;--pomp-glass:rgba(7,15,24,.76);--pomp-line:rgba(185,211,231,.20)}
+html,html.dark,body,html.dark body{background-color:#05090f!important;color:#edf4fa!important}
+body{background-image:radial-gradient(ellipse at 14% 20%,rgba(0,132,190,.15),transparent 36%),radial-gradient(ellipse at 84% 78%,rgba(239,111,25,.13),transparent 38%),linear-gradient(145deg,#03070d,#0a1420 52%,#05080d)!important;background-attachment:fixed!important}
+#main-card,#login-box,#dash-box,#account-auth-card,#account-portal,.card,.modal-card{background:linear-gradient(145deg,rgba(8,18,29,.88),rgba(4,10,17,.91))!important;border:1px solid rgba(169,201,224,.24)!important;box-shadow:0 22px 72px rgba(0,0,0,.42),inset 0 1px 0 rgba(255,255,255,.07)!important;backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);color:#edf4fa!important}
+#main-card .card-main,#main-card .card-inner,.card-main,.card-inner,html.dark .bg-white,html.dark .bg-slate-50,html.dark .bg-indigo-50,html.dark .bg-darkcard,#dash-box .bg-white,#dash-box .bg-slate-50{background:linear-gradient(145deg,rgba(15,29,43,.78),rgba(6,14,23,.82))!important;border:1px solid rgba(160,194,218,.18)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.045),0 12px 30px rgba(0,0,0,.20)!important;color:#edf4fa!important;backdrop-filter:blur(16px)}
+#main-card h1,#main-card h2,#main-card h3,#dash-box h1,#dash-box h2,#dash-box h3,#login-box h1,#login-box h2{color:#f4f7fb!important;text-shadow:0 2px 20px rgba(245,163,59,.12)}
+#main-card p,#main-card label,#dash-box p,#dash-box label,#login-box p,#login-box label{color:rgba(226,236,245,.86)!important}
+#main-card .text-secondary,#dash-box .text-secondary{color:#b8c9d8!important}
+#main-card .text-muted,#dash-box .text-muted{color:#91a5b8!important}
+#main-card input,#main-card select,#main-card textarea,#login-box input,#dash-box input,#dash-box select,#dash-box textarea,.login-input{background:linear-gradient(110deg,rgba(255,255,255,.075),rgba(255,255,255,.025))!important;color:#f2f6fa!important;border:1px solid rgba(172,201,223,.27)!important;border-radius:14px!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.035)!important}
+#main-card input::placeholder,#login-box input::placeholder,#dash-box input::placeholder{color:#92a4b5!important}
+#main-card input:focus,#main-card select:focus,#main-card textarea:focus,#login-box input:focus,#dash-box input:focus,#dash-box select:focus,#dash-box textarea:focus,.login-input:focus{border-color:rgba(245,163,59,.78)!important;box-shadow:0 0 0 3px rgba(245,163,59,.10),0 0 22px rgba(75,184,232,.08)!important;outline:none!important}
+#main-card .btn-primary,#main-card button.btn-primary,#login-box .login-btn,#dash-box .btn-primary,html.dark .bg-primary,.login-btn{background:linear-gradient(105deg,#9d421c 0%,#e87925 52%,#f2ad43 100%)!important;color:#fff!important;border:1px solid rgba(255,205,135,.38)!important;box-shadow:0 9px 28px rgba(220,105,30,.22),inset 0 1px 0 rgba(255,255,255,.20)!important}
+#main-card .btn-secondary,#theme-toggle,#lang-toggle,#dash-box .btn-secondary,.btn-top-bar,.icon-btn{background:rgba(10,24,37,.72)!important;color:#e8f0f7!important;border:1px solid rgba(158,195,221,.22)!important}
+#main-card a,#dash-box a{color:#f4b65f}
+#main-card .progress-bar-bg,#dash-box .progress-bar-bg{background:rgba(149,180,205,.18)!important}
+#main-card [style*="background: var(--accent)"],#dash-box [style*="background: var(--accent)"]{background:linear-gradient(90deg,#f5b04a,#e87525)!important}
+#main-card .modal-overlay,#dash-box .modal-overlay{background:rgba(0,0,0,.72)!important;backdrop-filter:blur(9px)}
+html.dark aside{background:rgba(5,12,20,.78)!important;border-inline-end:1px solid rgba(157,194,220,.18)!important;backdrop-filter:blur(22px)!important}
+.nav-item.active,.dark .nav-item.active,html.dark .nav-item.active{background:linear-gradient(90deg,rgba(240,130,43,.16),rgba(57,157,202,.06),transparent)!important;color:#ffd18d!important;border-inline-start:3px solid #ee9b3b!important}
+.mobile-nav-item.active,.dark .mobile-nav-item.active{color:#f3ad53!important}
+.login-btn:hover,#main-card button:hover,#dash-box button:hover{filter:brightness(1.08)}
+#login-box:before{content:none!important}
+body:before{background:linear-gradient(90deg,transparent 0 38%,rgba(239,124,39,.45) 46%,rgba(255,215,156,.72) 50%,rgba(75,184,232,.35) 54%,transparent 62%)!important;box-shadow:0 0 9px rgba(239,124,39,.25)!important}
+@media(max-width:767px){#main-card,#dash-box,#login-box{border-radius:22px!important}html.dark aside{background:rgba(5,12,20,.92)!important}}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}}
+
 </style>
               <div class="text-center mb-8">
                   <div class="relative inline-flex items-center justify-center mb-5">
