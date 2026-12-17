@@ -9,6 +9,6 @@ enabled = true
 [[d1_databases]]
 binding = "IOT_DB"
 database_name = "pomp-net-mohammad-db"
-database_id = "REPLACE_WITH_NAHAN_D1_DATABASE_ID"
+database_id = "d3060b02-8396-47e4-ad61-b99b5a983839"
 
-# Deployment trigger: validate the configured D1_DATABASE_ID environment secret.
+# D1 database ID is a resource identifier, not an authentication secret.
