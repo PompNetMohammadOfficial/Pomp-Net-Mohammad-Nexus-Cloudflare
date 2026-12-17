@@ -668,6 +668,7 @@ export default function App() {
                 {activeTab === 'clients' && (
                   <ClientsTab
                     clients={panelData.clients}
+                    authToken={authToken || ''}
                     t={t}
                     lang={lang}
                     onCreateClient={handleCreateClient}
