@@ -314,8 +314,8 @@ async function revokeAdminSession(token, env) {
 
 async function isAdminKey(key, env) {
     if (!key) return false;
-    if (env && env.POMP_ADMIN_KEY && key === env.POMP_ADMIN_KEY) return true;
-    if (!(env && env.POMP_ADMIN_KEY) && sysConfig.masterKey && key === sysConfig.masterKey) return true;
+    // Never fall back to a plaintext administrator key stored in D1.
+    if (env?.POMP_ADMIN_KEY && portalConstantTimeEqual(key, env.POMP_ADMIN_KEY)) return true;
     return await isValidAdminSession(key, env);
 }
 
@@ -1344,14 +1344,10 @@ async function loadSysConfig(env) {
             if (!sysConfigLoading) {
                 sysConfigLoading = d1Get(env, "sys_config").then(async stored => {
                     sysConfig = { ...SYSTEM_DEFAULTS, ...(stored ? JSON.parse(stored) : null) };
-                    if (env.POMP_ADMIN_KEY && sysConfig.masterKey) {
+                    // Purge all legacy plaintext admin keys, even when the Worker Secret is not configured.
+                    if (sysConfig.masterKey) {
                         sysConfig.masterKey = "";
                         await d1Put(env, "sys_config", JSON.stringify(sysConfig));
-                    }
-                    // Upgrade only the untouched upstream default; preserve custom administrator passwords.
-                    if (sysConfig.masterKey === "admin") {
-                        sysConfig.masterKey = SYSTEM_DEFAULTS.masterKey;
-                        if (env.IOT_DB) await d1Put(env, "sys_config", JSON.stringify(sysConfig));
                     }
                     sysConfigCacheTime = Date.now();
                 }).catch(() => {
@@ -2199,6 +2195,7 @@ async function handleConfigSync(request, env, ctx) {
             for (const field of ["masterKey", "tgToken", "tgChatId", "tgAdminId", "cfApiToken", "cfAccountId", "syncApiKey"]) {
                 if (typeof data.config[field] !== "string" || data.config[field].length === 0) nextConfig[field] = sysConfig[field] || "";
             }
+            nextConfig.masterKey = "";
             if (preserveApiKeys.length > 0 && (!data.config.panelApiKeys || data.config.panelApiKeys.length === 0)) {
                 nextConfig.panelApiKeys = preserveApiKeys;
             }
@@ -3841,17 +3838,9 @@ async function handleTelegramWebhook(request, env, hostName, ctx) {
                         return new Response("OK", { status: 200 });
                     }
                     if (state.step === "tg_edit_pass") {
-                        if (env.POMP_ADMIN_KEY) {
-                            tgState[chatId] = null;
-                            ctx?.waitUntil(d1Put(env, "tg_bot_state", JSON.stringify(tgState)).catch(()=>{}));
-                            await sendOrEdit(chatId, "رمز مدیر از Secret کلودفلر مدیریت می‌شود؛ برای تغییر آن مقدار POMP_ADMIN_KEY را در تنظیمات Worker عوض کنید.", { inline_keyboard: [[{ text: "◀️ " + t("btn_back"), callback_data: "tg_settings_menu" }]] });
-                            return new Response("OK", { status: 200 });
-                        }
-                        sysConfig.masterKey = text;
-                        await cachedD1Put(env, "sys_config", JSON.stringify(sysConfig));
                         tgState[chatId] = null;
                         ctx?.waitUntil(d1Put(env, "tg_bot_state", JSON.stringify(tgState)).catch(()=>{}));
-                        await sendOrEdit(chatId, `✅ ${t("tg_pass")}: رمز مدیر تغییر کرد. مقدار رمز در پیام نمایش داده نمی‌شود.`, { inline_keyboard: [[{ text: "◀️ " + t("btn_back"), callback_data: "tg_settings_menu" }]] });
+                        await sendOrEdit(chatId, "رمز مدیر فقط از Secret با نام POMP_ADMIN_KEY در تنظیمات Cloudflare مدیریت می‌شود؛ تغییر رمز از ربات غیرفعال است.", { inline_keyboard: [[{ text: "◀️ " + t("btn_back"), callback_data: "tg_settings_menu" }]] });
                         return new Response("OK", { status: 200 });
                     }
                     if (state.step === "tg_edit_strategy") {
