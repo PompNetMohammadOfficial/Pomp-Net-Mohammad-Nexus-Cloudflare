@@ -120,4 +120,10 @@ jobs:
           echo "LOGIN_SESSION_HTTP=$ME_LOGIN_STATUS"
           test "$ME_LOGIN_STATUS" = "200"
           jq -e '.success == true and .account.subscriptionStatus == "pending"' /tmp/pomp-me-login.json >/dev/null
-          echo "REAL_CUSTOMER_REGISTER_LOGIN_SESSION=PASS"
+          DELETE_STATUS="$(curl -sS -b "$COOKIE_JAR" -c "$COOKIE_JAR" -o /tmp/pomp-delete.json -w '%{http_code}' -X POST "$BASE/sync/api/account?action=delete" -H "Content-Type: application/json" --data '{}')"
+          echo "TEST_ACCOUNT_DELETE_HTTP=$DELETE_STATUS"
+          test "$DELETE_STATUS" = "200"
+          AFTER_DELETE_STATUS="$(curl -sS -b "$COOKIE_JAR" -o /tmp/pomp-after-delete.json -w '%{http_code}' "$BASE/sync/api/account?action=me")"
+          echo "DELETED_SESSION_HTTP=$AFTER_DELETE_STATUS"
+          test "$AFTER_DELETE_STATUS" = "401"
+          echo "REAL_CUSTOMER_REGISTER_LOGIN_SESSION_DELETE=PASS"
