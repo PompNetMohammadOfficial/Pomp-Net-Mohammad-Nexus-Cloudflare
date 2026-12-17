@@ -21,4 +21,8 @@ assert.match(worker, /traffic: \{ totalBytes: totalTrafficReqs/, "Stats API must
 assert.doesNotMatch(worker, /masterKey: "ADMIN_tanel9990"/, "Fresh installations must not ship with a hardcoded administrator password.");
 assert.match(worker, /function isAdminKey\(key, env\)[\s\S]*env\.POMP_ADMIN_KEY/, "Administrator authentication must support a Cloudflare Worker secret override.");
 assert.match(worker, /function getTrafficLimitBytes\(/, "Traffic limits must be stored and evaluated as bytes.");
-console.log("Security, branding and byte-metering regression checks passed.");
+assert.match(worker, /CREATE TABLE IF NOT EXISTS traffic_usage/, "Byte totals must have a durable per-user D1 table.");
+assert.match(worker, /total_bytes = traffic_usage\.total_bytes \+ excluded\.total_bytes/, "Concurrent isolates must increment byte totals atomically.");
+assert.match(worker, /await loadTrafficUsage\(env\)/, "Persisted atomic totals must be reloaded into panel usage.");
+assert.match(worker, /await resetTrafficUsage\(env, uuidClean\)/, "All traffic reset paths must clear the atomic byte store.");
+console.log("Security, branding and atomic byte-metering regression checks passed.");
