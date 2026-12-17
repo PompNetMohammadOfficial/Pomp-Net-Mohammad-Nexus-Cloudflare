@@ -16,6 +16,8 @@ on:
       - "wrangler.sockets-probe.toml"
       - "diagnostics/nahan-module-import-probe.js"
       - "wrangler.nahan-import-probe.toml"
+      - "diagnostics/nahan-static-guard.js"
+      - "wrangler.nahan-static-guard.toml"
       - ".github/workflows/deploy-pompnet-nahan-v2.yml"
 
 permissions:
@@ -101,6 +103,25 @@ jobs:
           cat /tmp/nahan-module-probe.json
           echo "NAHAN_STATIC_IMPORT_RESPONSE_CAPTURED"
           exit 0
+
+      - name: Verify static-import Nahan wrapper end-to-end
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          npx --yes wrangler@4 deploy --config wrangler.nahan-static-guard.toml
+          BASE="https://pomp-net-mohammad-static-guard-probe.mobailebartar-app179.workers.dev"
+          HEALTH_STATUS="$(curl --retry 8 --retry-delay 2 --retry-all-errors -sS -o /tmp/static-guard-health.json -w '%{http_code}' "$BASE/health")"
+          echo "STATIC_GUARD_HEALTH_HTTP=$HEALTH_STATUS"
+          cat /tmp/static-guard-health.json
+          test "$HEALTH_STATUS" = "200"
+          jq -e '.ok == true and .runtime == "static-nahan-import"' /tmp/static-guard-health.json >/dev/null
+          DASH_STATUS="$(curl --retry 8 --retry-delay 2 --retry-all-errors -sS -o /tmp/static-guard-dashboard.html -w '%{http_code}' "$BASE/sync/dash")"
+          echo "STATIC_GUARD_DASHBOARD_HTTP=$DASH_STATUS"
+          test "$DASH_STATUS" = "200"
+          grep -q "POMP NET MOHAMMAD" /tmp/static-guard-dashboard.html
+          echo "STATIC_GUARD_NAHAN_DASHBOARD=PASS"
 
       - name: Validate Nahan Worker bundle
         run: npx --yes wrangler@4 deploy --dry-run --config wrangler.nahan-core-v2.toml
