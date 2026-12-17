@@ -13,6 +13,7 @@ on:
       - "scripts/production-readiness-check.mjs"
       - "wrangler.nahan-core.toml"
       - "wrangler.nahan-import-test.toml"
+      - "wrangler.nahan-core-v2.toml"
       - ".github/workflows/deploy-pompnet-native-preview.yml"
 
 permissions:
@@ -108,6 +109,24 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+
+
+      - name: Deploy clean-name guarded Nahan preview
+        run: npx --yes wrangler@4 deploy --config wrangler.nahan-core-v2.toml
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+
+      - name: Verify clean-name guarded Nahan preview
+        run: |
+          BASE="https://pomp-net-mohammad-core-preview-v2.mobailebartar-app179.workers.dev"
+          for PATH_TO_TEST in /health /; do
+            STATUS="$(curl --retry 10 --retry-delay 3 --retry-all-errors -sS -o /tmp/pompnet-v2-response -w '%{http_code}' "$BASE$PATH_TO_TEST")"
+            BODY="$(cat /tmp/pompnet-v2-response)"
+            echo "CLEAN_NAME_PREVIEW_PATH=$PATH_TO_TEST HTTP=$STATUS"
+            printf '%s\\n' "$BODY" | head -c 2500
+            test "$STATUS" = "200" || { echo "::error::Clean-name preview failed on $PATH_TO_TEST"; exit 1; }
+          done
 
       - name: Capture Cloudflare runtime exception for live probe
         env:
