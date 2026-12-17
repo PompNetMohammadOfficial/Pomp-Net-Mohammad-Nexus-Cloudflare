@@ -831,11 +831,12 @@ function serveSubscriptionInfoPage(user, host, url, request) {
     let syncRaw = cleanUrl.href + (cleanUrl.href.includes('?') ? '&flag=a' : '?flag=a');
 
     const html = `<!DOCTYPE html>
-<html lang="en" dir="ltr">
+<html lang="fa" dir="rtl">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>${user.name} - Subscriber Portal</title>
+    <meta name="theme-color" content="#090b10">
+    <title>💎 POMP NET MOHAMMAD • پنل اشتراک ${user.name}</title>
     <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700;800;900&family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
     <script src="https://cdn.tailwindcss.com"><\/script>
     <script>
@@ -862,10 +863,10 @@ function serveSubscriptionInfoPage(user, host, url, request) {
             --text-primary: #0f172a;
             --text-secondary: #475569;
             --text-muted: #94a3b8;
-            --accent: #6366f1;
-            --accent-light: #eef2ff;
-            --accent-border: #c7d2fe;
-            --accent-hover: #4f46e5;
+            --accent: #dc6b20;
+            --accent-light: #fff3e8;
+            --accent-border: #f2b36f;
+            --accent-hover: #b94712;
             --green-bg: #ecfdf5;
             --green-border: #a7f3d0;
             --green-text: #059669;
@@ -4500,19 +4501,27 @@ async function resolveUserProxyIpGeo(user) {
 }
 
 function getConfigName(type, profileName, port, hostName, ip, proxyIp = null, configIndex = 0, ipName = '') {
-    let prefix = sysConfig.namePrefix || "Core";
-    let strategy = sysConfig.nameStrategy || "default";
-    let cleanName = profileName === "Default" ? "" : `-${profileName}`;
-    let typeLab = type === "alpha" ? "V" : "T";
+    const prefix = sysConfig.namePrefix || "POMP NET MOHAMMAD";
+    const strategy = sysConfig.nameStrategy || "default";
+    const cleanName = profileName === "Default" ? "" : `-${profileName}`;
+    const typeLab = type === "alpha" ? "V" : "T";
+    const protoLab = type === "alpha" ? "VLESS" : "TROJAN";
+    const premiumMark = type === "alpha" ? "⚡" : "🛡️";
+    const brand = "💎 POMP NET MOHAMMAD";
+    const decorate = (value) => {
+        const label = String(value || "").trim();
+        return label.startsWith(brand)
+            ? label
+            : `${brand} • ${premiumMark} ${protoLab} • 👤 ${label || profileName} • 🔌 ${port} • 👑 PREMIUM`;
+    };
 
     if (strategy.includes('{') && strategy.includes('}')) {
-        let lookupIp = proxyIp || ip;
-        let geoInfo = getGeoInfo(lookupIp);
-        let protoLab = type === "alpha" ? "VLESS" : "Trojan";
-        let now = new Date();
-        let dateStr = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0') + '-' + String(now.getDate()).padStart(2, '0');
-        let workerName = sysConfig.cfWorkerName || sysConfig.name || hostName || '';
-        let resName = strategy
+        const lookupIp = proxyIp || ip;
+        const geoInfo = getGeoInfo(lookupIp);
+        const now = new Date();
+        const dateStr = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0') + '-' + String(now.getDate()).padStart(2, '0');
+        const workerName = sysConfig.cfWorkerName || sysConfig.name || hostName || '';
+        const resName = strategy
             .replace(/{FLAG}/g, geoInfo.flag)
             .replace(/{COUNTRY}/g, geoInfo.country)
             .replace(/{CITY}/g, geoInfo.city)
@@ -4525,27 +4534,26 @@ function getConfigName(type, profileName, port, hostName, ip, proxyIp = null, co
             .replace(/{IP_NAME}/g, ipName || '')
             .replace(/{HOST}/g, hostName || '')
             .replace(/{DATE}/g, dateStr)
-            .replace(/{INDEX}/g, String(configIndex))
+            .replace(/{INDEX}/g, String(configIndex + 1))
             .replace(/{WORKER}/g, workerName);
-        return resName;
+        return decorate(resName);
     }
 
+    let baseName;
     if (strategy === "type-user-port") {
-        return `${type === "alpha" ? "vl" + "ess" : "tro" + "jan"}-${profileName}-${port}`;
+        baseName = `${type === "alpha" ? "vl" + "ess" : "tro" + "jan"}-${profileName}-${port}`;
     } else if (strategy === "user-port") {
-        return `${profileName}-${port}`;
+        baseName = `${profileName}-${port}`;
     } else if (strategy === "host-port-user") {
-        return `${hostName}-${port}${cleanName}`;
+        baseName = `${hostName}-${port}${cleanName}`;
     } else if (strategy === "prefix-user-port") {
-        return `${prefix}${cleanName}-${port}`;
+        baseName = `${prefix}${cleanName}-${port}`;
+    } else if (strategy === "ip") {
+        baseName = ip || 'unknown';
+    } else {
+        baseName = `${typeLab}-CORE-${port}${cleanName}`;
     }
-    else if (strategy === "ip") {
-        return ip || 'unknown';
-    }
-
-    else { // "default"
-        return `${typeLab}-Core-${port}${cleanName}`;
-    }
+    return decorate(baseName);
 }
 
 function calcEffectiveIps(ips, maxCfg, effectiveMode, effectivePorts) {
@@ -8235,7 +8243,13 @@ html.dark #dash-box .rounded-2xl{scroll-margin-top:18px}
                   if (accountMode === 'register') {
                       document.getElementById('account-error').textContent = data.message || 'حساب ساخته شد.';
                   }
-                  await restoreAccountPortal();
+                  const restored = await restoreAccountPortal();
+                  if (!restored) {
+                      error.textContent = accountMode === 'register'
+                          ? 'حساب ساخته شد، اما دریافت وضعیت حساب کامل نشد. دوباره ثبت‌نام نکنید؛ صفحه را تازه‌سازی و وارد شوید.'
+                          : 'ورود انجام شد، اما بارگذاری حساب کامل نشد. صفحه را تازه‌سازی کنید.';
+                      error.classList.remove('hidden');
+                  }
               } catch (e) {
                   error.textContent = e.message || 'خطای ارتباط با سرویس حساب کاربری.';
                   error.classList.remove('hidden');
