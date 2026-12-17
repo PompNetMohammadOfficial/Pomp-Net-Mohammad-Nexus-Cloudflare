@@ -5558,6 +5558,16 @@ function getDashboardUI(hasDB) {
                   .lock-pulse::after{animation-delay:1.25s;}
                   .btn-shimmer::after{content:'';position:absolute;top:0;left:-100%;width:60%;height:100%;background:linear-gradient(90deg,transparent,rgba(255,255,255,0.12),transparent);animation:shimmer 2.5s ease-in-out infinite;}
               
+
+#login-box{position:relative;isolation:isolate}
+#login-box:before{content:"";position:absolute;inset:-28px -16px;z-index:-1;pointer-events:none;background:radial-gradient(ellipse at 50% 12%,rgba(153,27,27,.16),transparent 54%),radial-gradient(ellipse at 50% 88%,rgba(180,83,9,.10),transparent 55%);filter:blur(16px)}
+#login-box .text-center h2{letter-spacing:.045em;text-shadow:0 3px 28px rgba(245,158,11,.16)}
+#login-box .rounded-3xl.p-8{backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px)}
+#login-box .lock-pulse:after{content:"";position:absolute;inset:-9px;border:1px solid rgba(245,158,11,.2);border-radius:31px;transform:rotate(12deg);pointer-events:none}
+#login-box .login-input{font-size:16px!important}
+#login-box .login-btn{font-size:15px!important;position:relative}
+#login-box .login-btn:focus-visible{outline:2px solid #fbbf24;outline-offset:4px}
+#login-box a{min-height:98px}
 /* POMP NET MOHAMMAD — premium graphite / crimson / gold login */
 .login-input{background:rgba(255,255,255,.055)!important;border:1px solid rgba(245,158,11,.22)!important;border-radius:16px!important;min-height:54px!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.035)!important}
 .login-input:focus{border-color:rgba(245,158,11,.78)!important;box-shadow:0 0 0 3px rgba(245,158,11,.10),0 0 28px rgba(185,28,28,.12)!important}
@@ -7399,7 +7409,8 @@ function getDashboardUI(hasDB) {
           }
 
           let lang = localStorage.getItem('lang') || 'fa';
-          let sessionKey = "", baseRoute = window.location.pathname.split('/dash')[0];
+          const configuredApiBase = '/${encodeURI(sysConfig.apiRoute || "sync")}';
+          let sessionKey = "", baseRoute = window.location.pathname.split('/dash')[0] || configuredApiBase;
           let hostName = window.location.hostname, localUUID = "";
 
           window.addEventListener('DOMContentLoaded', () => {
@@ -8106,7 +8117,20 @@ function getDashboardUI(hasDB) {
                       if(!silent) { document.getElementById('err-msg').classList.remove('hidden'); btn.innerText = origText; }
                       else { localStorage.removeItem('nahan_session'); }
                   }
-              } catch (err) { if(!silent) btn.innerText = origText; }
+              } catch (err) {
+                  if (!silent) {
+                      btn.innerText = origText;
+                      const errorBox = document.getElementById('err-msg');
+                      if (errorBox) {
+                          errorBox.classList.remove('hidden');
+                          const errorText = errorBox.querySelector('span:last-child');
+                          if (errorText) errorText.textContent = 'ارتباط با سرویس ورود برقرار نشد؛ اتصال اینترنت یا مسیر پنل را بررسی کنید.';
+                      }
+                  } else {
+                      localStorage.removeItem('nahan_session');
+                      sessionKey = '';
+                  }
+              }
           }
   
           async function doSave() {
