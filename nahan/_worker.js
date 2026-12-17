@@ -6663,7 +6663,7 @@ body:before{background:linear-gradient(90deg,transparent 0 38%,rgba(239,124,39,.
                       ${!hasDB ? `<div class="mb-5 p-4 rounded-2xl flex items-start gap-3" style="background:rgba(239,68,68,0.08);border:1px solid rgba(239,68,68,0.2);"><span style="color:#f87171;">&#9888;&#65039;</span><span class="text-sm" style="color:#fca5a5;" data-i18n="missing_db">Database not connected. Settings won't be saved.</span></div>` : ''}
                       <div class="mb-5">
                           <label class="block text-sm font-semibold mb-2.5" style="color:#94a3b8;">نام کاربری مدیر</label>
-                          <input type="text" id="admin-username" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" value="ADMIN_tanel9990" placeholder="ADMIN_tanel9990" class="login-input w-full px-4 py-3.5 text-sm rounded-2xl outline-none transition-all" style="background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.1);color:#e2e8f0;">
+                          <input type="text" id="admin-username" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="نام کاربری مدیر" class="login-input w-full px-4 py-3.5 text-sm rounded-2xl outline-none transition-all" style="background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.1);color:#e2e8f0;">
                       </div>
                       <div class="mb-5">
                           <label class="block text-sm font-semibold mb-2.5" style="color:#94a3b8;" data-i18n="login_password">Password</label>
