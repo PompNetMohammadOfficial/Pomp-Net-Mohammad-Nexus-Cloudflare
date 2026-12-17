@@ -1643,6 +1643,7 @@ cleanIp: cleanIp || null,
                 sysUsageCache.users[uuidClean] = { reqs: 0, dReqs: 0, bytesTotal: 0, bytesDaily: 0, lastDay: new Date().toISOString().split('T')[0] };
             }
             await cachedD1Put(env, "sys_usage", JSON.stringify(sysUsageCache));
+            await resetTrafficUsage(env, uuidClean);
             ctx?.waitUntil(logActivity(env, "Traffic Reset", `Traffic reset for user ${userId} via API`).catch(()=>{}));
             return new Response(JSON.stringify({ success: true, message: "Traffic reset" }), { headers: { "Content-Type": "application/json" } });
         }
