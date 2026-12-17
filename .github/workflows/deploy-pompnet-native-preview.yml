@@ -8,6 +8,8 @@ on:
       - pompnet-production-readiness
     paths:
       - "nahan/**"
+      - "diagnostics/**"
+      - "wrangler.socket-smoke.toml"
       - "scripts/production-readiness-check.mjs"
       - "wrangler.nahan-core.toml"
       - ".github/workflows/deploy-pompnet-native-preview.yml"
@@ -62,6 +64,21 @@ jobs:
           printf '%s\n' "$BODY"
           test "$STATUS" = "200" || { echo "::error::Isolated Cloudflare smoke Worker returned HTTP $STATUS"; exit 1; }
           echo "$BODY" | jq -e '.ok == true and .runtime == "module-fetch-ok"' >/dev/null || { echo "::error::Smoke Worker returned HTTP 200 but unexpected body"; exit 1; }
+
+      - name: Deploy runtime compatibility isolation Worker
+        run: npx --yes wrangler@4 deploy --config wrangler.socket-smoke.toml
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+
+      - name: Verify runtime compatibility isolation Worker
+        run: |
+          STATUS="$(curl --retry 5 --retry-delay 2 --retry-all-errors -sS -o /tmp/pompnet-runtime-compat.json -w '%{http_code}' https://pomp-net-mohammad-runtime-compat-test.mobailebartar-app179.workers.dev/health)"
+          BODY="$(cat /tmp/pompnet-runtime-compat.json)"
+          echo "RUNTIME_COMPAT_HTTP_STATUS=$STATUS"
+          printf '%s\n' "$BODY"
+          test "$STATUS" = "200" || { echo "::error::Runtime compatibility Worker returned HTTP $STATUS"; exit 1; }
+          echo "$BODY" | jq -e '.ok == true and .runtime == "module-fetch-with-sockets" and .d1BindingPresent == true and .socketImport == true' >/dev/null || { echo "::error::Runtime compatibility Worker returned unexpected payload"; exit 1; }
 
       - name: Validate native Nahan Worker bundle
         run: npx --yes wrangler@4 deploy --dry-run --config wrangler.nahan-core.toml
