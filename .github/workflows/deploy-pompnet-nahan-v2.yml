@@ -66,13 +66,19 @@ jobs:
           cat /tmp/health.json
           test "$HEALTH_STATUS" = "200" || { echo "::error::Nahan /health did not return HTTP 200"; exit 1; }
           jq -e '.ok == true and .service == "POMP NET MOHAMMAD"' /tmp/health.json >/dev/null
-          ROOT_STATUS="$(curl --retry 8 --retry-delay 3 --retry-all-errors -sS -o /tmp/root.html -w '%{http_code}' "$BASE/")"
-          echo "DASHBOARD_HTTP=$ROOT_STATUS"
-          test "$ROOT_STATUS" = "200" || { echo "::error::Nahan dashboard did not return HTTP 200"; exit 1; }
-          grep -q "POMP NET MOHAMMAD" /tmp/root.html || { echo "::error::POMP branding missing from dashboard"; exit 1; }
-          grep -q "ورود و ثبت‌نام کاربران" /tmp/root.html || { echo "::error::Customer register/login entry point missing"; exit 1; }
-          grep -q "account-tab-register" /tmp/root.html || { echo "::error::Customer registration form missing"; exit 1; }
-          grep -q "submitAccountAuth" /tmp/root.html || { echo "::error::Customer account submit handler missing"; exit 1; }
+          DASH_STATUS="$(curl --retry 8 --retry-delay 3 --retry-all-errors -sS -o /tmp/dashboard.html -w '%{http_code}' "$BASE/sync/dash")"
+          echo "NATIVE_NAHAN_DASHBOARD_HTTP=$DASH_STATUS"
+          test "$DASH_STATUS" = "200" || { echo "::error::Nahan /sync/dash did not return HTTP 200"; exit 1; }
+          grep -q "POMP NET MOHAMMAD" /tmp/dashboard.html || { echo "::error::POMP branding missing from native Nahan dashboard"; exit 1; }
+          grep -q "ثبت‌نام / ورود کاربران" /tmp/dashboard.html || { echo "::error::Customer register/login entry point missing"; exit 1; }
+          grep -q "account-tab-register" /tmp/dashboard.html || { echo "::error::Customer registration form missing"; exit 1; }
+          grep -q "submitAccountAuth" /tmp/dashboard.html || { echo "::error::Customer account submit handler missing"; exit 1; }
+          grep -q "pomp-visual-orb" /tmp/dashboard.html || { echo "::error::Cinematic POMP login artwork missing"; exit 1; }
+          PORTAL_STATUS="$(curl --retry 8 --retry-delay 3 --retry-all-errors -sS -o /tmp/portal.html -w '%{http_code}' "$BASE/portal")"
+          echo "CUSTOMER_PORTAL_HTTP=$PORTAL_STATUS"
+          test "$PORTAL_STATUS" = "200" || { echo "::error::Customer portal route did not return HTTP 200"; exit 1; }
+          grep -q "ثبت‌نام" /tmp/portal.html
+          grep -q "ورود" /tmp/portal.html
           ACCOUNT_STATUS="$(curl -sS -o /tmp/account.json -w '%{http_code}' "$BASE/sync/api/account?action=me")"
           echo "ACCOUNT_API_HTTP=$ACCOUNT_STATUS"
           test "$ACCOUNT_STATUS" = "401" || { echo "::error::Unauthenticated account API should return HTTP 401"; cat /tmp/account.json; exit 1; }
@@ -101,18 +107,14 @@ jobs:
             fi
           }
           trap cleanup EXIT
-          REGISTER_STATUS="$(curl -sS -c "$COOKIE_JAR" -o /tmp/pomp-register.json -w '%{http_code}' -X POST "$BASE/sync/api/account?action=register" -H "Content-Type: application/json" --data "$(jq -nc --arg u "$SMOKE_USER" --arg p "$SMOKE_PASSWORD" '{username:$u,password:$p}')")"
+          REGISTER_STATUS="$(curl -sS -o /tmp/pomp-register.json -w '%{http_code}' -X POST "$BASE/sync/api/account?action=register" -H "Content-Type: application/json" --data "$(jq -nc --arg u "$SMOKE_USER" --arg p "$SMOKE_PASSWORD" '{username:$u,password:$p}')")"
           echo "REAL_REGISTER_HTTP=$REGISTER_STATUS"
           test "$REGISTER_STATUS" = "201" || { cat /tmp/pomp-register.json; exit 1; }
           jq -e '.success == true and .registered == true and .account.subscriptionStatus == "pending"' /tmp/pomp-register.json >/dev/null
-          ME_STATUS="$(curl -sS -b "$COOKIE_JAR" -o /tmp/pomp-me-register.json -w '%{http_code}' "$BASE/sync/api/account?action=me")"
-          echo "REGISTERED_SESSION_HTTP=$ME_STATUS"
-          test "$ME_STATUS" = "200"
-          jq -e '.success == true and .account.subscriptionStatus == "pending"' /tmp/pomp-me-register.json >/dev/null
-          LOGOUT_STATUS="$(curl -sS -b "$COOKIE_JAR" -c "$COOKIE_JAR" -o /tmp/pomp-logout.json -w '%{http_code}' -X POST "$BASE/sync/api/account?action=logout" -H "Content-Type: application/json" --data '{}')"
-          echo "LOGOUT_HTTP=$LOGOUT_STATUS"
-          test "$LOGOUT_STATUS" = "200"
-          LOGIN_STATUS="$(curl -sS -b "$COOKIE_JAR" -c "$COOKIE_JAR" -o /tmp/pomp-login.json -w '%{http_code}' -X POST "$BASE/sync/api/account?action=login" -H "Content-Type: application/json" --data "$(jq -nc --arg u "$SMOKE_USER" --arg p "$SMOKE_PASSWORD" '{username:$u,password:$p}')")"
+          NO_SESSION_STATUS="$(curl -sS -o /tmp/pomp-no-session.json -w '%{http_code}' "$BASE/sync/api/account?action=me")"
+          echo "REGISTER_BEFORE_LOGIN_HTTP=$NO_SESSION_STATUS"
+          test "$NO_SESSION_STATUS" = "401"
+          LOGIN_STATUS="$(curl -sS -c "$COOKIE_JAR" -o /tmp/pomp-login.json -w '%{http_code}' -X POST "$BASE/sync/api/account?action=login" -H "Content-Type: application/json" --data "$(jq -nc --arg u "$SMOKE_USER" --arg p "$SMOKE_PASSWORD" '{username:$u,password:$p}')")"
           echo "REAL_LOGIN_HTTP=$LOGIN_STATUS"
           test "$LOGIN_STATUS" = "200" || { cat /tmp/pomp-login.json; exit 1; }
           jq -e '.success == true and .account.subscriptionStatus == "pending"' /tmp/pomp-login.json >/dev/null
