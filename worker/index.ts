@@ -1287,6 +1287,8 @@ async function callPasarGuard(
   env: Env,
   endpoint: string,
   search = '',
+  method: 'GET' | 'POST' | 'PUT' | 'DELETE' = 'GET',
+  body?: unknown,
 ): Promise<{ok: boolean; status: number; data?: unknown; latencyMs: number; reason?: string}> {
   const configuredBase = (env.PASARGUARD_BASE_URL || '').trim();
   const apiKey = (env.PASARGUARD_API_KEY || '').trim();
@@ -1317,33 +1319,36 @@ async function callPasarGuard(
   try {
     const target = new URL(endpoint, base.origin);
     target.search = search;
+    const headers: Record<string, string> = {
+      Accept: 'application/json',
+      'X-Api-Key': apiKey,
+    };
+    if (body !== undefined) headers['Content-Type'] = 'application/json';
     const upstream = await fetch(target, {
-      method: 'GET',
-      headers: {
-        Accept: 'application/json',
-        'X-Api-Key': apiKey,
-      },
+      method,
+      headers,
+      body: body === undefined ? undefined : JSON.stringify(body),
       redirect: 'manual',
-      signal: AbortSignal.timeout(8000),
+      signal: AbortSignal.timeout(10000),
     });
     const latencyMs = Date.now() - startedAt;
+    const raw = await upstream.text();
+    let data: unknown = null;
+    if (raw) {
+      try { data = JSON.parse(raw); } catch { data = raw.slice(0, 2000); }
+    }
     if (!upstream.ok) {
       return {
         ok: false,
         status: upstream.status,
+        data,
         latencyMs,
         reason: upstream.status === 401 || upstream.status === 403
           ? 'api_key_rejected_or_permission_missing'
           : 'upstream_request_failed',
       };
     }
-
-    const raw = await upstream.text();
-    try {
-      return {ok: true, status: upstream.status, data: JSON.parse(raw), latencyMs};
-    } catch {
-      return {ok: false, status: 502, latencyMs, reason: 'upstream_returned_non_json'};
-    }
+    return {ok: true, status: upstream.status, data, latencyMs};
   } catch {
     return {ok: false, status: 502, latencyMs: Date.now() - startedAt, reason: 'upstream_unreachable_or_timeout'};
   }
@@ -1930,6 +1935,40 @@ export default {
         if (upstreamPath) {
           return readPasarGuardResource(env, upstreamPath, url.search);
         }
+      }
+
+      // Restricted PasarGuard user-management proxy. Only documented user routes
+      // are exposed; credentials remain server-side and arbitrary upstream paths are impossible.
+      if (pathname === '/api/integration/pasarguard/user' && request.method === 'POST') {
+        const body = await request.json().catch(() => null) as Record<string, unknown> | null;
+        if (!body || typeof body.username !== 'string' || !/^[a-zA-Z0-9_-]{3,32}$/.test(body.username) ||
+            !body.proxy_settings || typeof body.proxy_settings !== 'object' || Array.isArray(body.proxy_settings)) {
+          return jsonResponse({ok: false, error: 'username and proxy_settings are required'}, 400);
+        }
+        const result = await callPasarGuard(env, '/api/user', '', 'POST', body);
+        return result.ok
+          ? jsonResponse({ok: true, service: 'PasarGuard', data: result.data}, result.status)
+          : jsonResponse({ok: false, service: 'PasarGuard', upstreamStatus: result.status, reason: result.reason, data: result.data}, result.status === 503 ? 503 : 502);
+      }
+
+      const pgUserRoute = pathname.match(/^\\/api\\/integration\\/pasarguard\\/user\\/([^/]+)(?:\\/(reset))?$/);
+      if (pgUserRoute && ['PUT', 'DELETE', 'POST'].includes(request.method)) {
+        let username = '';
+        try { username = decodeURIComponent(pgUserRoute[1]); } catch { return jsonResponse({ok: false, error: 'Invalid username'}, 400); }
+        if (!/^[a-zA-Z0-9_.-]{3,32}$/.test(username)) return jsonResponse({ok: false, error: 'Invalid username'}, 400);
+        const isReset = pgUserRoute[2] === 'reset';
+        if ((isReset && request.method !== 'POST') || (!isReset && request.method === 'POST')) {
+          return jsonResponse({ok: false, error: 'Method not allowed'}, 405);
+        }
+        const body = request.method === 'PUT' ? await request.json().catch(() => null) : undefined;
+        if (request.method === 'PUT' && (!body || typeof body !== 'object' || Array.isArray(body))) {
+          return jsonResponse({ok: false, error: 'A JSON object is required'}, 400);
+        }
+        const endpoint = isReset ? `/api/user/${encodeURIComponent(username)}/reset` : `/api/user/${encodeURIComponent(username)}`;
+        const result = await callPasarGuard(env, endpoint, '', request.method as 'PUT' | 'DELETE' | 'POST', body);
+        return result.ok
+          ? jsonResponse({ok: true, service: 'PasarGuard', data: result.data}, result.status)
+          : jsonResponse({ok: false, service: 'PasarGuard', upstreamStatus: result.status, reason: result.reason, data: result.data}, result.status === 503 ? 503 : 502);
       }
 
       const db = await loadDb(env, url.hostname);
