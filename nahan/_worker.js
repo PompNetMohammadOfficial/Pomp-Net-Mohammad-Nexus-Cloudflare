@@ -8462,7 +8462,14 @@ html.dark #dash-box .rounded-2xl{scroll-margin-top:18px}
               } catch(e) { console.error(e); }
           }
   
-          function logout() {
+          async function logout() {
+              try {
+                  if (sessionKey) await fetch((baseRoute || configuredApiBase).replace(/\\/+$/, '') + '/api/auth', {
+                      method: 'POST', headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({ key: sessionKey, action: 'logout' }), cache: 'no-store'
+                  });
+              } catch(e) {}
+              sessionKey = '';
               localStorage.removeItem('nahan_session');
               window.location.reload();
           }
@@ -8751,8 +8758,8 @@ html.dark #dash-box .rounded-2xl{scroll-margin-top:18px}
                   }
                   const data = await res.json();
                   if (data.success) {
-                      sessionKey = pass; localUUID = data.deviceId;
-                      localStorage.setItem('nahan_session', JSON.stringify({ key: pass, expiry: Date.now() + 30 * 60 * 1000 }));
+                      sessionKey = data.sessionToken || pass; localUUID = data.deviceId;
+                      localStorage.setItem('nahan_session', JSON.stringify({ key: sessionKey, expiry: data.sessionExpiresAt || (Date.now() + 30 * 60 * 1000) }));
                       
                       document.getElementById('login-box').classList.add('hidden');
                       document.getElementById('dash-box').classList.remove('hidden');
