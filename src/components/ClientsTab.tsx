@@ -84,6 +84,7 @@ export const ClientsTab: React.FC<ClientsTabProps> = ({
   const [pasarGuardTotal, setPasarGuardTotal] = useState<number | null>(null);
   const [pasarGuardLoading, setPasarGuardLoading] = useState(false);
   const [pasarGuardError, setPasarGuardError] = useState('');
+  const [pasarGuardActionMessage, setPasarGuardActionMessage] = useState('');
 
   const loadPasarGuardUsers = async () => {
     setPasarGuardLoading(true);
@@ -118,6 +119,37 @@ export const ClientsTab: React.FC<ClientsTabProps> = ({
     if (authToken) void loadPasarGuardUsers();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [authToken]);
+
+  const runPasarGuardAction = async (username: string, action: 'enable' | 'disable' | 'reset' | 'delete') => {
+    const labels = {enable: 'فعال‌سازی', disable: 'غیرفعال‌سازی', reset: 'صفرکردن مصرف', delete: 'حذف'};
+    if (action === 'delete' && !window.confirm(`کاربر واقعی «${username}» از PasarGuard حذف شود؟ این کار برگشت‌پذیر نیست.`)) return;
+    if (action === 'reset' && !window.confirm(`مصرف ثبت‌شدهٔ «${username}» در PasarGuard صفر شود؟`)) return;
+    setBusyId(`pg:${username}`);
+    setPasarGuardActionMessage('');
+    try {
+      const response = action === 'reset'
+        ? await fetch(`/api/integration/pasarguard/user/${encodeURIComponent(username)}/reset`, {
+            method: 'POST', headers: {Authorization: 'Bearer ' + authToken},
+          })
+        : action === 'delete'
+          ? await fetch(`/api/integration/pasarguard/user/${encodeURIComponent(username)}`, {
+              method: 'DELETE', headers: {Authorization: 'Bearer ' + authToken},
+            })
+          : await fetch(`/api/integration/pasarguard/user/${encodeURIComponent(username)}`, {
+              method: 'PUT',
+              headers: {Authorization: 'Bearer ' + authToken, 'Content-Type': 'application/json'},
+              body: JSON.stringify({status: action === 'disable' ? 'disabled' : 'active'}),
+            });
+      const payload = await response.json().catch(() => ({})) as {error?: string; reason?: string};
+      if (!response.ok) throw new Error(payload.error || payload.reason || `HTTP ${response.status}`);
+      setPasarGuardActionMessage(`عملیات «${labels[action]}» برای ${username} با پاسخ موفق PasarGuard تأیید شد.`);
+      await loadPasarGuardUsers();
+    } catch (error) {
+      setPasarGuardActionMessage(`عملیات انجام نشد: ${error instanceof Error ? error.message : 'خطای نامشخص'}`);
+    } finally {
+      setBusyId(null);
+    }
+  };
 
   const getPasarGuardSubLink = (raw?: string) => {
     if (!raw) return '';
@@ -248,6 +280,7 @@ export const ClientsTab: React.FC<ClientsTabProps> = ({
           </div>
         </div>
         {pasarGuardError && <p className="rounded-xl border border-amber-400/20 bg-amber-500/10 p-3 text-xs text-amber-200">{pasarGuardError}</p>}
+        {pasarGuardActionMessage && <p role="status" className="rounded-xl border border-sky-400/20 bg-sky-500/10 p-3 text-xs text-sky-200">{pasarGuardActionMessage}</p>}
         {pasarGuardLoading && pasarGuardUsers.length === 0 && <p className="text-xs text-slate-300/70">در حال دریافت فهرست واقعی از PasarGuard…</p>}
         {!pasarGuardLoading && !pasarGuardError && pasarGuardUsers.length === 0 && <p className="text-xs text-slate-300/70">هنوز کاربری از PasarGuard دریافت نشده است.</p>}
         {pasarGuardUsers.length > 0 && (
@@ -275,6 +308,17 @@ export const ClientsTab: React.FC<ClientsTabProps> = ({
                   ) : (
                     <span className="text-[11px] text-amber-200">لینک اشتراک در پاسخ API موجود نیست</span>
                   )}
+                  <div className="flex flex-wrap gap-2">
+                    <button type="button" disabled={busyId === `pg:${user.username}`} onClick={() => void runPasarGuardAction(user.username, active ? 'disable' : 'enable')} className="rounded-lg border border-white/10 bg-white/5 px-2.5 py-1.5 text-[11px] text-slate-100 disabled:opacity-50">
+                      <Power className="mr-1 inline h-3.5 w-3.5" />{active ? 'غیرفعال‌سازی' : 'فعال‌سازی'}
+                    </button>
+                    <button type="button" disabled={busyId === `pg:${user.username}`} onClick={() => void runPasarGuardAction(user.username, 'reset')} className="rounded-lg border border-white/10 bg-white/5 px-2.5 py-1.5 text-[11px] text-slate-100 disabled:opacity-50">
+                      <RotateCcw className="mr-1 inline h-3.5 w-3.5" />صفرکردن مصرف
+                    </button>
+                    <button type="button" disabled={busyId === `pg:${user.username}`} onClick={() => void runPasarGuardAction(user.username, 'delete')} className="rounded-lg border border-rose-400/20 bg-rose-500/10 px-2.5 py-1.5 text-[11px] text-rose-200 disabled:opacity-50">
+                      <Trash2 className="mr-1 inline h-3.5 w-3.5" />حذف کاربر
+                    </button>
+                  </div>
                 </div>
               );
             })}
