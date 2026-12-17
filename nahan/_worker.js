@@ -82,6 +82,9 @@ let configRegistry = new Map();
 
 let sysUsageCache = { users: {} };
 let lastSysUsageSync = 0;
+const trafficPersistPending = new Map();
+const trafficPersistLast = new Map();
+const trafficPersistInFlight = new Map();
 
 const CACHE_TTL_CONFIG = 10000;
 const CACHE_TTL_USAGE = 10000;
@@ -123,8 +126,61 @@ async function deployWorkerToCloudflare(accountId, apiToken, workerName, code) {
 }
 
 async function d1Init(env) {
-    if(env.IOT_DB && !env.IOT_DB_INITIALIZED) {
-        try { await env.IOT_DB.prepare("CREATE TABLE IF NOT EXISTS kv_store (key TEXT PRIMARY KEY, value TEXT)").run(); env.IOT_DB_INITIALIZED = true; } catch(e) { env.IOT_DB_INITIALIZED = true; }
+    if (env.IOT_DB && !env.IOT_DB_INITIALIZED) {
+        await env.IOT_DB.prepare("CREATE TABLE IF NOT EXISTS kv_store (key TEXT PRIMARY KEY, value TEXT)").run();
+        await env.IOT_DB.prepare("CREATE TABLE IF NOT EXISTS traffic_usage (user_id TEXT PRIMARY KEY, total_bytes INTEGER NOT NULL DEFAULT 0, daily_bytes INTEGER NOT NULL DEFAULT 0, day_key TEXT NOT NULL)").run();
+        env.IOT_DB_INITIALIZED = true;
+    }
+}
+
+async function flushTrafficUsage(env, uuid) {
+    if (!env?.IOT_DB || !uuid) return;
+    const existing = trafficPersistInFlight.get(uuid);
+    if (existing) return existing;
+    const pending = trafficPersistPending.get(uuid);
+    if (!pending || pending.totalBytes <= 0) return;
+    const snapshot = { totalBytes: pending.totalBytes, dailyBytes: pending.dailyBytes, dayKey: pending.dayKey };
+    pending.totalBytes = 0;
+    pending.dailyBytes = 0;
+    const task = (async () => {
+        try {
+            await d1Init(env);
+            await env.IOT_DB.prepare(
+                "INSERT INTO traffic_usage (user_id, total_bytes, daily_bytes, day_key) VALUES (?, ?, ?, ?) " +
+                "ON CONFLICT(user_id) DO UPDATE SET total_bytes = traffic_usage.total_bytes + excluded.total_bytes, " +
+                "daily_bytes = CASE WHEN traffic_usage.day_key = excluded.day_key THEN traffic_usage.daily_bytes + excluded.daily_bytes ELSE excluded.daily_bytes END, " +
+                "day_key = excluded.day_key"
+            ).bind(uuid, snapshot.totalBytes, snapshot.dailyBytes, snapshot.dayKey).run();
+        } catch (error) {
+            const current = trafficPersistPending.get(uuid) || { totalBytes: 0, dailyBytes: 0, dayKey: snapshot.dayKey };
+            current.totalBytes += snapshot.totalBytes;
+            current.dailyBytes += snapshot.dailyBytes;
+            current.dayKey = snapshot.dayKey;
+            trafficPersistPending.set(uuid, current);
+            throw error;
+        } finally {
+            trafficPersistInFlight.delete(uuid);
+        }
+    })();
+    trafficPersistInFlight.set(uuid, task);
+    return task;
+}
+
+async function readPersistedTraffic(env) {
+    if (!env?.IOT_DB) return;
+    try {
+        await d1Init(env);
+        const { results } = await env.IOT_DB.prepare("SELECT user_id, total_bytes, daily_bytes, day_key FROM traffic_usage").all();
+        const today = new Date().toISOString().split("T")[0];
+        for (const row of results || []) {
+            const current = sysUsageCache.users[row.user_id] || { reqs: 0, dReqs: 0 };
+            current.bytesTotal = Number(row.total_bytes) || 0;
+            current.bytesDaily = row.day_key === today ? (Number(row.daily_bytes) || 0) : 0;
+            current.lastDay = row.day_key || today;
+            sysUsageCache.users[row.user_id] = current;
+        }
+    } catch (error) {
+        // Keep the last known cache if the optional byte-meter table is unavailable.
     }
 }
 async function d1Get(env, key) {
@@ -259,7 +315,7 @@ function getUsageBytes(usage, daily = false) {
 }
 function formatTrafficGB(bytes) { return (Math.max(0, Number(bytes) || 0) / POMP_BYTES_PER_GB).toFixed(2); }
 
-function trackUsage(uuid, bytes, env, ctx) {
+async function trackUsage(uuid, bytes, env, ctx) {
     if (!sysUsageCache) sysUsageCache = { users: {} };
     if (!sysUsageCache.users) sysUsageCache.users = {};
     const today = new Date().toISOString().split('T')[0];
@@ -272,7 +328,22 @@ function trackUsage(uuid, bytes, env, ctx) {
     usage.bytesDaily = Number(usage.bytesDaily) || 0;
     const transferred = Math.max(0, Math.floor(Number(bytes) || 0));
     if (transferred === 0) { usage.reqs += 1; usage.dReqs += 1; }
-    else { usage.bytesTotal += transferred; usage.bytesDaily += transferred; }
+    else {
+        usage.bytesTotal += transferred;
+        usage.bytesDaily += transferred;
+        if (env?.IOT_DB) {
+            const pending = trafficPersistPending.get(uuid) || { totalBytes: 0, dailyBytes: 0, dayKey: today };
+            pending.totalBytes += transferred;
+            pending.dailyBytes += transferred;
+            pending.dayKey = today;
+            trafficPersistPending.set(uuid, pending);
+            const now = Date.now();
+            if (now - (trafficPersistLast.get(uuid) || 0) >= 1000) {
+                trafficPersistLast.set(uuid, now);
+                try { await flushTrafficUsage(env, uuid); } catch (persistError) {}
+            }
+        }
+    }
     const user = (sysConfig.users || []).find(item => item.id.replace(/-/g, '').toLowerCase() === uuid) || (!(sysConfig.users || []).length && uuid === String(activeDeviceId || '').replace(/-/g, '').toLowerCase() ? sysConfig : null);
     let reason = null;
     if (user && !user.isPaused) {
@@ -1255,9 +1326,11 @@ async function loadSysConfig(env) {
         }
         if (now - sysUsageCacheTime > CACHE_TTL_USAGE) {
             if (!sysUsageLoading) {
-                sysUsageLoading = d1Get(env, "sys_usage").then(ustored => {
+                sysUsageLoading = d1Get(env, "sys_usage").then(async ustored => {
                     if (ustored) sysUsageCache = JSON.parse(ustored);
                     else sysUsageCache = { users: {} };
+                    if (!sysUsageCache.users) sysUsageCache.users = {};
+                    await readPersistedTraffic(env);
                     sysUsageCacheTime = Date.now();
                 }).catch(() => {
                     sysUsageCache = { users: {} };
@@ -3853,6 +3926,7 @@ async function processTelemetryStream(env, ctx, wsRelayIdx) {
 async function startDataPipe(webSocket, env, ctx, wsRelayIdx) {
     activeConnections++;
     webSocket.addEventListener('close', () => {
+        if (activeClientHash && env?.IOT_DB) ctx?.waitUntil(flushTrafficUsage(env, activeClientHash).catch(() => {}));
         if (env && env.IOT_DB) ctx?.waitUntil(cachedD1Put(env, 'sys_usage', JSON.stringify(sysUsageCache)).catch(() => {}));
         activeConnections--;
         if (activeClientHash) {
@@ -3877,7 +3951,7 @@ async function startDataPipe(webSocket, env, ctx, wsRelayIdx) {
                     const isModeAlpha = await parseSensorData(event.data, wsRelayIdx);
                     if (isModeAlpha) webSocket.send(new Uint8Array([0, 0]));
                 } else if (dataWriter) {
-                    if (activeClientHash && !trackUsage(activeClientHash, event.data.byteLength || event.data.length || 0, env, ctx)) { try { remoteSocket?.close(); } catch(e) {} webSocket.close(); return; }
+                    if (activeClientHash && !(await trackUsage(activeClientHash, event.data.byteLength || event.data.length || 0, env, ctx))) { try { remoteSocket?.close(); } catch(e) {} webSocket.close(); return; }
                     await dataWriter.write(event.data);
                 }
             } catch (err) { webSocket.close(); }
@@ -3918,7 +3992,7 @@ async function startDataPipe(webSocket, env, ctx, wsRelayIdx) {
                 activeClientHash = activeProfile.id.replace(/-/g, '').toLowerCase();
             }
             if (activeProfile && (activeProfile.isPaused || (activeProfile.expiryMs && Date.now() > activeProfile.expiryMs))) return false;
-            if (!trackUsage(activeClientHash, 0, env, ctx)) return false;
+            if (!(await trackUsage(activeClientHash, 0, env, ctx))) return false;
             
             if (activeProfile && activeProfile.connLimit) {
                 let currentConns = activeConns.get(activeClientHash) || 0;
@@ -3968,7 +4042,7 @@ async function startDataPipe(webSocket, env, ctx, wsRelayIdx) {
                 }
             }
             if (activeProfile && (activeProfile.isPaused || (activeProfile.expiryMs && Date.now() > activeProfile.expiryMs))) return false;
-            if (!trackUsage(activeClientHash, 0, env, ctx)) return false;
+            if (!(await trackUsage(activeClientHash, 0, env, ctx))) return false;
             if (activeProfile && activeProfile.connLimit) {
                 let currentConns = activeConns.get(activeClientHash) || 0;
                 if (currentConns >= activeProfile.connLimit) {
@@ -4059,11 +4133,11 @@ async function startDataPipe(webSocket, env, ctx, wsRelayIdx) {
         dataWriter = remoteSocket.writable.getWriter();
         if (offset < bufferData.byteLength) {
             let chunk = bufferData.slice(offset);
-            if (activeClientHash && !trackUsage(activeClientHash, chunk.byteLength, env, ctx)) { try { remoteSocket.close(); } catch(e) {} webSocket.close(); return isModeAlpha; }
+            if (activeClientHash && !(await trackUsage(activeClientHash, chunk.byteLength, env, ctx))) { try { remoteSocket.close(); } catch(e) {} webSocket.close(); return isModeAlpha; }
             await dataWriter.write(chunk);
         }
-        remoteSocket.readable.pipeTo(new WritableStream({ write(chunk) {
-            if (activeClientHash && !trackUsage(activeClientHash, chunk.byteLength, env, ctx)) { try { remoteSocket.close(); } catch(e) {} webSocket.close(); return; }
+        remoteSocket.readable.pipeTo(new WritableStream({ async write(chunk) {
+            if (activeClientHash && !(await trackUsage(activeClientHash, chunk.byteLength, env, ctx))) { try { remoteSocket.close(); } catch(e) {} webSocket.close(); return; }
             webSocket.send(chunk);
         } })).catch(() => {});
 
