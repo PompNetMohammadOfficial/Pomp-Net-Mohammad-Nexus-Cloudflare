@@ -88,9 +88,12 @@ jobs:
           cat /tmp/health.json
           test "$HEALTH_STATUS" = "200" || { echo "::error::Nahan /health did not return HTTP 200"; exit 1; }
           jq -e '.ok == true and .service == "POMP NET MOHAMMAD"' /tmp/health.json >/dev/null
+          IMPORT_STATUS="$(curl -sS -o /tmp/nahan-import.json -w '%{http_code}' "$BASE/__diag/nahan-import")"
+          echo "NAHAN_IMPORT_DIAGNOSTIC_HTTP=$IMPORT_STATUS"
+          cat /tmp/nahan-import.json
           DASH_STATUS="$(curl --retry 8 --retry-delay 3 --retry-all-errors -sS -o /tmp/dashboard.html -w '%{http_code}' "$BASE/sync/dash")"
           echo "NATIVE_NAHAN_DASHBOARD_HTTP=$DASH_STATUS"
-          test "$DASH_STATUS" = "200" || { echo "::error::Nahan /sync/dash did not return HTTP 200"; exit 1; }
+          test "$DASH_STATUS" = "200" || { echo "::error::Nahan /sync/dash did not return HTTP 200"; cat /tmp/dashboard.html; exit 1; }
           grep -q "POMP NET MOHAMMAD" /tmp/dashboard.html || { echo "::error::POMP branding missing from native Nahan dashboard"; exit 1; }
           grep -q "ثبت‌نام / ورود کاربران" /tmp/dashboard.html || { echo "::error::Customer register/login entry point missing"; exit 1; }
           grep -q "account-tab-register" /tmp/dashboard.html || { echo "::error::Customer registration form missing"; exit 1; }
