@@ -59,6 +59,7 @@ jobs:
           BASE="https://pomp-net-mohammad-core-preview.mobailebartar-app179.workers.dev"
           HEALTH="$(curl --retry 5 --retry-delay 3 --retry-all-errors -fsS "$BASE/health")"
           echo "$HEALTH" | jq .
+          echo "ADMIN_SECRET_CONFIGURED=$(echo "$HEALTH" | jq -r '.security.adminSecretConfigured // "not-reported"')"
           echo "$HEALTH" | jq -e '.ok == true and .d1.configured == true and .d1.reachable == true' >/dev/null
           PAGE="$(curl --retry 5 --retry-delay 3 --retry-all-errors -fsS "$BASE/")"
           printf '%s' "$PAGE" | grep -q 'POMP NET MOHAMMAD'
