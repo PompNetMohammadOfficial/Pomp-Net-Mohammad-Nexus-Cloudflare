@@ -14,7 +14,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: pomp-net-mohammad-nahan
+  group: pomp-net-mohammad
   cancel-in-progress: true
 
 jobs:
@@ -51,7 +51,7 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
 
-      - name: Deploy Nahan core
+      - name: Deploy POMP NET MOHAMMAD Worker
         run: npx --yes wrangler@4 deploy --config wrangler.nahan.toml
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
