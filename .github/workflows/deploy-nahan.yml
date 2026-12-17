@@ -20,7 +20,6 @@ concurrency:
 jobs:
   deploy:
     runs-on: ubuntu-latest
-    environment: production
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -37,6 +36,12 @@ jobs:
         run: |
           test -n "$CLOUDFLARE_API_TOKEN" || { echo "::error::Missing CLOUDFLARE_API_TOKEN"; exit 1; }
           test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "::error::Missing CLOUDFLARE_ACCOUNT_ID"; exit 1; }
+          echo "Checking Cloudflare token validity..."
+          VERIFY="$(curl -fsS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" https://api.cloudflare.com/client/v4/user/tokens/verify)"
+          [ "$(printf '%s' "$VERIFY" | jq -r '.success')" = "true" ] || { echo "::error::Cloudflare token verification failed"; printf '%s' "$VERIFY" | jq -c '.errors'; exit 1; }
+          echo "Token is valid. Checking access to the configured Cloudflare account..."
+          ACCOUNT="$(curl -fsS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID")"
+          [ "$(printf '%s' "$ACCOUNT" | jq -r '.success')" = "true" ] || { echo "::error::Token cannot access CLOUDFLARE_ACCOUNT_ID; check that both secrets belong to the same account"; printf '%s' "$ACCOUNT" | jq -c '.errors'; exit 1; }
           DB_LIST="$(npx --yes wrangler@4 d1 list --json)"
           DB_ID="$(printf '%s' "$DB_LIST" | jq -r '.[] | select(.name == "pomp-net-mohammad-db") | (.uuid // .database_id)' | head -n1)"
           if [ -z "$DB_ID" ] || [ "$DB_ID" = "null" ]; then
