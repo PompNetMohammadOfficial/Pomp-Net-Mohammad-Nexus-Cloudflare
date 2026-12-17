@@ -286,6 +286,7 @@ function extractAuthKey(request, data) {
 
 async function isValidAdminSession(token, env) {
     if (!token || !env || !env.IOT_DB) return false;
+    await d1Init(env);
     try {
         const hash = await portalSha256(token);
         const row = await env.IOT_DB.prepare("SELECT token_hash FROM panel_sessions WHERE token_hash = ? AND expires_at > ? LIMIT 1").bind(hash, Date.now()).first();
@@ -295,6 +296,7 @@ async function isValidAdminSession(token, env) {
 
 async function issueAdminSession(env) {
     if (!env || !env.IOT_DB) return null;
+    await d1Init(env);
     const token = portalRandomToken();
     const now = Date.now();
     const expires = now + 30 * 60 * 1000;
@@ -306,6 +308,7 @@ async function issueAdminSession(env) {
 
 async function revokeAdminSession(token, env) {
     if (!token || !env || !env.IOT_DB) return;
+    await d1Init(env);
     try { await env.IOT_DB.prepare("DELETE FROM panel_sessions WHERE token_hash = ?").bind(await portalSha256(token)).run(); } catch(e) {}
 }
 
