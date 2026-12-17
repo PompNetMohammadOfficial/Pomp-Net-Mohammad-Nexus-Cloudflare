@@ -1,0 +1,4 @@
+name = "pomp-net-mohammad-runtime-isolation"
+main = "diagnostics/runtime-isolation.js"
+compatibility_date = "2026-12-01"
+workers_dev = true
