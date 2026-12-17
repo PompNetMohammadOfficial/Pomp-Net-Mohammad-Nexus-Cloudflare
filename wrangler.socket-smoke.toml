@@ -1,0 +1,13 @@
+name = "pomp-net-mohammad-runtime-compat-test"
+main = "diagnostics/worker-socket-smoke.js"
+compatibility_date = "2026-12-01"
+compatibility_flags = ["nodejs_compat"]
+workers_dev = true
+
+[observability]
+enabled = true
+
+[[d1_databases]]
+binding = "IOT_DB"
+database_name = "pomp-net-mohammad-db"
+database_id = "d3060b02-8396-47e4-ad61-b99b5a983839"
