@@ -6,7 +6,7 @@ import { connect } from "cloudflare:sockets";
  * Handles real-time binary streams from remote sensor nodes.
  */
 
-const CURRENT_VERSION = "2.9.7";
+const CURRENT_VERSION = "2.9.8";
 
 const getAlpha = () => String.fromCharCode(118, 108, 101, 115, 115);
 const getBeta = () => String.fromCharCode(116, 114, 111, 106, 97, 110);
@@ -400,32 +400,45 @@ export default {
             }
 
             if (earlyUpgrade !== "websocket" && earlyPath === "/health") {
-                let d1Reachable = false;
-                let trafficUsageTableReady = false;
-                try {
-                    if (env?.IOT_DB) {
-                        await d1Init(env);
-                        const row = await env.IOT_DB.prepare("SELECT 1 AS ok").first();
-                        d1Reachable = Number(row?.ok) === 1;
-                        const usageTable = await env.IOT_DB.prepare("SELECT COUNT(*) AS row_count FROM traffic_usage").first();
-                        trafficUsageTableReady = Number.isFinite(Number(usageTable?.row_count));
-                    }
-                } catch (healthError) {
-                    console.error("POMP_HEALTH_CHECK_FAILED", healthError?.stack || healthError?.message || String(healthError));
-                    d1Reachable = false;
-                    trafficUsageTableReady = false;
-                }
-                const health = {
-                    ok: d1Reachable && trafficUsageTableReady,
+                return new Response(JSON.stringify({
+                    ok: true,
                     service: "POMP NET MOHAMMAD",
                     version: CURRENT_VERSION,
-                    build: "pompnet-byte-meter-d1-20261217-r6",
-                    d1: { configured: Boolean(env?.IOT_DB), reachable: d1Reachable },
-                    trafficUsage: { tableReady: trafficUsageTableReady },
-                    adminSecretConfigured: Boolean(env?.POMP_ADMIN_KEY)
+                    build: "pompnet-liveness-20261217-r7",
+                    status: "live"
+                }), {
+                    status: 200,
+                    headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }
+                });
+            }
+
+            if (earlyUpgrade !== "websocket" && earlyPath === "/health/db") {
+                let reachable = false;
+                let tableReady = false;
+                let detail = "";
+                try {
+                    if (!env?.IOT_DB) throw new Error("IOT_DB binding is missing");
+                    await d1Init(env);
+                    const row = await env.IOT_DB.prepare("SELECT 1 AS ok").first();
+                    reachable = Number(row?.ok) === 1;
+                    const usageTable = await env.IOT_DB.prepare("SELECT COUNT(*) AS row_count FROM traffic_usage").first();
+                    tableReady = Number.isFinite(Number(usageTable?.row_count));
+                } catch (healthError) {
+                    detail = String(healthError?.message || healthError).slice(0, 300);
+                    console.error("POMP_HEALTH_DB_CHECK_FAILED", healthError?.stack || detail);
+                }
+                const result = {
+                    ok: reachable && tableReady,
+                    service: "POMP NET MOHAMMAD",
+                    version: CURRENT_VERSION,
+                    build: "pompnet-byte-meter-d1-20261217-r7",
+                    d1: { configured: Boolean(env?.IOT_DB), reachable },
+                    trafficUsage: { tableReady },
+                    adminSecretConfigured: Boolean(env?.POMP_ADMIN_KEY),
+                    ...(detail ? { error: detail } : {})
                 };
-                return new Response(JSON.stringify(health), {
-                    status: d1Reachable && trafficUsageTableReady ? 200 : 503,
+                return new Response(JSON.stringify(result), {
+                    status: result.ok ? 200 : 503,
                     headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }
                 });
             }
