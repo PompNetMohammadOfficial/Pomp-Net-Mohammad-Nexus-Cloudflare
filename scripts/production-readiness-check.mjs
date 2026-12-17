@@ -6,6 +6,8 @@ const source = readFileSync(new URL("../nahan/_worker.js", import.meta.url), "ut
 assert.match(source, /function isAdminKey\(key, env\)[\s\S]{0,300}env\?\.POMP_ADMIN_KEY/);
 assert.doesNotMatch(source, /ADMIN_tanel9990|admin123|password123/i);
 assert.match(source, /CREATE TABLE IF NOT EXISTS traffic_usage/);
+assert.match(source, /const initializedD1Bindings = new WeakSet\(\)/);
+assert.doesNotMatch(source, /env\.IOT_DB_INITIALIZED\s*=/);
 assert.match(source, /ON CONFLICT\(user_id\) DO UPDATE SET total_bytes/);
 assert.match(source, /async function trackUsage\(uuid, bytes, env, ctx\)/);
 assert.match(source, /await trackUsage\(activeClientHash, event\.data\.byteLength/);
