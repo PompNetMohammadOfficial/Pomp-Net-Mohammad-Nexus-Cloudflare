@@ -31,7 +31,7 @@ const SYSTEM_DEFAULTS = {
     maintenanceHost: "https://www.ubuntu.com, https://www.docker.com",
     backupRelay: "",
     customRelay: "",
-    masterKey: "ADMIN_tanel9990",
+    masterKey: "",
     metricNode: "time.is",
     cleanIps: "",
     slaveNodes: "",
@@ -227,9 +227,15 @@ function extractAuthKey(request, data) {
     return authKey || bodyKey || urlKey;
 }
 
-function isAuthorized(request, data) {
+function isAdminKey(key, env) {
+    if (!key) return false;
+    if (env && env.POMP_ADMIN_KEY) return key === env.POMP_ADMIN_KEY;
+    return Boolean(sysConfig.masterKey) && key === sysConfig.masterKey;
+}
+
+function isAuthorized(request, data, env) {
     const key = extractAuthKey(request, data);
-    return key === sysConfig.masterKey || isPanelApiKey(key);
+    return isAdminKey(key, env) || isPanelApiKey(key);
 }
 
 function generateApiKey(name) {
@@ -239,69 +245,56 @@ function generateApiKey(name) {
     return { id, name: name || "Unnamed Key", key, createdAt: Date.now(), lastUsed: null };
 }
 
+const POMP_BYTES_PER_GB = 1073741824;
+function getTrafficLimitBytes(user, daily = false) {
+    if (!user) return 0;
+    const value = Number(daily ? user.limitDailyBytes : user.limitTotalBytes);
+    if (Number.isFinite(value) && value > 0) return Math.floor(value);
+    const legacy = Number(daily ? user.limitDailyReq : user.limitTotalReq);
+    return Number.isFinite(legacy) && legacy > 0 ? Math.floor(legacy * (POMP_BYTES_PER_GB / 6000)) : 0;
+}
+function getUsageBytes(usage, daily = false) {
+    const value = Number(usage && (daily ? usage.bytesDaily : usage.bytesTotal));
+    return Number.isFinite(value) && value > 0 ? Math.floor(value) : 0;
+}
+function formatTrafficGB(bytes) { return (Math.max(0, Number(bytes) || 0) / POMP_BYTES_PER_GB).toFixed(2); }
+
 function trackUsage(uuid, bytes, env, ctx) {
     if (!sysUsageCache) sysUsageCache = { users: {} };
     if (!sysUsageCache.users) sysUsageCache.users = {};
-    if (!sysUsageCache.users[uuid]) sysUsageCache.users[uuid] = { reqs: 0, dReqs: 0, lastDay: new Date().toISOString().split('T')[0] };
-    
-    let u = sysUsageCache.users[uuid];
-    let today = new Date().toISOString().split('T')[0];
-    if (u.lastDay !== today) {
-        u.dReqs = 0;
-        u.lastDay = today;
-    }
-    if (u.reqs === undefined) u.reqs = 0;
-    if (u.dReqs === undefined) u.dReqs = 0;
-
-    if (bytes === 0) {
-        u.reqs += 1;
-        u.dReqs += 1;
-    }
-    
-    const now = Date.now();
-    if (now - lastSysUsageSync > 30000) {
-        lastSysUsageSync = now;
-        if (env && env.IOT_DB) {
-            let changedConfig = false;
-            if (sysConfig.users && sysConfig.users.length > 0) {
-                sysConfig.users.forEach(u => {
-                    let uId = u.id.replace(/-/g, '').toLowerCase();
-                    let sysU = sysUsageCache.users[uId];
-                    if (!u.isPaused) {
-                        let reason = null;
-                        if (u.expiryMs && Date.now() > u.expiryMs) {
-                            reason = `Expiration date reached (${new Date(u.expiryMs).toLocaleDateString()})`;
-                        } else if (sysU && u.limitTotalReq && sysU.reqs >= u.limitTotalReq) {
-                            let usedGB = (sysU.reqs / 6000).toFixed(2);
-                            let limitGB = (u.limitTotalReq / 6000).toFixed(2);
-                            reason = `Traffic limit exceeded (${usedGB}GB / ${limitGB}GB)`;
-                        }
-                        if (reason) {
-                            u.isPaused = true;
-                            u.disabledReason = reason;
-                            u.disabledAt = Date.now();
-                            changedConfig = true;
-                            ctx?.waitUntil(logActivity(env, "User Auto-Disabled", `User "${u.name}" (${u.id}) disabled: ${reason}`).catch(()=>{}));
-                            if (sysConfig.tgToken && (sysConfig.tgAdminId || sysConfig.tgChatId)) {
-                                const tgMsg = `⚠️ <b>User Auto-Disabled</b>\n\n👤 <b>User:</b> ${u.name}\n🆔 <b>ID:</b> <code>${u.id}</code>\n📝 <b>Reason:</b> ${reason}`;
-                                const notifyChatId = sysConfig.tgAdminId || sysConfig.tgChatId;
-                                ctx?.waitUntil(fetch(`https://api.telegram.org/bot${sysConfig.tgToken}/sendMessage`, {
-                                    method: 'POST',
-                                    headers: { 'Content-Type': 'application/json' },
-                                    body: JSON.stringify({ chat_id: notifyChatId, text: tgMsg, parse_mode: 'HTML' })
-                                }).catch(()=>{}));
-                            }
-                        }
-                    }
-                });
-            }
-            
-            if (changedConfig) {
-                ctx?.waitUntil(cachedD1Put(env, "sys_config", JSON.stringify(sysConfig)).catch(()=>{}));
-            }
-            ctx?.waitUntil(cachedD1Put(env, "sys_usage", JSON.stringify(sysUsageCache)).catch(()=>{}));
+    const today = new Date().toISOString().split('T')[0];
+    if (!sysUsageCache.users[uuid]) sysUsageCache.users[uuid] = { reqs: 0, dReqs: 0, bytesTotal: 0, bytesDaily: 0, lastDay: today };
+    const usage = sysUsageCache.users[uuid];
+    if (usage.lastDay !== today) { usage.dReqs = 0; usage.bytesDaily = 0; usage.lastDay = today; }
+    usage.reqs = Number(usage.reqs) || 0;
+    usage.dReqs = Number(usage.dReqs) || 0;
+    usage.bytesTotal = Number(usage.bytesTotal) || 0;
+    usage.bytesDaily = Number(usage.bytesDaily) || 0;
+    const transferred = Math.max(0, Math.floor(Number(bytes) || 0));
+    if (transferred === 0) { usage.reqs += 1; usage.dReqs += 1; }
+    else { usage.bytesTotal += transferred; usage.bytesDaily += transferred; }
+    const user = (sysConfig.users || []).find(item => item.id.replace(/-/g, '').toLowerCase() === uuid) || (!(sysConfig.users || []).length && uuid === String(activeDeviceId || '').replace(/-/g, '').toLowerCase() ? sysConfig : null);
+    let reason = null;
+    if (user && !user.isPaused) {
+        if (user.expiryMs && Date.now() > user.expiryMs) reason = 'Expiration date reached';
+        else {
+            const totalLimit = getTrafficLimitBytes(user, false);
+            const dailyLimit = getTrafficLimitBytes(user, true);
+            if (totalLimit && usage.bytesTotal >= totalLimit) reason = 'Total traffic limit exceeded (' + formatTrafficGB(usage.bytesTotal) + ' / ' + formatTrafficGB(totalLimit) + ' GB)';
+            else if (dailyLimit && usage.bytesDaily >= dailyLimit) reason = 'Daily traffic limit exceeded (' + formatTrafficGB(usage.bytesDaily) + ' / ' + formatTrafficGB(dailyLimit) + ' GB)';
+        }
+        if (reason) {
+            user.isPaused = true; user.disabledReason = reason; user.disabledAt = Date.now();
+            if (env && env.IOT_DB) ctx?.waitUntil(cachedD1Put(env, 'sys_config', JSON.stringify(sysConfig)).catch(() => {}));
+            ctx?.waitUntil(logActivity(env, 'User Auto-Disabled', 'User ' + user.name + ' (' + user.id + ') disabled: ' + reason).catch(() => {}));
         }
     }
+    const now = Date.now();
+    if (now - lastSysUsageSync > 30000 && env && env.IOT_DB) {
+        lastSysUsageSync = now;
+        ctx?.waitUntil(cachedD1Put(env, 'sys_usage', JSON.stringify(sysUsageCache)).catch(() => {}));
+    }
+    return !reason && !(user && user.isPaused);
 }
 
 export default {
@@ -483,7 +476,7 @@ export default {
                     if (isValidUser && targetUser) {
                         let idClean = targetUser.id.replace(/-/g, '').toLowerCase();
                         let sysU = sysUsageCache?.users?.[idClean] || { reqs: 0, dReqs: 0 };
-                        let totalReqs = sysU.reqs || 0;
+                        let totalReqs = getUsageBytes(sysU);
                         let limitTotal = 0;
                         let expiryMs = 0;
                         if (hasMultiUser) {
@@ -494,8 +487,8 @@ export default {
                             expiryMs = sysConfig.expiryMs || 0;
                         }
                         
-                        let usedBytes = Math.floor(totalReqs * (1073741824 / 6000));
-                        let limitBytes = Math.floor(limitTotal * (1073741824 / 6000));
+                        let usedBytes = totalReqs;
+                        let limitBytes = hasMultiUser ? getTrafficLimitBytes(targetUser) : getTrafficLimitBytes({ limitTotalReq });
                         let expireSec = expiryMs ? Math.floor(expiryMs / 1000) : 0;
                         
                         const subUserInfo = `upload=0; download=${usedBytes}; total=${limitBytes}; expire=${expireSec}`;
@@ -612,19 +605,19 @@ async function serveMaintenancePage(request, url) {
 function serveSubscriptionInfoPage(user, host, url, request) {
     let idClean = user.id.replace(/-/g, '').toLowerCase();
     let sysU = sysUsageCache?.users?.[idClean] || { reqs: 0, dReqs: 0, lastDay: '' };
-    let totalReqs = sysU.reqs || 0;
+    let totalReqs = getUsageBytes(sysU);
 
     let todayDate = new Date().toISOString().split('T')[0];
-    let dailyReqs = sysU.lastDay === todayDate ? (sysU.dReqs || 0) : 0;
+    let dailyReqs = sysU.lastDay === todayDate ? getUsageBytes(sysU, true) : 0;
 
-    let limitTotal = user.limitTotalReq || 0;
-    let limitDaily = user.limitDailyReq || 0;
+    let limitTotal = getTrafficLimitBytes(user, false);
+    let limitDaily = getTrafficLimitBytes(user, true);
 
-    let totalGb = (totalReqs / 6000).toFixed(2);
-    let limitTotalGb = limitTotal ? (limitTotal / 6000).toFixed(2) : '9999';
+    let totalGb = formatTrafficGB(totalReqs);
+    let limitTotalGb = limitTotal ? formatTrafficGB(limitTotal) : '9999';
 
-    let dailyGb = (dailyReqs / 6000).toFixed(2);
-    let limitDailyGb = limitDaily ? (limitDaily / 6000).toFixed(2) : '9999';
+    let dailyGb = formatTrafficGB(dailyReqs);
+    let limitDailyGb = limitDaily ? formatTrafficGB(limitDaily) : '9999';
 
     let totalPercent = limitTotal ? Math.min(100, (totalReqs / limitTotal) * 100).toFixed(1) : 0;
     let dailyPercent = limitDaily ? Math.min(100, (dailyReqs / limitDaily) * 100).toFixed(1) : 0;
@@ -1243,6 +1236,10 @@ async function loadSysConfig(env) {
             if (!sysConfigLoading) {
                 sysConfigLoading = d1Get(env, "sys_config").then(async stored => {
                     sysConfig = { ...SYSTEM_DEFAULTS, ...(stored ? JSON.parse(stored) : null) };
+                    if (env.POMP_ADMIN_KEY && sysConfig.masterKey) {
+                        sysConfig.masterKey = "";
+                        await d1Put(env, "sys_config", JSON.stringify(sysConfig));
+                    }
                     // Upgrade only the untouched upstream default; preserve custom administrator passwords.
                     if (sysConfig.masterKey === "admin") {
                         sysConfig.masterKey = SYSTEM_DEFAULTS.masterKey;
@@ -1409,7 +1406,7 @@ async function handleLogs(request, env) {
     try {
         if (request.method === "POST") {
             const data = await request.json();
-            if (!isAuthorized(request, data)) return new Response(JSON.stringify({ success: false }), { status: 401 });
+            if (!isAuthorized(request, data, env)) return new Response(JSON.stringify({ success: false }), { status: 401 });
             let logs = [];
             if (env.IOT_DB) {
                 const stored = await d1Get(env, "sys_logs");
@@ -1437,7 +1434,7 @@ async function handleUsersApi(request, env, ctx) {
                 bodyKey = body.key || "";
             } catch(e) {}
         }
-        const isAuth = (authKey === sysConfig.masterKey) || (bodyKey === sysConfig.masterKey) || isPanelApiKey(authKey) || isPanelApiKey(bodyKey);
+        const isAuth = isAdminKey(authKey, env) || isAdminKey(bodyKey, env) || isPanelApiKey(authKey) || isPanelApiKey(bodyKey);
         if (!isAuth) {
             return new Response(JSON.stringify({ success: false, error: "Unauthorized" }), { status: 401, headers: { "Content-Type": "application/json" } });
         }
@@ -1452,14 +1449,14 @@ async function handleUsersApi(request, env, ctx) {
             const enriched = users.map(u => {
                 const idClean = u.id.replace(/-/g, '').toLowerCase();
                 const sysU = sysUsageCache?.users?.[idClean] || { reqs: 0, dReqs: 0, lastDay: '' };
-                const usedBytes = Math.floor((sysU.reqs || 0) * (1073741824 / 6000));
-                const limitBytes = u.limitTotalReq ? Math.floor(u.limitTotalReq * (1073741824 / 6000)) : 0;
+                const usedBytes = getUsageBytes(sysU);
+                const limitBytes = getTrafficLimitBytes(u);
                 const isExpired = u.expiryMs && Date.now() > u.expiryMs;
                 let status = "active";
                 if (u.isPaused && u.disabledReason) status = "auto-disabled";
                 else if (u.isPaused) status = "paused";
                 else if (isExpired) status = "expired";
-                return { ...u, usage: { total: usedBytes, limit: limitBytes, daily: sysU.dReqs || 0, dailyLimit: u.limitDailyReq || 0 }, status };
+                return { ...u, usage: { total: usedBytes, limit: limitBytes, daily: getUsageBytes(sysU, true), dailyLimit: getTrafficLimitBytes(u, true) }, status };
             });
             return new Response(JSON.stringify({ success: true, users: enriched, total: enriched.length }), { headers: { "Content-Type": "application/json" } });
         }
@@ -1469,8 +1466,8 @@ async function handleUsersApi(request, env, ctx) {
             if (!u) return new Response(JSON.stringify({ success: false, error: "User not found" }), { status: 404, headers: { "Content-Type": "application/json" } });
             const idClean = u.id.replace(/-/g, '').toLowerCase();
             const sysU = sysUsageCache?.users?.[idClean] || { reqs: 0, dReqs: 0, lastDay: '' };
-            const usedBytes = Math.floor((sysU.reqs || 0) * (1073741824 / 6000));
-            const limitBytes = u.limitTotalReq ? Math.floor(u.limitTotalReq * (1073741824 / 6000)) : 0;
+            const usedBytes = getUsageBytes(sysU);
+            const limitBytes = getTrafficLimitBytes(u);
             const isExpired = u.expiryMs && Date.now() > u.expiryMs;
             let status = "active";
             if (u.isPaused && u.disabledReason) status = "auto-disabled";
@@ -1478,7 +1475,7 @@ async function handleUsersApi(request, env, ctx) {
             else if (isExpired) status = "expired";
             const hostName = new URL(request.url).hostname;
             const subUrl = `https://${hostName}/${sysConfig.apiRoute}?sub=${encodeURIComponent(u.name)}`;
-            return new Response(JSON.stringify({ success: true, user: { ...u, usage: { total: usedBytes, limit: limitBytes, daily: sysU.dReqs || 0, dailyLimit: u.limitDailyReq || 0 }, status, subscriptionUrl: subUrl } }), { headers: { "Content-Type": "application/json" } });
+            return new Response(JSON.stringify({ success: true, user: { ...u, usage: { total: usedBytes, limit: limitBytes, daily: getUsageBytes(sysU, true), dailyLimit: getTrafficLimitBytes(u, true) }, status, subscriptionUrl: subUrl } }), { headers: { "Content-Type": "application/json" } });
         }
 
         if (method === "POST" && !userId) {
@@ -1489,8 +1486,8 @@ async function handleUsersApi(request, env, ctx) {
             const newUser = {
                 id: newId,
                 name: name,
-                limitTotalReq: trafficLimit ? Math.floor(parseFloat(trafficLimit) * 6000) : null,
-                limitDailyReq: body.dailyLimit ? Math.floor(parseFloat(body.dailyLimit) * 6000) : null,
+                limitTotalBytes: trafficLimit ? Math.floor(parseFloat(trafficLimit) * POMP_BYTES_PER_GB) : null,
+                limitDailyBytes: body.dailyLimit ? Math.floor(parseFloat(body.dailyLimit) * POMP_BYTES_PER_GB) : null,
                 expiryMs: expiryDays ? Date.now() + parseInt(expiryDays) * 86400000 : null,
                 notes: notes || "",
                 maxConfigs: maxConfigs ? parseInt(maxConfigs) : null,
@@ -1520,8 +1517,8 @@ cleanIp: cleanIp || null,
             const u = sysConfig.users.find(usr => usr.id === userId);
             if (!u) return new Response(JSON.stringify({ success: false, error: "User not found" }), { status: 404, headers: { "Content-Type": "application/json" } });
             if (body.name !== undefined) u.name = body.name;
-            if (body.trafficLimit !== undefined) u.limitTotalReq = body.trafficLimit ? Math.floor(parseFloat(body.trafficLimit) * 6000) : null;
-            if (body.dailyLimit !== undefined) u.limitDailyReq = body.dailyLimit ? Math.floor(parseFloat(body.dailyLimit) * 6000) : null;
+            if (body.trafficLimit !== undefined) u.limitTotalBytes = body.trafficLimit ? Math.floor(parseFloat(body.trafficLimit) * POMP_BYTES_PER_GB) : null;
+            if (body.dailyLimit !== undefined) u.limitDailyBytes = body.dailyLimit ? Math.floor(parseFloat(body.dailyLimit) * POMP_BYTES_PER_GB) : null;
             if (body.expiryDays !== undefined) u.expiryMs = body.expiryDays ? Date.now() + parseInt(body.expiryDays) * 86400000 : null;
             if (body.notes !== undefined) u.notes = body.notes;
             if (body.maxConfigs !== undefined) u.maxConfigs = body.maxConfigs ? parseInt(body.maxConfigs) : null;
@@ -1570,8 +1567,12 @@ cleanIp: cleanIp || null,
             if (sysUsageCache.users[uuidClean]) {
                 sysUsageCache.users[uuidClean].reqs = 0;
                 sysUsageCache.users[uuidClean].dReqs = 0;
+
+                sysUsageCache.users[uuidClean].bytesTotal = 0;
+
+                sysUsageCache.users[uuidClean].bytesDaily = 0;
             } else {
-                sysUsageCache.users[uuidClean] = { reqs: 0, dReqs: 0, lastDay: new Date().toISOString().split('T')[0] };
+                sysUsageCache.users[uuidClean] = { reqs: 0, dReqs: 0, bytesTotal: 0, bytesDaily: 0, lastDay: new Date().toISOString().split('T')[0] };
             }
             await cachedD1Put(env, "sys_usage", JSON.stringify(sysUsageCache));
             ctx?.waitUntil(logActivity(env, "Traffic Reset", `Traffic reset for user ${userId} via API`).catch(()=>{}));
@@ -1587,7 +1588,7 @@ async function handleStatsApi(request, env) {
         const url = new URL(request.url);
         const authHeader = request.headers.get("Authorization") || "";
         const authKey = authHeader.replace("Bearer ", "") || url.searchParams.get("key") || "";
-        if (authKey !== sysConfig.masterKey && !isPanelApiKey(authKey)) {
+        if (!isAdminKey(authKey, env) && !isPanelApiKey(authKey)) {
             return new Response(JSON.stringify({ success: false, error: "Unauthorized" }), { status: 401, headers: { "Content-Type": "application/json" } });
         }
 
@@ -1600,12 +1601,15 @@ async function handleStatsApi(request, env) {
 
         let totalTrafficReqs = 0;
         let dailyTrafficReqs = 0;
+        let totalConnections = 0;
+        let dailyConnections = 0;
         const todayDate = new Date().toISOString().split('T')[0];
         users.forEach(u => {
             const idClean = u.id.replace(/-/g, '').toLowerCase();
             const sysU = sysUsageCache?.users?.[idClean] || { reqs: 0, dReqs: 0, lastDay: '' };
-            totalTrafficReqs += (sysU.reqs || 0);
-            if (sysU.lastDay === todayDate) dailyTrafficReqs += (sysU.dReqs || 0);
+            totalTrafficReqs += getUsageBytes(sysU);
+            totalConnections += Number(sysU.reqs) || 0;
+            if (sysU.lastDay === todayDate) { dailyTrafficReqs += getUsageBytes(sysU, true); dailyConnections += Number(sysU.dReqs) || 0; }
         });
 
         const upSeconds = Math.floor((Date.now() - isolateStartTime) / 1000);
@@ -1614,7 +1618,7 @@ async function handleStatsApi(request, env) {
             success: true,
             stats: {
                 users: { total: totalUsers, active: activeUsers, paused: pausedUsers, expired: expiredUsers, autoDisabled: autoDisabledUsers },
-                traffic: { totalRequests: totalTrafficReqs, totalGB: (totalTrafficReqs / 6000).toFixed(2), dailyRequests: dailyTrafficReqs, dailyGB: (dailyTrafficReqs / 6000).toFixed(2) },
+                traffic: { totalBytes: totalTrafficReqs, totalGB: formatTrafficGB(totalTrafficReqs), dailyBytes: dailyTrafficReqs, dailyGB: formatTrafficGB(dailyTrafficReqs), totalConnections, dailyConnections },
                 system: { uptimeSeconds: upSeconds, activeConnections, version: CURRENT_VERSION, isPaused: sysConfig.isPaused || false }
             }
         }), { headers: { "Content-Type": "application/json" } });
@@ -1637,7 +1641,7 @@ async function handleUpdateApi(request, env, ctx) {
     try {
         if (request.method !== "POST") return new Response("405", { status: 405 });
         const data = await request.json();
-        if (!isAuthorized(request, data)) {
+        if (!isAuthorized(request, data, env)) {
             return new Response(JSON.stringify({ success: false, error: "Unauthorized" }), { status: 401, headers: { "Content-Type": "application/json" } });
         }
 
@@ -1731,7 +1735,7 @@ async function handleApiKeys(request, env, ctx) {
         const method = request.method;
 
         const authKey = extractAuthKey(request, null);
-        if (authKey !== sysConfig.masterKey) {
+        if (!isAdminKey(authKey, env)) {
             return new Response(JSON.stringify({ success: false, error: "Only master key can manage API keys" }), { status: 401, headers: { "Content-Type": "application/json" } });
         }
 
@@ -1978,7 +1982,7 @@ async function handleAuth(request, hostName, ctx, env) {
         const data = await request.json();
         const ip = request.headers.get("cf-connecting-ip") || "Unknown";
         const loginKey = data.key || "";
-        const isKeyAuth = loginKey === sysConfig.masterKey || isPanelApiKey(loginKey);
+        const isKeyAuth = isAdminKey(loginKey, env) || isPanelApiKey(loginKey);
         if (isKeyAuth) {
             if (isPanelApiKey(loginKey)) {
                 const apiKeyEntry = (sysConfig.panelApiKeys || []).find(k => k.key === loginKey);
@@ -2062,10 +2066,10 @@ async function handleAuth(request, hostName, ctx, env) {
 async function handleConfigSync(request, env, ctx) {
     try {
         const data = await request.json();
-        const isAuthSync = (data.key === sysConfig.masterKey) || 
-                             (data.oldKey && data.oldKey === sysConfig.masterKey) ||
+        const isAuthSync = isAdminKey(data.key, env) || 
+                             (data.oldKey && isAdminKey(data.oldKey, env)) ||
                              isPanelApiKey(data.key) || isPanelApiKey(data.oldKey) ||
-                             (data.fromMaster && data.config && data.config.masterKey && data.config.masterKey === sysConfig.masterKey);
+                             (data.fromMaster && data.config && data.config.masterKey && isAdminKey(data.config.masterKey, env));
         if (!isAuthSync) return new Response(JSON.stringify({ success: false, error: "Auth failed. Generate the API key on THIS panel, not the main panel." }), { status: 401 });
         if (!env.IOT_DB) return new Response(JSON.stringify({ success: false, msg: "DB Error" }), { status: 400 });
         
@@ -2107,8 +2111,12 @@ async function handleConfigSync(request, env, ctx) {
             if (sysUsageCache.users[uuidClean]) {
                 sysUsageCache.users[uuidClean].reqs = 0;
                 sysUsageCache.users[uuidClean].dReqs = 0;
+
+                sysUsageCache.users[uuidClean].bytesTotal = 0;
+
+                sysUsageCache.users[uuidClean].bytesDaily = 0;
             } else {
-                sysUsageCache.users[uuidClean] = { reqs: 0, dReqs: 0, lastDay: new Date().toISOString().split('T')[0] };
+                sysUsageCache.users[uuidClean] = { reqs: 0, dReqs: 0, bytesTotal: 0, bytesDaily: 0, lastDay: new Date().toISOString().split('T')[0] };
             }
             await cachedD1Put(env, "sys_usage", JSON.stringify(sysUsageCache));
         }
@@ -2670,14 +2678,15 @@ async function handleTelegramWebhook(request, env, hostName, ctx) {
             }
             
             const sysU = sysUsageCache?.users?.[u.id.replace(/-/g,'').toLowerCase()] || { reqs: 0, dReqs: 0, lastDay: '' };
-            const userReqs = sysU.reqs || 0;
+            const userReqs = getUsageBytes(sysU);
             const curDate = new Date().toISOString().split('T')[0];
-            const userDReqs = sysU.lastDay === curDate ? (sysU.dReqs || 0) : 0;
-            
-            const limitTotalTxt = u.limitTotalReq ? `${u.limitTotalReq}` : t("unlimited");
-            const limitDailyTxt = u.limitDailyReq ? `${u.limitDailyReq}` : t("unlimited");
-            const usedGB = (userReqs / 6000).toFixed(2);
-            const limitGB = u.limitTotalReq ? (u.limitTotalReq / 6000).toFixed(2) : t("unlimited");
+            const userDReqs = sysU.lastDay === curDate ? getUsageBytes(sysU, true) : 0;
+            const limitTotalBytes = getTrafficLimitBytes(u, false);
+            const limitDailyBytes = getTrafficLimitBytes(u, true);
+            const limitTotalTxt = limitTotalBytes ? formatTrafficGB(limitTotalBytes) + ' GB' : t("unlimited");
+            const limitDailyTxt = limitDailyBytes ? formatTrafficGB(limitDailyBytes) + ' GB' : t("unlimited");
+            const usedGB = formatTrafficGB(userReqs);
+            const limitGB = limitTotalBytes ? formatTrafficGB(limitTotalBytes) : t("unlimited");
             
             let expTxt = t("unlimited");
             let isExp = false;
@@ -2710,8 +2719,8 @@ async function handleTelegramWebhook(request, env, hostName, ctx) {
             text += `📛 **${t("name")}**: ${u.name}\n`;
             text += `🆔 **UUID**: \`${u.id}\`\n`;
             text += `🚦 **${t("lbl_status")}**: ${statusEmoji} ${statusText}\n`;
-            text += `📊 **${t("total")}**: ${usedGB} GB / ${limitGB} GB (${userReqs} reqs)\n`;
-            text += `⏱ **${t("daily")}**: ${userDReqs} / ${limitDailyTxt}\n`;
+            text += `📊 **${t("total")}**: ${usedGB} GB / ${limitGB} GB\n`;
+            text += `⏱ **${t("daily")}**: ${formatTrafficGB(userDReqs)} GB / ${limitDailyTxt}\n`;
             text += `📅 **${t("expiry")}**: ${expTxt}\n`;
             text += `⏳ **${t("days")}**: ${daysLeft}\n`;
             text += `📡 **${t("tg_u_mode")}**: ${modeTxt}\n`;
@@ -3030,8 +3039,8 @@ async function handleTelegramWebhook(request, env, hostName, ctx) {
                         if (statsRes.success && statsRes.stats) {
                             const s = statsRes.stats;
                             users = [];
-                            totalReqs = s.traffic?.totalRequests || 0;
-                            dailyReqs = s.traffic?.dailyRequests || 0;
+                            totalReqs = s.traffic?.totalBytes || 0;
+                            dailyReqs = s.traffic?.dailyBytes || 0;
                         } else {
                             const panelUsers = await getPanelUsers();
                             users = panelUsers || [];
@@ -3046,8 +3055,8 @@ async function handleTelegramWebhook(request, env, hostName, ctx) {
                         users.forEach(u => {
                             const idClean = u.id.replace(/-/g, '').toLowerCase();
                             const sysU = sysUsageCache?.users?.[idClean] || { reqs: 0, dReqs: 0, lastDay: '' };
-                            totalReqs += (sysU.reqs || 0);
-                            if (sysU.lastDay === todayDate) dailyReqs += (sysU.dReqs || 0);
+                            totalReqs += getUsageBytes(sysU);
+                            if (sysU.lastDay === todayDate) dailyReqs += getUsageBytes(sysU, true);
                         });
                     }
                     let statsText = `📈 **${t("stats_title")}**\n`;
@@ -3055,8 +3064,8 @@ async function handleTelegramWebhook(request, env, hostName, ctx) {
                     statsText += `📌 **${t("current_panel")}**: ${activePanel.isLocal ? '🏠' : '🌐'} ${activePanel.name}\n`;
                     statsText += `━━━━━━━━━━━━━━━━\n`;
                     statsText += `👥 **${t("dash_total")}**: ${Array.isArray(users) ? users.length : 'N/A'}\n`;
-                    statsText += `📊 **${t("total_traffic")}**: ${(totalReqs / 6000).toFixed(2)} GB\n`;
-                    statsText += `📅 **${t("daily_traffic")}**: ${(dailyReqs / 6000).toFixed(2)} GB\n`;
+                    statsText += `📊 **${t("total_traffic")}**: ${formatTrafficGB(totalReqs)} GB\n`;
+                    statsText += `📅 **${t("daily_traffic")}**: ${formatTrafficGB(dailyReqs)} GB\n`;
                     if (!isRemotePanel) {
                         const upSeconds = Math.floor((Date.now() - isolateStartTime) / 1000);
                         const dh = Math.floor(upSeconds / 3600);
@@ -3139,8 +3148,12 @@ async function handleTelegramWebhook(request, env, hostName, ctx) {
                         if (sysUsageCache.users[uuidClean]) {
                             sysUsageCache.users[uuidClean].reqs = 0;
                             sysUsageCache.users[uuidClean].dReqs = 0;
+
+                            sysUsageCache.users[uuidClean].bytesTotal = 0;
+
+                            sysUsageCache.users[uuidClean].bytesDaily = 0;
                         } else {
-                            sysUsageCache.users[uuidClean] = { reqs: 0, dReqs: 0, lastDay: new Date().toISOString().split('T')[0] };
+                            sysUsageCache.users[uuidClean] = { reqs: 0, dReqs: 0, bytesTotal: 0, bytesDaily: 0, lastDay: new Date().toISOString().split('T')[0] };
                         }
                         await cachedD1Put(env, "sys_usage", JSON.stringify(sysUsageCache));
                     }
@@ -3466,8 +3479,8 @@ async function handleTelegramWebhook(request, env, hostName, ctx) {
                             const res = await remotePanelWriteAction(activePanel, 'POST', null, {
                                 key: activePanel.apiKey,
                                 name: name,
-                                trafficLimit: tReq ? tReq / 6000 : 0,
-                                dailyLimit: dReq ? dReq / 6000 : 0,
+                                trafficLimit: tReq || 0,
+                                dailyLimit: dReq || 0,
                                 expiryDays: days || 0
                             });
                             if (res.success && res.user) {
@@ -3481,8 +3494,8 @@ async function handleTelegramWebhook(request, env, hostName, ctx) {
                             sysConfig.users.push({
                                 id: newUuid,
                                 name: name,
-                                limitTotalReq: tReq,
-                                limitDailyReq: dReq,
+                                limitTotalBytes: tReq ? Math.floor(tReq * POMP_BYTES_PER_GB) : null,
+                                limitDailyBytes: dReq ? Math.floor(dReq * POMP_BYTES_PER_GB) : null,
                                 expiryMs: days ? Date.now() + days * 86400000 : null,
                                 createdAt: Date.now()
                             });
@@ -3530,15 +3543,15 @@ async function handleTelegramWebhook(request, env, hostName, ctx) {
                         if (isRemotePanel) {
                             await remotePanelWriteAction(activePanel, 'PUT', uuid, {
                                 key: activePanel.apiKey,
-                                trafficLimit: tReq ? tReq / 6000 : 0,
-                                dailyLimit: dReq ? dReq / 6000 : 0,
+                                trafficLimit: tReq || 0,
+                                dailyLimit: dReq || 0,
                                 expiryDays: days || 0
                             });
                         } else if (sysConfig.users) {
                             const u = sysConfig.users.find(usr => usr.id === uuid);
                             if (u) {
-                                u.limitTotalReq = tReq;
-                                u.limitDailyReq = dReq;
+                                u.limitTotalBytes = tReq ? Math.floor(tReq * POMP_BYTES_PER_GB) : null;
+                                u.limitDailyBytes = dReq ? Math.floor(dReq * POMP_BYTES_PER_GB) : null;
                                 u.expiryMs = days ? Date.now() + days * 86400000 : null;
                                 await cachedD1Put(env, "sys_config", JSON.stringify(sysConfig));
                             }
@@ -3710,6 +3723,12 @@ async function handleTelegramWebhook(request, env, hostName, ctx) {
                         return new Response("OK", { status: 200 });
                     }
                     if (state.step === "tg_edit_pass") {
+                        if (env.POMP_ADMIN_KEY) {
+                            tgState[chatId] = null;
+                            ctx?.waitUntil(d1Put(env, "tg_bot_state", JSON.stringify(tgState)).catch(()=>{}));
+                            await sendOrEdit(chatId, "رمز مدیر از Secret کلودفلر مدیریت می‌شود؛ برای تغییر آن مقدار POMP_ADMIN_KEY را در تنظیمات Worker عوض کنید.", { inline_keyboard: [[{ text: "◀️ " + t("btn_back"), callback_data: "tg_settings_menu" }]] });
+                            return new Response("OK", { status: 200 });
+                        }
                         sysConfig.masterKey = text;
                         await cachedD1Put(env, "sys_config", JSON.stringify(sysConfig));
                         tgState[chatId] = null;
@@ -3834,6 +3853,7 @@ async function processTelemetryStream(env, ctx, wsRelayIdx) {
 async function startDataPipe(webSocket, env, ctx, wsRelayIdx) {
     activeConnections++;
     webSocket.addEventListener('close', () => {
+        if (env && env.IOT_DB) ctx?.waitUntil(cachedD1Put(env, 'sys_usage', JSON.stringify(sysUsageCache)).catch(() => {}));
         activeConnections--;
         if (activeClientHash) {
             let cur = activeConns.get(activeClientHash) || 0;
@@ -3857,6 +3877,7 @@ async function startDataPipe(webSocket, env, ctx, wsRelayIdx) {
                     const isModeAlpha = await parseSensorData(event.data, wsRelayIdx);
                     if (isModeAlpha) webSocket.send(new Uint8Array([0, 0]));
                 } else if (dataWriter) {
+                    if (activeClientHash && !trackUsage(activeClientHash, event.data.byteLength || event.data.length || 0, env, ctx)) { try { remoteSocket?.close(); } catch(e) {} webSocket.close(); return; }
                     await dataWriter.write(event.data);
                 }
             } catch (err) { webSocket.close(); }
@@ -3896,7 +3917,8 @@ async function startDataPipe(webSocket, env, ctx, wsRelayIdx) {
                 if (!activeProfile) return false;
                 activeClientHash = activeProfile.id.replace(/-/g, '').toLowerCase();
             }
-            trackUsage(activeClientHash, 0, env, ctx);
+            if (activeProfile && (activeProfile.isPaused || (activeProfile.expiryMs && Date.now() > activeProfile.expiryMs))) return false;
+            if (!trackUsage(activeClientHash, 0, env, ctx)) return false;
             
             if (activeProfile && activeProfile.connLimit) {
                 let currentConns = activeConns.get(activeClientHash) || 0;
@@ -3945,7 +3967,8 @@ async function startDataPipe(webSocket, env, ctx, wsRelayIdx) {
                     }
                 }
             }
-            trackUsage(activeClientHash, 0, env, ctx);
+            if (activeProfile && (activeProfile.isPaused || (activeProfile.expiryMs && Date.now() > activeProfile.expiryMs))) return false;
+            if (!trackUsage(activeClientHash, 0, env, ctx)) return false;
             if (activeProfile && activeProfile.connLimit) {
                 let currentConns = activeConns.get(activeClientHash) || 0;
                 if (currentConns >= activeProfile.connLimit) {
@@ -4036,11 +4059,13 @@ async function startDataPipe(webSocket, env, ctx, wsRelayIdx) {
         dataWriter = remoteSocket.writable.getWriter();
         if (offset < bufferData.byteLength) {
             let chunk = bufferData.slice(offset);
+            if (activeClientHash && !trackUsage(activeClientHash, chunk.byteLength, env, ctx)) { try { remoteSocket.close(); } catch(e) {} webSocket.close(); return isModeAlpha; }
             await dataWriter.write(chunk);
         }
-        remoteSocket.readable.pipeTo(new WritableStream({ write(chunk) { 
-            webSocket.send(chunk); 
-        } }));
+        remoteSocket.readable.pipeTo(new WritableStream({ write(chunk) {
+            if (activeClientHash && !trackUsage(activeClientHash, chunk.byteLength, env, ctx)) { try { remoteSocket.close(); } catch(e) {} webSocket.close(); return; }
+            webSocket.send(chunk);
+        } })).catch(() => {});
 
         return isModeAlpha;
     }
@@ -4067,20 +4092,20 @@ function getSubscriptionStats(targetSub = null) {
         if (user) {
             name = user.name;
             id = user.id;
-            limitTotalReq = user.limitTotalReq || 0;
+            limitTotalReq = getTrafficLimitBytes(user);
             expiryMs = user.expiryMs || 0;
         }
     } else if (!hasMultiUser) {
-        limitTotalReq = sysConfig.limitTotalReq || 0;
+        limitTotalReq = getTrafficLimitBytes(sysConfig);
         expiryMs = sysConfig.expiryMs || 0;
     }
     
     let idClean = id.replace(/-/g, '').toLowerCase();
     let sysU = sysUsageCache?.users?.[idClean] || { reqs: 0, dReqs: 0 };
-    let totalReqs = sysU.reqs || 0;
+    let totalReqs = getUsageBytes(sysU);
     
-    let totalGb = (totalReqs / 6000).toFixed(2);
-    let limitTotalGb = limitTotalReq ? (limitTotalReq / 6000).toFixed(2) : 'Unlimited';
+    let totalGb = formatTrafficGB(totalReqs);
+    let limitTotalGb = limitTotalReq ? formatTrafficGB(limitTotalReq) : 'Unlimited';
     
     let expiryDateTxt = 'Never Expire';
     let remDaysTxt = 'Never Expire';
@@ -4134,12 +4159,12 @@ function getAllProfiles(targetSub = null) {
             let skip = false;
             if (u.expiryMs && now > u.expiryMs) skip = true;
             if (u.isPaused) skip = true;
-            if (u.limitTotalReq && sysUsageCache && sysUsageCache.users && sysUsageCache.users[u.id.replace(/-/g, '').toLowerCase()]) {
-                if (sysUsageCache.users[u.id.replace(/-/g, '').toLowerCase()].reqs >= u.limitTotalReq) skip = true;
+            if (getTrafficLimitBytes(u) && sysUsageCache && sysUsageCache.users && sysUsageCache.users[u.id.replace(/-/g, '').toLowerCase()]) {
+                if (getUsageBytes(sysUsageCache.users[u.id.replace(/-/g, '').toLowerCase()]) >= getTrafficLimitBytes(u)) skip = true;
             }
-            if (u.limitDailyReq && sysUsageCache && sysUsageCache.users && sysUsageCache.users[u.id.replace(/-/g, '').toLowerCase()]) {
+            if (getTrafficLimitBytes(u, true) && sysUsageCache && sysUsageCache.users && sysUsageCache.users[u.id.replace(/-/g, '').toLowerCase()]) {
                 let usr = sysUsageCache.users[u.id.replace(/-/g, '').toLowerCase()];
-                if (usr.lastDay === new Date().toISOString().split('T')[0] && usr.dReqs >= u.limitDailyReq) skip = true;
+                if (usr.lastDay === new Date().toISOString().split('T')[0] && getUsageBytes(usr, true) >= getTrafficLimitBytes(u, true)) skip = true;
             }
             if(!skip) {
                 list.push({ id: u.id, name: u.name, proxyIp: u.proxyIp, cleanIp: u.cleanIp || null, userMode: u.userMode || null, userPorts: u.userPorts || null, maxConfigs: u.maxConfigs || null, proxyIpGeo: u.proxyIpGeo || null, userNodes: u.userNodes || null, nat64: u.nat64 || null, connLimit: u.connLimit || null, userPanelUrl: u.userPanelUrl || null });
@@ -8211,9 +8236,9 @@ html.dark #dash-box .rounded-2xl{scroll-margin-top:18px}
                     document.getElementById('ov-auto-disabled').textContent = s.users.autoDisabled;
                     document.getElementById('ov-expired-users').textContent = s.users.expired;
                     document.getElementById('ov-total-traffic').textContent = s.traffic.totalGB + ' ' + (i18n[lang]?.ov_gb_unit || 'GB');
-                    document.getElementById('ov-total-reqs').textContent = s.traffic.totalRequests.toLocaleString();
+                    document.getElementById('ov-total-reqs').textContent = (s.traffic.totalConnections || 0).toLocaleString();
                     document.getElementById('ov-today-traffic').textContent = s.traffic.dailyGB + ' ' + (i18n[lang]?.ov_gb_unit || 'GB');
-                    document.getElementById('ov-today-reqs').textContent = s.traffic.dailyRequests.toLocaleString();
+                    document.getElementById('ov-today-reqs').textContent = (s.traffic.dailyConnections || 0).toLocaleString();
                     document.getElementById('ov-active-conns').textContent = s.system.activeConnections;
                     document.getElementById('ov-version').textContent = 'v' + s.system.version;
                 }
@@ -8843,10 +8868,10 @@ html.dark #dash-box .rounded-2xl{scroll-margin-top:18px}
               let expiredCount = users.filter(u => u.expiryMs && Date.now() > u.expiryMs && !u.isPaused).length;
               let totalReqsSum = 0;
               users.forEach(u => {
-                  let sysU = usage[u.id.replace(/-/g,'').toLowerCase()] || {reqs: 0};
-                  totalReqsSum += (sysU.reqs || 0);
+                  let sysU = usage[u.id.replace(/-/g,'').toLowerCase()] || {bytesTotal: 0};
+                  totalReqsSum += (Number(sysU.bytesTotal) || 0);
               });
-              let totalGBSum = (totalReqsSum / 6000).toFixed(2);
+              let totalGBSum = (totalReqsSum / 1073741824).toFixed(2);
 
               // Update stats elements in DOM if they exist
               const totalUsersEl = document.getElementById('stat-total-users');
@@ -8915,16 +8940,16 @@ html.dark #dash-box .rounded-2xl{scroll-margin-top:18px}
               }
               let tblHtml = '';
               users.forEach((u, i) => {
-                  let sysU = usage[u.id.replace(/-/g,'').toLowerCase()] || {reqs: 0, dReqs: 0, lastDay: ''};
-                  let userReqs = sysU.reqs || 0;
-                  let userDReqs = sysU.lastDay === new Date().toISOString().split('T')[0] ? (sysU.dReqs || 0) : 0;
+                  let sysU = usage[u.id.replace(/-/g,'').toLowerCase()] || {bytesTotal: 0, bytesDaily: 0, lastDay: ''};
+                  let userReqs = Number(sysU.bytesTotal) || 0;
+                  let userDReqs = sysU.lastDay === new Date().toISOString().split('T')[0] ? (Number(sysU.bytesDaily) || 0) : 0;
                   
                   const unlimitedTxt = lang === 'fa' ? 'نامحدود' : 'Unlimited';
-                  let limitTotalTxt = u.limitTotalReq ? u.limitTotalReq : unlimitedTxt;
-                  let limitDailyTxt = u.limitDailyReq ? u.limitDailyReq : unlimitedTxt;
+                  let totalLimitBytes = Number(u.limitTotalBytes) || (u.limitTotalReq ? u.limitTotalReq * (1073741824 / 6000) : 0);
+                  let dailyLimitBytes = Number(u.limitDailyBytes) || (u.limitDailyReq ? u.limitDailyReq * (1073741824 / 6000) : 0);
                   
-                  let perT = u.limitTotalReq ? Math.min(100, (userReqs / u.limitTotalReq) * 100).toFixed(1) + '%' : '-';
-                  let perD = u.limitDailyReq ? Math.min(100, (userDReqs / u.limitDailyReq) * 100).toFixed(1) + '%' : '-';
+                  let perT = totalLimitBytes ? Math.min(100, (userReqs / totalLimitBytes) * 100).toFixed(1) + '%' : '-';
+                  let perD = dailyLimitBytes ? Math.min(100, (userDReqs / dailyLimitBytes) * 100).toFixed(1) + '%' : '-';
                   
                   let expTxt = unlimitedTxt;
                   let isExp = false;
@@ -9007,26 +9032,26 @@ html.dark #dash-box .rounded-2xl{scroll-margin-top:18px}
                       <div class="grid grid-cols-2 gap-3">
                           <div class="bg-slate-50 dark:bg-slate-800/50 rounded-xl p-2.5">
                               <div class="text-[9px] font-bold text-slate-400 uppercase tracking-wider mb-1">\${totalLabel}</div>
-                              <div class="text-sm font-black text-slate-800 dark:text-white">\${(userReqs/6000).toFixed(2)} <span class="text-[10px] font-semibold text-slate-400">GB</span></div>
-                              \${u.limitTotalReq ? \`
+                              <div class="text-sm font-black text-slate-800 dark:text-white">\${(userReqs/1073741824).toFixed(2)} <span class="text-[10px] font-semibold text-slate-400">GB</span></div>
+                              \${totalLimitBytes ? \`
                               <div class="w-full bg-slate-200 dark:bg-slate-700 h-1.5 rounded-full overflow-hidden mt-1.5">
                                   <div class="bg-gradient-to-r \${parseFloat(perT) > 85 ? 'from-red-500 to-rose-600' : parseFloat(perT) > 60 ? 'from-amber-500 to-orange-500' : 'from-emerald-500 to-teal-500'} h-full rounded-full" style="width: \${perT}"></div>
                               </div>
                               <div class="flex items-center justify-between mt-1">
-                                  <span class="text-[9px] text-slate-400">/ \${(u.limitTotalReq/6000).toFixed(2)} GB</span>
+                                  <span class="text-[9px] text-slate-400">/ \${(totalLimitBytes/1073741824).toFixed(2)} GB</span>
                                   \${perT !== '-' ? \`<span class="text-[9px] font-bold \${parseFloat(perT) > 85 ? 'text-red-500' : parseFloat(perT) > 60 ? 'text-amber-500' : 'text-emerald-500'}">\${perT}</span>\` : ''}
                               </div>
                               \` : '<div class="text-[9px] text-slate-400 mt-1">' + unlimitedTxt + '</div>'}
                           </div>
                           <div class="bg-slate-50 dark:bg-slate-800/50 rounded-xl p-2.5">
                               <div class="text-[9px] font-bold text-slate-400 uppercase tracking-wider mb-1">\${dailyLabel}</div>
-                              <div class="text-sm font-black text-slate-800 dark:text-white">\${userDReqs} <span class="text-[10px] font-semibold text-slate-400">\${rLabel}</span></div>
-                              \${u.limitDailyReq ? \`
+                              <div class="text-sm font-black text-slate-800 dark:text-white">\${(userDReqs/1073741824).toFixed(2)} <span class="text-[10px] font-semibold text-slate-400">GB</span></div>
+                              \${dailyLimitBytes ? \`
                               <div class="w-full bg-slate-200 dark:bg-slate-700 h-1.5 rounded-full overflow-hidden mt-1.5">
                                   <div class="bg-gradient-to-r \${parseFloat(perD) > 85 ? 'from-red-500 to-rose-600' : parseFloat(perD) > 60 ? 'from-amber-500 to-orange-500' : 'from-emerald-500 to-teal-500'} h-full rounded-full" style="width: \${perD}"></div>
                               </div>
                               <div class="flex items-center justify-between mt-1">
-                                  <span class="text-[9px] text-slate-400">/ \${(u.limitDailyReq/6000).toFixed(2)} GB</span>
+                                  <span class="text-[9px] text-slate-400">/ \${(dailyLimitBytes/1073741824).toFixed(2)} GB</span>
                                   \${perD !== '-' ? \`<span class="text-[9px] font-bold \${parseFloat(perD) > 85 ? 'text-red-500' : parseFloat(perD) > 60 ? 'text-amber-500' : 'text-emerald-500'}">\${perD}</span>\` : ''}
                               </div>
                               \` : '<div class="text-[9px] text-slate-400 mt-1">' + unlimitedTxt + '</div>'}
@@ -9235,9 +9260,9 @@ function buildPortCheckboxes(wrapId, selectedPorts) {
           function commitAddUser() {
               const name = document.getElementById('add-user-name').value.trim();
               let tReq = document.getElementById('add-user-total-reqs').value;
-              tReq = tReq? Math.floor(parseFloat(tReq) * 6000): null;
+              tReq = tReq? Math.floor(parseFloat(tReq) * 1073741824): null;
               let dReq = document.getElementById('add-user-daily-reqs').value;
-              dReq = dReq? Math.floor(parseFloat(dReq) * 6000): null;
+              dReq = dReq? Math.floor(parseFloat(dReq) * 1073741824): null;
               let days = document.getElementById('add-user-days').value;
                const cleanIpsCheckbox = getSelectedCheckboxes("add-user-clean-ips-wrap");
                const cleanIpsCustom = document.getElementById("add-user-custom-clean").value.trim();
@@ -9295,8 +9320,8 @@ function buildPortCheckboxes(wrapId, selectedPorts) {
                 const u = {
                     id: newId,
                     name: name,
-                    limitTotalReq: tReq,
-                    limitDailyReq: dReq,
+                    limitTotalBytes: tReq,
+                    limitDailyBytes: dReq,
                     expiryMs: days ? Date.now() + days*86400000 : null,
                     proxyIp: proxyIp,
                      cleanIp: cleanIp,
@@ -9342,8 +9367,8 @@ function buildPortCheckboxes(wrapId, selectedPorts) {
               
               document.getElementById('edit-user-id').value = u.id;
               document.getElementById('edit-user-name').value = u.name;
-              document.getElementById('edit-user-total-reqs').value = u.limitTotalReq? (u.limitTotalReq / 6000).toFixed(2): '';
-              document.getElementById('edit-user-daily-reqs').value = u.limitDailyReq? (u.limitDailyReq / 6000).toFixed(2): '';
+              document.getElementById('edit-user-total-reqs').value = ((u.limitTotalBytes || (u.limitTotalReq ? u.limitTotalReq * (1073741824 / 6000) : 0)) / 1073741824) || '';
+              document.getElementById('edit-user-daily-reqs').value = ((u.limitDailyBytes || (u.limitDailyReq ? u.limitDailyReq * (1073741824 / 6000) : 0)) / 1073741824) || '';
                             const globalCleanIps = (window.nahanConfig?.cleanIps||"").split(/[\\r\\n,;]+/).map(s=>s.trim()).filter(Boolean);
               const userCleanIps = (u.cleanIp || "").split(/[\\r\\n,;]+/).map(s=>s.trim()).filter(Boolean);
               const checkedGlobalClean = [];
@@ -9412,9 +9437,9 @@ function buildPortCheckboxes(wrapId, selectedPorts) {
               const uuid = document.getElementById('edit-user-id').value;
               const name = document.getElementById('edit-user-name').value.trim();
               let tReq = document.getElementById('edit-user-total-reqs').value;
-              tReq = tReq? Math.floor(parseFloat(tReq) * 6000): null;
+              tReq = tReq? Math.floor(parseFloat(tReq) * 1073741824): null;
               let dReq = document.getElementById('edit-user-daily-reqs').value;
-              dReq = dReq? Math.floor(parseFloat(dReq) * 6000): null;
+              dReq = dReq? Math.floor(parseFloat(dReq) * 1073741824): null;
               let days = document.getElementById('edit-user-days').value;
                              const proxyIpsCheckbox = getSelectedCheckboxes("edit-user-proxy-ips-wrap");
                const proxyIpsCustom = document.getElementById("edit-user-custom-proxy").value.trim();
@@ -9468,8 +9493,8 @@ function buildPortCheckboxes(wrapId, selectedPorts) {
               if(!u) return;
               
               u.name = name;
-              u.limitTotalReq = tReq;
-              u.limitDailyReq = dReq;
+              u.limitTotalBytes = tReq;
+              u.limitDailyBytes = dReq;
               u.expiryMs = days ? Date.now() + days*86400000 : null;
               u.proxyIp = proxyIp;
                u.cleanIp = cleanIp;
