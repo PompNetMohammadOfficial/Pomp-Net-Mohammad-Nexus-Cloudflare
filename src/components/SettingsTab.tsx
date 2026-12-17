@@ -84,8 +84,13 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
         userTotal === null ? 'دسترسی فهرست کاربران تأیید نشد' : `کاربران واقعی: ${userTotal}`,
         nodeTotal === null ? 'دسترسی فهرست نودها تأیید نشد' : `نودهای واقعی: ${nodeTotal}`,
       ];
-      setPasarGuardState('connected');
-      setPasarGuardMessage(`اتصال API برقرار است · ${details.join(' · ')}`);
+      const fullReadAccess = usersRes.ok && nodesRes.ok;
+      setPasarGuardState(fullReadAccess ? 'connected' : 'failed');
+      setPasarGuardMessage(
+        fullReadAccess
+          ? `اتصال API و دسترسی خواندن کاربران و نودها تأیید شد · ${details.join(' · ')}`
+          : `پاسخ سلامت API موفق بود، اما دسترسی کامل خواندن تأیید نشد · ${details.join(' · ')}`,
+      );
     } catch {
       setPasarGuardState('failed');
       setPasarGuardMessage('خطا در بررسی ارتباط با PasarGuard.');
