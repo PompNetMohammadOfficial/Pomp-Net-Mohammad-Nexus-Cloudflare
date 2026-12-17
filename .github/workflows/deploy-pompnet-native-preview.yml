@@ -2,6 +2,13 @@ name: Deploy POMP NET MOHAMMAD native gateway preview
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - pompnet-native-nahan-core-preview
+    paths:
+      - "nahan/**"
+      - "wrangler.nahan-core.toml"
+      - ".github/workflows/deploy-pompnet-native-preview.yml"
 
 permissions:
   contents: read
