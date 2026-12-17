@@ -43,6 +43,13 @@ jobs:
           echo "Token is valid. Checking access to the configured Cloudflare account..."
           ACCOUNT="$(curl -fsS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID")"
           [ "$(printf '%s' "$ACCOUNT" | jq -r '.success')" = "true" ] || { echo "::error::Token cannot access CLOUDFLARE_ACCOUNT_ID; check that both secrets belong to the same account"; printf '%s' "$ACCOUNT" | jq -c '.errors'; exit 1; }
+          echo "Checking the exact D1 API permission..."
+          D1_CHECK="$(curl -sS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/d1/database")"
+          if [ "$(printf '%s' "$D1_CHECK" | jq -r '.success')" != "true" ]; then
+            echo "::error::Cloudflare rejected D1 database-list access. Exact API response:"
+            printf '%s' "$D1_CHECK" | jq -c '{errors, messages}'
+            exit 1
+          fi
           DB_LIST="$(npx --yes wrangler@4 d1 list --json)"
           DB_ID="$(printf '%s' "$DB_LIST" | jq -r '.[] | select(.name == "pomp-net-mohammad-db") | (.uuid // .database_id)' | head -n1)"
           if [ -z "$DB_ID" ] || [ "$DB_ID" = "null" ]; then
