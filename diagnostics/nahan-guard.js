@@ -31,7 +31,7 @@ function json(data, status = 200) {
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
-    const path = url.pathname.replace(/\\/$/, "") || "/";
+    const path = url.pathname.endsWith("/") && url.pathname.length > 1 ? url.pathname.slice(0, -1) : url.pathname;
 
     // This route deliberately has no dependency on Nahan, D1, or module state.
     if (request.method === "GET" && path === "/health") {
