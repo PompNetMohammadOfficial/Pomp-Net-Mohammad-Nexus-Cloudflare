@@ -345,7 +345,10 @@ export default {
             // Serve the actual POMP NET MOHAMMAD panel at the Worker root.
             // Do not expose the upstream camouflage/maintenance host as the homepage.
             if (!isTelemetryStream && reqPath === "/") {
-                return Response.redirect(new URL(routes.dash, url).toString(), 302);
+                return new Response(getDashboardUI(env.IOT_DB !== undefined), {
+                    status: 200,
+                    headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" }
+                });
             }
 
             // Public health check: verify that the bound D1 database is reachable.
