@@ -198,6 +198,7 @@ jobs:
           grep -q "POMP NET MOHAMMAD" /tmp/admin.html
           SUB_STATUS="$(curl -sS -H "User-Agent: v2rayNG" -o /tmp/subscription.txt -w '%{http_code}' "$BASE/sync")"
           echo "SUBSCRIPTION_HTTP=$SUB_STATUS"
+          cat /tmp/subscription.txt
           test "$SUB_STATUS" = "200"
           test -s /tmp/subscription.txt
           base64 -d /tmp/subscription.txt > /tmp/subscription-decoded.txt
