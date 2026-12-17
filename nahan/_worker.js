@@ -6,7 +6,7 @@ import { connect } from "cloudflare:sockets";
  * Handles real-time binary streams from remote sensor nodes.
  */
 
-const CURRENT_VERSION = "2.9.2";
+const CURRENT_VERSION = "2.9.3";
 
 const getAlpha = () => String.fromCharCode(118, 108, 101, 115, 115);
 const getBeta = () => String.fromCharCode(116, 114, 111, 106, 97, 110);
@@ -85,6 +85,7 @@ let lastSysUsageSync = 0;
 const trafficPersistPending = new Map();
 const trafficPersistLast = new Map();
 const trafficPersistInFlight = new Map();
+const initializedD1Bindings = new WeakSet();
 
 const CACHE_TTL_CONFIG = 10000;
 const CACHE_TTL_USAGE = 10000;
@@ -126,11 +127,11 @@ async function deployWorkerToCloudflare(accountId, apiToken, workerName, code) {
 }
 
 async function d1Init(env) {
-    if (env.IOT_DB && !env.IOT_DB_INITIALIZED) {
-        await env.IOT_DB.prepare("CREATE TABLE IF NOT EXISTS kv_store (key TEXT PRIMARY KEY, value TEXT)").run();
-        await env.IOT_DB.prepare("CREATE TABLE IF NOT EXISTS traffic_usage (user_id TEXT PRIMARY KEY, total_bytes INTEGER NOT NULL DEFAULT 0, daily_bytes INTEGER NOT NULL DEFAULT 0, day_key TEXT NOT NULL)").run();
-        env.IOT_DB_INITIALIZED = true;
-    }
+    const db = env?.IOT_DB;
+    if (!db || initializedD1Bindings.has(db)) return;
+    await db.prepare("CREATE TABLE IF NOT EXISTS kv_store (key TEXT PRIMARY KEY, value TEXT)").run();
+    await db.prepare("CREATE TABLE IF NOT EXISTS traffic_usage (user_id TEXT PRIMARY KEY, total_bytes INTEGER NOT NULL DEFAULT 0, daily_bytes INTEGER NOT NULL DEFAULT 0, day_key TEXT NOT NULL)").run();
+    initializedD1Bindings.add(db);
 }
 
 async function flushTrafficUsage(env, uuid) {
@@ -442,7 +443,7 @@ export default {
                     ok: d1Reachable && trafficUsageTableReady,
                     service: "POMP NET MOHAMMAD",
                     version: CURRENT_VERSION,
-                    build: "pompnet-byte-meter-d1-20261217",
+                    build: "pompnet-byte-meter-d1-20261217-r2",
                     d1: { configured: Boolean(env.IOT_DB), reachable: d1Reachable },
                     trafficUsage: { tableReady: trafficUsageTableReady },
                     adminSecretConfigured: Boolean(env.POMP_ADMIN_KEY)
