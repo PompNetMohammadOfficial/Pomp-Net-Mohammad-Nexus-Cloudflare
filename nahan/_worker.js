@@ -1828,7 +1828,9 @@ async function handlePortalAccountApi(request, env, ctx) {
                 createdAt: now, isPaused: true
             };
             const nextConfig = { ...sysConfig, users: [...(sysConfig.users || []), subscriber] };
-            const session = await portalCreateSession(env, accountId);
+            const sessionToken = portalRandomToken();
+            const session = { token: sessionToken, expires: now + 7 * 24 * 60 * 60 * 1000 };
+            const sessionHash = await portalSha256(session.token);
             try {
                 await env.IOT_DB.batch([
                     env.IOT_DB.prepare("INSERT INTO portal_accounts (id, username, username_norm, password_salt, password_hash, status, subscriber_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?, 'active', ?, ?, ?)")
@@ -1836,7 +1838,7 @@ async function handlePortalAccountApi(request, env, ctx) {
                     env.IOT_DB.prepare("INSERT INTO kv_store (key, value) VALUES ('sys_config', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value")
                         .bind(JSON.stringify(nextConfig)),
                     env.IOT_DB.prepare("INSERT INTO portal_sessions (token_hash, account_id, expires_at, created_at) VALUES (?, ?, ?, ?)")
-                        .bind(await portalSha256(session.token), accountId, session.expires, now)
+                        .bind(sessionHash, accountId, session.expires, now)
                 ]);
             } catch (writeError) {
                 await env.IOT_DB.prepare("DELETE FROM portal_sessions WHERE account_id = ?").bind(accountId).run().catch(function(){});
