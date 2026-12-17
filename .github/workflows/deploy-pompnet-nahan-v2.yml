@@ -7,6 +7,7 @@ on:
       - pompnet-production-readiness
     paths:
       - "nahan/**"
+      - "scripts/production-readiness-check.mjs"
       - "diagnostics/nahan-guard.js"
       - "wrangler.nahan-core-v2.toml"
       - ".github/workflows/deploy-pompnet-nahan-v2.yml"
