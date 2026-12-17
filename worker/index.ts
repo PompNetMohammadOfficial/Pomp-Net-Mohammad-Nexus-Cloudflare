@@ -1405,6 +1405,61 @@ export default {
         return jsonResponse({ok: true, service: 'pomp-net-mohammad', timestamp: new Date().toISOString()});
       }
     const pathname = url.pathname;
+
+    // Public PasarGuard subscription bridge: the opaque subscription token is the credential.
+    // The API key is never exposed to the client or forwarded to the subscription endpoint.
+    if (pathname.startsWith('/pg-sub/') && request.method === 'GET') {
+      const token = pathname.slice('/pg-sub/'.length).trim();
+      if (!/^[a-zA-Z0-9_-]{8,128}$/.test(token)) {
+        return new Response('Subscription not found', {status: 404});
+      }
+      const configuredBase = (env.PASARGUARD_BASE_URL || '').trim();
+      let upstreamUrl: URL;
+      try {
+        const base = new URL(configuredBase);
+        if (base.protocol !== 'https:' || base.username || base.password || base.search || base.hash) {
+          throw new Error('Invalid upstream base');
+        }
+        upstreamUrl = new URL(`/sub/${encodeURIComponent(token)}`, base.origin);
+      } catch {
+        return new Response('PasarGuard subscription gateway is not configured', {status: 503});
+      }
+      try {
+        const upstream = await fetch(upstreamUrl, {
+          method: 'GET',
+          headers: {
+            Accept: request.headers.get('Accept') || '*/*',
+            'User-Agent': request.headers.get('User-Agent') || 'v2rayNG',
+          },
+          redirect: 'manual',
+          signal: AbortSignal.timeout(12000),
+        });
+        const headers = new Headers();
+        for (const name of [
+          'content-type',
+          'content-disposition',
+          'subscription-userinfo',
+          'profile-title',
+          'profile-update-interval',
+          'support-url',
+          'announce',
+          'announce-url',
+          'cache-control',
+        ]) {
+          const value = upstream.headers.get(name);
+          if (value) headers.set(name, value);
+        }
+        headers.set('profile-web-page-url', `${url.origin}${pathname}`);
+        headers.set('cache-control', 'no-store');
+        return new Response(upstream.body, {
+          status: upstream.status,
+          statusText: upstream.statusText,
+          headers,
+        });
+      } catch {
+        return new Response('PasarGuard subscription upstream unavailable', {status: 502});
+      }
+    }
     const wsPath = sanitizeWorkerWsPath(env.WS_PATH);
 
     // 1. Live Dual VLESS + Trojan WebSocket Edge Proxy
