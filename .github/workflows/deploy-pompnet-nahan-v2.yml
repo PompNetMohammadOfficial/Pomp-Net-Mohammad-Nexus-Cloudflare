@@ -9,6 +9,7 @@ on:
       - "nahan/**"
       - "nahan/pompnet-worker.js"
       - "scripts/production-readiness-check.mjs"
+      - "scripts/ui-smoke.mjs"
       - "diagnostics/nahan-guard.js"
       - "wrangler.nahan-core-v2.toml"
       - "wrangler.runtime-isolation.toml"
@@ -360,3 +361,15 @@ jobs:
           echo "WRONG_ADMIN_USERNAME_HTTP=$BAD"
           test "$BAD" = "401"
           echo "NAHAN_ADMIN_USERNAME_PASSWORD_AUTH=PASS"
+
+      - name: Verify real login and registration buttons in Chromium
+        env:
+          POMP_UI_BASE: https://pomp-net-mohammad-core-preview-v4.mobailebartar-app179.workers.dev
+          POMP_ADMIN_USERNAME: ADMIN_tanel9990
+          POMP_ADMIN_KEY: ${{ secrets.POMP_ADMIN_KEY }}
+        run: |
+          set -euo pipefail
+          test -n "$POMP_ADMIN_KEY"
+          npm install --no-save --no-audit --no-fund playwright@1.55.0
+          npx playwright install --with-deps chromium
+          node scripts/ui-smoke.mjs
