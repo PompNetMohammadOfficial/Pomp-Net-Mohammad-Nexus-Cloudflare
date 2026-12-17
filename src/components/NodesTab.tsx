@@ -310,6 +310,10 @@ export const NodesTab: React.FC<NodesTabProps> = ({
         )}
       </div>
 
+      <div className="rounded-xl border border-amber-400/20 bg-amber-500/5 px-4 py-3 text-xs leading-6 text-amber-100/90">
+        <strong className="block text-amber-200">توجه: بخش بعدی فقط پروفایل‌های محلی ذخیره‌شده در Worker است.</strong>
+        افزودن IP یا ساخت پروفایل در این قسمت، نود جدیدی در PasarGuard ثبت نمی‌کند و اتصال Xray آن را تأیید نمی‌کند. مدیریت واقعی نودهای سرور را از داده‌های زندهٔ بالای همین صفحه بررسی کن.
+      </div>
       {/* Node Generators Split */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         <form
