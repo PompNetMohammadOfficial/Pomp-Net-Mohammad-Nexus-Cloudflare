@@ -2116,10 +2116,32 @@ async function handlePortalAccountApi(request, env, ctx) {
             if (token) await env.IOT_DB.prepare("DELETE FROM portal_sessions WHERE token_hash = ?").bind(await portalSha256(token)).run();
             return portalJson({ success: true }, 200, { "Set-Cookie": portalSetCookie("", 0) });
         }
+        if (action === "delete") {
+            const account = await portalSessionAccount(request, env);
+            if (!account) return portalJson({ success: false, error: "برای حذف حساب ابتدا وارد شوید." }, 401);
+            const nextConfig = {
+                ...sysConfig,
+                users: (sysConfig.users || []).filter(function(user) { return user.id !== account.subscriberId; })
+            };
+            await env.IOT_DB.batch([
+                env.IOT_DB.prepare("INSERT INTO kv_store (key, value) VALUES ('sys_config', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value")
+                    .bind(JSON.stringify(nextConfig)),
+                env.IOT_DB.prepare("DELETE FROM portal_sessions WHERE account_id = ?").bind(account.id),
+                env.IOT_DB.prepare("DELETE FROM portal_accounts WHERE id = ?").bind(account.id)
+            ]);
+            sysConfig = nextConfig;
+            sysConfigCacheTime = Date.now();
+            return portalJson({ success: true, message: "حساب کاربری حذف شد." }, 200, { "Set-Cookie": portalSetCookie("", 0) });
+        }
         return portalJson({ success: false, error: "عملیات ناشناخته است." }, 400);
     } catch (error) {
         console.error("POMP_ACCOUNT_API_FAILED", error?.stack || error);
-        return portalJson({ success: false, error: "خطای داخلی حساب کاربری؛ دوباره تلاش کنید." }, 500);
+        const diagnostic = request.headers.get("X-POMP-DIAG") === "pomp-register-check";
+        return portalJson({
+            success: false,
+            error: "خطای داخلی حساب کاربری؛ دوباره تلاش کنید.",
+            ...(diagnostic ? { diagnostic: String(error?.message || error).slice(0, 300) } : {})
+        }, 500);
     }
 }
 
