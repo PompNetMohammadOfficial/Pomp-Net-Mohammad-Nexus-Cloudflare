@@ -1,5 +1,5 @@
 name = "pomp-net-mohammad-core-preview-v2"
-main = "diagnostics/nahan-guard.js"
+main = "diagnostics/nahan-module-import-probe.js"
 compatibility_date = "2026-12-01"
 compatibility_flags = ["nodejs_compat"]
 workers_dev = true
