@@ -57,9 +57,11 @@ jobs:
         run: |
           STATUS="$(curl --retry 5 --retry-delay 2 --retry-all-errors -sS -o /tmp/pompnet-smoke.json -w '%{http_code}' https://pomp-net-mohammad-smoke-test.mobailebartar-app179.workers.dev/health)"
           BODY="$(cat /tmp/pompnet-smoke.json)"
-          echo "$BODY" | jq .
+          echo "SMOKE_HTTP_STATUS=$STATUS"
+          echo "--- SMOKE RESPONSE BODY ---"
+          printf '%s\n' "$BODY"
           test "$STATUS" = "200" || { echo "::error::Isolated Cloudflare smoke Worker returned HTTP $STATUS"; exit 1; }
-          echo "$BODY" | jq -e '.ok == true and .runtime == "module-fetch-ok"' >/dev/null
+          echo "$BODY" | jq -e '.ok == true and .runtime == "module-fetch-ok"' >/dev/null || { echo "::error::Smoke Worker returned HTTP 200 but unexpected body"; exit 1; }
 
       - name: Validate native Nahan Worker bundle
         run: npx --yes wrangler@4 deploy --dry-run --config wrangler.nahan-core.toml
