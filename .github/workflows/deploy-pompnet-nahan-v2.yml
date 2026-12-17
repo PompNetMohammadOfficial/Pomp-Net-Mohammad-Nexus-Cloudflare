@@ -112,10 +112,22 @@ jobs:
           echo "NAHAN_IMPORT_CURL_EXIT=$NAHAN_IMPORT_CURL_EXIT"
           cat /tmp/nahan-module-probe-headers.txt
           cat /tmp/nahan-module-probe.json
+
+          # Keep the Cloudflare tail attached while exercising routes that actually
+          # invoke the imported Nahan handler. /health in the lazy probe intentionally
+          # returns before import, so it cannot diagnose request-time isolate crashes.
+          for ROUTE in /sync/dash /portal /sync/api/account?action=me; do
+            SAFE_ROUTE="$(printf '%s' "$ROUTE" | tr '/?=&' '_____')"
+            ROUTE_STATUS="$(curl --max-time 20 -sS -D "/tmp/nahan-route-$SAFE_ROUTE-headers.txt" -o "/tmp/nahan-route-$SAFE_ROUTE-body.txt" -w '%{http_code}' "$NAHAN_IMPORT_BASE$ROUTE" || true)"
+            echo "NAHAN_ROUTE=$ROUTE HTTP=$ROUTE_STATUS"
+            cat "/tmp/nahan-route-$SAFE_ROUTE-headers.txt" 2>/dev/null || true
+            head -c 1500 "/tmp/nahan-route-$SAFE_ROUTE-body.txt" 2>/dev/null || true
+            echo
+          done
           sleep 3
           kill "$IMPORT_TAIL_PID" 2>/dev/null || true
           wait "$IMPORT_TAIL_PID" 2>/dev/null || true
-          echo "=== Nahan static import runtime tail ==="
+          echo "=== Nahan runtime tail including dashboard and portal requests ==="
           cat /tmp/nahan-import-tail.log
           echo "NAHAN_STATIC_IMPORT_RESPONSE_CAPTURED"
           exit 0
