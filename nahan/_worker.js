@@ -52,7 +52,7 @@ const SYSTEM_DEFAULTS = {
     cfWorkerName: "",
     isPaused: false,
     silentAlerts: false,
-    githubRepo: "itsyebekhe/nahan",
+    githubRepo: "PompNetMohammadOfficial/Pomp-Net-Mohammad-Nexus-Cloudflare",
     nameStrategy: "default",
     namePrefix: "Core",
     tgBotLang: "fa",
@@ -364,7 +364,7 @@ export default {
                 }
                 const health = {
                     ok: d1Reachable,
-                    service: "POMP NET MOHAMMAD Nahan Worker",
+                    service: "POMP NET MOHAMMAD",
                     version: CURRENT_VERSION,
                     d1: { configured: Boolean(env.IOT_DB), reachable: d1Reachable }
                 };
@@ -1861,7 +1861,7 @@ async function handleSyncPanel(request, env, ctx) {
 
 const botI18n = {
     en: {
-        welcome: "🤖 **Welcome to Nahan Gateway Bot**\nSelect your option below to manage your system:",
+        welcome: "🤖 **Welcome to POMP NET MOHAMMAD**\nSelect your option below to manage your system:",
         status: "System Status",
         users: "Subscribers",
         metrics: "Gateway Health",
@@ -5987,7 +5987,7 @@ function getDashboardUI(hasDB) {
                               </div>
                               <div class="space-y-1 md:col-span-2">
                                   <label class="block text-sm font-bold text-slate-600 dark:text-slate-300 ms-1" data-i18n="lbl_github_repo">GitHub Update Repository</label>
-                                  <input type="text" id="cfg-github-repo" placeholder="itsyebekhe/nahan" class="w-full px-4 py-3 rounded-xl border border-slate-200 dark:border-darkborder bg-slate-50 dark:bg-slate-800 focus:border-primary outline-none text-sm">
+                                  <input type="text" id="cfg-github-repo" placeholder="PompNetMohammadOfficial/Pomp-Net-Mohammad-Nexus-Cloudflare" class="w-full px-4 py-3 rounded-xl border border-slate-200 dark:border-darkborder bg-slate-50 dark:bg-slate-800 focus:border-primary outline-none text-sm">
                                   <div class="flex justify-start items-center gap-2 mt-2">
                                       <button type="button" onclick="triggerManualRedeploy()" class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-primary/10 hover:bg-primary/20 text-primary text-xs font-bold rounded-lg transition-colors border border-primary/20">
                                           🔄 <span data-i18n="btn_redeploy_force">Force Redeploy / Switch Format</span>
@@ -6277,7 +6277,7 @@ function getDashboardUI(hasDB) {
                                       </div>
                                       <div>
                                           <label class="block text-xs font-bold text-slate-500 mb-1" data-i18n="add_node_apikey">API Key</label>
-                                          <input type="password" id="add-node-apikey" placeholder="nahan_..." class="w-full px-4 py-3 rounded-xl border border-slate-200 dark:border-darkborder bg-slate-50 dark:bg-slate-800 focus:border-primary outline-none text-sm font-mono pe-12">
+                                          <input type="password" id="add-node-apikey" placeholder="pompnet_..." class="w-full px-4 py-3 rounded-xl border border-slate-200 dark:border-darkborder bg-slate-50 dark:bg-slate-800 focus:border-primary outline-none text-sm font-mono pe-12">
                                           <button type="button" onclick="const n=document.getElementById('add-node-apikey');n.type=n.type==='password'?'text':'password'" class="absolute end-14 mt-[-36px] px-2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">👁️</button>
                                       </div>
                                   </div>
@@ -6348,7 +6348,7 @@ function getDashboardUI(hasDB) {
                                       </div>
                                       <div class="space-y-1">
                                           <label class="block text-sm font-bold text-slate-600 dark:text-slate-300" data-i18n="lbl_cf_worker">CF Worker Script Name</label>
-                                          <input type="text" id="cfg-cf-worker" placeholder="e.g. nahan" class="w-full px-4 py-3 rounded-xl border border-slate-200 dark:border-darkborder bg-slate-50 dark:bg-slate-800 focus:border-primary outline-none text-sm font-mono">
+                                          <input type="text" id="cfg-cf-worker" placeholder="e.g. pomp-net-mohammad" class="w-full px-4 py-3 rounded-xl border border-slate-200 dark:border-darkborder bg-slate-50 dark:bg-slate-800 focus:border-primary outline-none text-sm font-mono">
                                           <p class="text-xs text-slate-400" data-i18n="desc_cf_worker">Required for in-panel updates. The script name shown in your Cloudflare Workers dashboard.</p>
                                       </div>
                                       <p class="text-xs text-slate-400" data-i18n="desc_cf_api">Optional: Monitor Worker free usage limits (100k/day). Needs Account Analytics Read permission.</p>
@@ -6871,7 +6871,7 @@ function getDashboardUI(hasDB) {
           const CURRENT_VERSION = "${CURRENT_VERSION}";
           const i18n = {
               en: {
-                  title: "Nahan Gateway", pass_ph: "Master Key", login_btn: "Authenticate", err_pass: "Access Denied", missing_db: "⚠️ IOT_DB namespace missing! Settings won't save.",
+                  title: "POMP NET MOHAMMAD", pass_ph: "Master Key", login_btn: "Authenticate", err_pass: "Access Denied", missing_db: "⚠️ IOT_DB namespace missing! Settings won't save.",
                   logout: "Disconnect", tab_overview: "Overview", tab_info: "Endpoints", tab_status: "Metrics", tab_settings: "System", tab_adv: "Advanced", tab_logs: "Activity Logs",
                   qr_title: "Direct Stream Link", badge_multi: "Dual-Core Multiplexed", copy: "Copy", copied: "Copied to clipboard!", sync_link: "Cloud Sync URL", active_id: "Hardware ID",
                   stat_ip: "Origin IP", stat_dc: "Edge Node", stat_loc: "Data Region",
@@ -7803,7 +7803,7 @@ function getDashboardUI(hasDB) {
               const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(payload, null, 2));
               const dlAnchor = document.createElement('a');
               dlAnchor.setAttribute("href", dataStr);
-              dlAnchor.setAttribute("download", "nahan-gateway-config.json");
+              dlAnchor.setAttribute("download", "pomp-net-mohammad-config.json");
               document.body.appendChild(dlAnchor);
               dlAnchor.click();
               dlAnchor.remove();
@@ -7982,7 +7982,7 @@ function getDashboardUI(hasDB) {
                       document.getElementById('cfg-cf-worker').value = conf.cfWorkerName || '';
                       document.getElementById('cfg-pause').checked = conf.isPaused || false;
                       document.getElementById('cfg-silent').checked = conf.silentAlerts || false;
-                      document.getElementById('cfg-github-repo').value = conf.githubRepo || 'itsyebekhe/nahan';
+                      document.getElementById('cfg-github-repo').value = conf.githubRepo || 'PompNetMohammadOfficial/Pomp-Net-Mohammad-Nexus-Cloudflare';
                       document.getElementById('cfg-name-strategy').value = conf.nameStrategy || 'default';
                       document.getElementById('cfg-name-prefix').value = conf.namePrefix || 'Core';
                       document.getElementById('cfg-sub-ua').value = conf.subUserAgent || '';
@@ -8987,7 +8987,7 @@ function buildPortCheckboxes(wrapId, selectedPorts) {
                           if (autoRadio) autoRadio.checked = true;
                           doUpdate();
                       } else {
-                          showUpdateBanner((document.getElementById('cfg-github-repo')?.value || window.nahanConfig?.githubRepo || 'itsyebekhe/nahan').replace('https://github.com/', '').replace('http://github.com/', '').trim(), data.latest);
+                          showUpdateBanner((document.getElementById('cfg-github-repo')?.value || window.nahanConfig?.githubRepo || 'PompNetMohammadOfficial/Pomp-Net-Mohammad-Nexus-Cloudflare').replace('https://github.com/', '').replace('http://github.com/', '').trim(), data.latest);
                       }
                   }
                   if (data.success && !data.canDeploy) {
@@ -9024,7 +9024,7 @@ function buildPortCheckboxes(wrapId, selectedPorts) {
 
               let latestCode = null;
               try {
-                  const repo = (document.getElementById('cfg-github-repo')?.value || window.nahanConfig?.githubRepo || 'itsyebekhe/nahan').replace('https://github.com/', '').replace('http://github.com/', '').trim();
+                  const repo = (document.getElementById('cfg-github-repo')?.value || window.nahanConfig?.githubRepo || 'PompNetMohammadOfficial/Pomp-Net-Mohammad-Nexus-Cloudflare').replace('https://github.com/', '').replace('http://github.com/', '').trim();
                   if (statusEl) statusEl.textContent = '📥 ' + (lang === 'fa' ? 'در حال دریافت کد از مخزن گیت‌هاب...' : 'Fetching latest code from GitHub...');
                   const fetchRes = await fetch('https://raw.githubusercontent.com/' + repo + '/main/_worker.js');
                   if (!fetchRes.ok) throw new Error('HTTP ' + fetchRes.status);
@@ -9100,7 +9100,7 @@ function buildPortCheckboxes(wrapId, selectedPorts) {
                   window._updateData = { latest: CURRENT_VERSION, updateAvailable: false };
               }
               
-              const repo = (document.getElementById('cfg-github-repo')?.value || window.nahanConfig?.githubRepo || 'itsyebekhe/nahan').replace('https://github.com/', '').replace('http://github.com/', '').trim();
+              const repo = (document.getElementById('cfg-github-repo')?.value || window.nahanConfig?.githubRepo || 'PompNetMohammadOfficial/Pomp-Net-Mohammad-Nexus-Cloudflare').replace('https://github.com/', '').replace('http://github.com/', '').trim();
               
               showUpdateBanner(repo, CURRENT_VERSION);
               
