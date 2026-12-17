@@ -482,12 +482,17 @@ export default {
             const isStatsRoute = reqPath === routes.stats || reqPath.endsWith('/api/stats');
             const isUpdateRoute = reqPath === routes.update || reqPath.endsWith('/api/update');
             const isApiKeysRoute = reqPath === routes.apiKeys || reqPath.endsWith('/api/keys');
-            const isAccountRoute = reqPath === routes.account;
-            const isAuthorizedRoute = reqPath === routes.data || reqPath === routes.dash || reqPath === routes.auth || reqPath === routes.sync || reqPath === routes.tg || reqPath === routes.syncPanel || reqPath === routes.logs || isSyncRoute || isUsersRoute || isStatsRoute || isUpdateRoute || isApiKeysRoute || isAccountRoute;
+            const isAccountRoute = reqPath === routes.account || reqPath === "/portal/api/account";
+            const isAuthorizedRoute = reqPath === "/admin" || reqPath === routes.data || reqPath === routes.dash || reqPath === routes.auth || reqPath === routes.sync || reqPath === routes.tg || reqPath === routes.syncPanel || reqPath === routes.logs || isSyncRoute || isUsersRoute || isStatsRoute || isUpdateRoute || isApiKeysRoute || isAccountRoute;
 
-            // Serve the actual POMP NET MOHAMMAD panel at the Worker root.
-            // Do not expose the upstream camouflage/maintenance host as the homepage.
-            if (!isTelemetryStream && reqPath === "/") {
+            // Customer registration/login is the public first screen. Admin dashboard stays available at /admin and /<apiRoute>/dash.
+            if (!isTelemetryStream && (reqPath === "/" || reqPath === "/portal")) {
+                return new Response(getPortalUI(), {
+                    status: 200,
+                    headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" }
+                });
+            }
+            if (!isTelemetryStream && reqPath === "/admin") {
                 return new Response(getDashboardUI(env.IOT_DB !== undefined), {
                     status: 200,
                     headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" }
@@ -5636,6 +5641,63 @@ async function buildSingBoxJsonProfile(hostName, targetSub = null, allowInsecure
             }
         }
     };
+}
+
+function getPortalUI() {
+    return \`<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#07090d"><title>POMP NET MOHAMMAD • حساب کاربری</title>
+<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% 0%,#202631 0%,#090c12 48%,#05070b 100%);color:#f5f7fa;font-family:Vazirmatn,sans-serif;display:flex;align-items:center;justify-content:center;padding:22px}
+.card{width:min(100%,440px);border:1px solid #ffffff24;border-radius:26px;background:#0d121bdc;box-shadow:0 24px 80px #000b,0 0 42px #ff334522;overflow:hidden}
+.line{height:3px;background:linear-gradient(90deg,#59616d,#ff3154,#f2a43a)}.inner{padding:26px}
+.brand{text-align:center;font-weight:800;font-size:23px;letter-spacing:.04em}.sub{text-align:center;color:#aeb8c6;font-size:12px;margin:8px 0 22px}
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:5px;border:1px solid #ffffff1c;background:#06090f;border-radius:14px;margin-bottom:20px}
+.tabs button{border:0;border-radius:10px;padding:10px;color:#bac4d1;background:transparent;font:600 13px Vazirmatn;cursor:pointer}
+.tabs button.active{background:linear-gradient(110deg,#6b7480,#c72b48);color:white}
+label{display:block;font-size:12px;color:#d4dbe4;margin:13px 0 7px}input{width:100%;border:1px solid #ffffff26;border-radius:12px;padding:13px;background:#060a11;color:white;font:14px Vazirmatn;outline:none}input:focus{border-color:#ff526b;box-shadow:0 0 0 3px #ff315422}
+.submit{width:100%;border:0;border-radius:13px;margin-top:20px;padding:14px;background:linear-gradient(100deg,#a51e39,#f0445f,#c77b25);color:white;font:700 14px Vazirmatn;cursor:pointer}.submit:disabled{opacity:.55;cursor:wait}
+.msg{display:none;margin:14px 0 0;padding:11px 13px;border-radius:11px;font-size:12px;line-height:1.9}.msg.show{display:block}.error{background:#7f1d1d44;border:1px solid #ef444466;color:#fecaca}.success{background:#14532d44;border:1px solid #22c55e66;color:#bbf7d0}
+.hint{font-size:11px;color:#9aa7b7;line-height:1.9;margin-top:14px}.account{display:none}.account.show{display:block}.status{border:1px solid #ffffff22;border-radius:14px;padding:14px;margin:18px 0;background:#ffffff08}.link{display:block;color:#ffbd70;word-break:break-all;margin-top:12px}.logout{background:#242b36;border:1px solid #ffffff24;color:#fff;border-radius:11px;padding:10px 16px;font:600 12px Vazirmatn}
+footer{text-align:center;color:#758194;font-size:10px;padding:0 16px 20px}
+</style></head>
+<body><main class="card"><div class="line"></div><section class="inner">
+<div class="brand">🔮 POMP NET MOHAMMAD</div><div class="sub">درگاه امن کاربران و مدیریت اشتراک</div>
+<section id="auth">
+<div class="tabs"><button id="regTab" class="active" type="button">ثبت‌نام</button><button id="loginTab" type="button">ورود</button></div>
+<h1 id="heading" style="font-size:17px;margin:0 0 5px">ساخت حساب کاربری</h1>
+<p id="description" class="hint" style="margin:0 0 14px">ابتدا حساب بسازید؛ سپس با همان نام کاربری و رمز وارد شوید.</p>
+<form id="authForm">
+<label for="username">نام کاربری</label><input id="username" name="username" autocomplete="username" minlength="3" maxlength="24" pattern="[A-Za-z0-9_.-]{3,24}" required placeholder="حداقل ۳ نویسه انگلیسی">
+<label for="password">رمز عبور</label><input id="password" name="password" type="password" autocomplete="new-password" minlength="10" maxlength="128" required placeholder="حداقل ۱۰ نویسه">
+<button id="submit" class="submit" type="submit">ثبت‌نام واقعی</button>
+</form><div id="message" class="msg" role="status" aria-live="polite"></div>
+<p class="hint">پس از ثبت‌نام، اشتراک تا تأیید مدیر در وضعیت انتظار می‌ماند. حساب مشتری با ورود مدیر جداست.</p>
+</section>
+<section id="account" class="account">
+<h2 style="font-size:18px;margin:0">حساب شما</h2><div id="accountInfo" class="status"></div>
+<button id="logout" class="logout" type="button">خروج از حساب</button>
+</section>
+</section><footer>کدنویسی و توسعه توسط تیم POMP NET MOHAMMAD</footer></main>
+<script>
+(function(){
+const api='/portal/api/account';
+const auth=document.getElementById('auth'),account=document.getElementById('account');
+const regTab=document.getElementById('regTab'),loginTab=document.getElementById('loginTab');
+const form=document.getElementById('authForm'),submit=document.getElementById('submit');
+const message=document.getElementById('message'),heading=document.getElementById('heading'),description=document.getElementById('description');
+let mode='register';
+function say(text,kind){message.textContent=text;message.className='msg show '+kind;}
+function setMode(next){mode=next;regTab.classList.toggle('active',mode==='register');loginTab.classList.toggle('active',mode==='login');heading.textContent=mode==='register'?'ساخت حساب کاربری':'ورود به حساب کاربری';description.textContent=mode==='register'?'ابتدا حساب بسازید؛ سپس با همان نام کاربری و رمز وارد شوید.':'نام کاربری و رمز عبوری را که هنگام ثبت‌نام ساختید وارد کنید.';submit.textContent=mode==='register'?'ثبت‌نام واقعی':'ورود واقعی';document.getElementById('password').autocomplete=mode==='register'?'new-password':'current-password';message.className='msg';}
+regTab.addEventListener('click',()=>setMode('register'));loginTab.addEventListener('click',()=>setMode('login'));
+form.addEventListener('submit',async function(e){e.preventDefault();submit.disabled=true;message.className='msg';const payload={username:document.getElementById('username').value.trim(),password:document.getElementById('password').value};try{const res=await fetch(api+'?action='+mode,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});const data=await res.json();if(!res.ok||!data.success)throw new Error(data.error||'درخواست انجام نشد');if(mode==='register'){say('ثبت‌نام با موفقیت در پایگاه‌داده ذخیره شد. حالا با همان مشخصات وارد شوید.','success');form.reset();setMode('login');return;}const me=await fetch(api+'?action=me',{credentials:'same-origin',cache:'no-store'});const profile=await me.json();if(!me.ok||!profile.success)throw new Error(profile.error||'نشست ورود تأیید نشد');showAccount(profile.account);}catch(err){say(err.message||'ارتباط با سرور برقرار نشد.','error');}finally{submit.disabled=false;}});
+function showAccount(a){auth.style.display='none';account.classList.add('show');let state='در انتظار تأیید مدیر';if(a.subscriptionStatus==='active')state='فعال';else if(a.subscriptionStatus==='expired')state='منقضی';document.getElementById('accountInfo').replaceChildren();const name=document.createElement('div');name.textContent='نام کاربری: '+a.username;const status=document.createElement('div');status.style.marginTop='8px';status.textContent='وضعیت اشتراک: '+state;document.getElementById('accountInfo').append(name,status);if(a.subscriptionUrl){const link=document.createElement('a');link.className='link';link.href=a.subscriptionUrl;link.textContent='دریافت لینک اشتراک';link.rel='noopener';document.getElementById('accountInfo').append(link);}}
+document.getElementById('logout').addEventListener('click',async()=>{try{await fetch(api+'?action=logout',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:'{}'});}finally{account.classList.remove('show');auth.style.display='block';form.reset();setMode('login');}});
+})();
+</script></body></html>\`;
 }
 
 function getDashboardUI(hasDB) {
