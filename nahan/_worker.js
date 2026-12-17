@@ -6538,6 +6538,66 @@ body:before{background:linear-gradient(90deg,transparent 0 38%,rgba(239,124,39,.
 @media(max-width:767px){#main-card,#dash-box,#login-box{border-radius:22px!important}html.dark aside{background:rgba(5,12,20,.92)!important}}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}}
 
+
+/* Consistent soft-glass treatment for login, customer portal, dashboard and subscription/profile cards */
+:root{--pomp-text:#e7edf3;--pomp-muted:#aab8c6;--pomp-amber-soft:#efb76f;--pomp-blue-soft:#82c6e2}
+#login-box,#dash-box,#account-auth-card,#account-portal,#dyn-profiles-container,
+#dyn-profiles-container>[data-accordion],#usage-metrics-container>div,
+#main-card .rounded-2xl,#main-card .rounded-3xl,#dash-box .rounded-2xl,#dash-box .rounded-3xl{
+ background:linear-gradient(145deg,rgba(11,22,33,.82),rgba(5,12,20,.78))!important;
+ border-color:rgba(177,202,222,.20)!important;
+ box-shadow:0 14px 42px rgba(0,0,0,.22),inset 0 1px 0 rgba(255,255,255,.055)!important;
+ backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)
+}
+#login-box,#account-auth-card,#account-portal{color:var(--pomp-text)!important}
+#dash-box [class*="bg-white"],#dash-box [class*="bg-slate-50"],#dash-box [class*="bg-slate-100"],
+#dash-box [class*="bg-slate-800"],#dash-box [class*="bg-darkcard"],#dash-box [class*="bg-darkbg"],
+#account-portal [class*="bg-white"],#account-portal [class*="bg-slate-50"],#account-portal [class*="bg-slate-800"],
+#dyn-profiles-container [class*="bg-white"],#dyn-profiles-container [class*="bg-slate-50"],
+#dyn-profiles-container [class*="bg-slate-800"],#usage-metrics-container [class*="bg-white"]{
+ background:rgba(17,31,45,.68)!important;
+ border-color:rgba(164,193,215,.18)!important;
+ color:var(--pomp-text)!important;
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.035)!important
+}
+#dash-box [class*="text-slate-900"],#dash-box [class*="text-slate-800"],#dash-box [class*="text-slate-700"],
+#account-portal [class*="text-slate-900"],#account-portal [class*="text-slate-800"],#account-portal [class*="text-slate-700"],
+#dyn-profiles-container [class*="text-slate-900"],#dyn-profiles-container [class*="text-slate-800"],#dyn-profiles-container [class*="text-slate-700"]{color:#e6edf4!important}
+#dash-box [class*="text-slate-500"],#dash-box [class*="text-slate-400"],
+#account-portal [class*="text-slate-500"],#account-portal [class*="text-slate-400"],
+#dyn-profiles-container [class*="text-slate-500"],#dyn-profiles-container [class*="text-slate-400"]{color:#a7b6c5!important}
+#dash-box input,#dash-box select,#dash-box textarea,#account-portal input,#account-portal select,#account-portal textarea,
+#dyn-profiles-container input,#dyn-profiles-container select,#dyn-profiles-container textarea{
+ background:rgba(5,13,22,.58)!important;color:#edf3f8!important;border:1px solid rgba(164,195,219,.24)!important
+}
+#dash-box input::placeholder,#account-portal input::placeholder{color:#91a4b5!important}
+#dash-box button,#account-portal button,#dyn-profiles-container button{
+ border-color:rgba(166,197,220,.19);
+ transition:background-color .2s ease,border-color .2s ease,filter .2s ease
+}
+#dash-box button:hover,#account-portal button:hover,#dyn-profiles-container button:hover{filter:brightness(1.09)}
+#dash-box table,#account-portal table{color:#dfe8ef!important;border-color:rgba(166,197,220,.16)!important}
+#dash-box th,#account-portal th{color:#e9c18c!important;background:rgba(236,157,72,.075)!important}
+#dash-box td,#account-portal td{border-color:rgba(166,197,220,.13)!important}
+#dash-box hr,#account-portal hr{border-color:rgba(166,197,220,.15)!important}
+#dash-box .login-btn,#login-box .login-btn,#account-portal .btn-primary{
+ background:linear-gradient(105deg,rgba(156,75,31,.96),rgba(218,123,48,.96) 58%,rgba(226,164,82,.96))!important;
+ color:#fff!important;border:1px solid rgba(255,218,170,.34)!important;
+ box-shadow:0 8px 26px rgba(196,103,43,.20),inset 0 1px 0 rgba(255,255,255,.18)!important
+}
+#dash-box .nav-item.active,#dash-box .mobile-nav-item.active{color:#f2c58d!important}
+#dash-box .nav-item.active{background:linear-gradient(90deg,rgba(224,137,55,.15),rgba(65,153,190,.055),transparent)!important}
+#dash-box .text-emerald-500,#dash-box .text-green-500{color:#83c9a7!important}
+#dash-box .text-red-500,#dash-box .text-rose-500{color:#e6a0a0!important}
+#dash-box .text-amber-500,#dash-box .text-yellow-500{color:#e9bf7e!important}
+#dash-box .text-primary,#dyn-profiles-container .text-primary{color:#e8b36d!important}
+#login-box .login-input{background:rgba(6,15,24,.68)!important}
+#login-box .login-input:focus{border-color:rgba(236,174,103,.72)!important;box-shadow:0 0 0 3px rgba(236,174,103,.10)!important}
+@media(max-width:767px){
+ #login-box,#dash-box,#account-auth-card,#account-portal{backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px)}
+ #dash-box [class*="rounded-3xl"],#account-portal [class*="rounded-3xl"]{border-radius:19px!important}
+}
+
 </style>
               <div class="text-center mb-8">
                   <div class="relative inline-flex items-center justify-center mb-5">
