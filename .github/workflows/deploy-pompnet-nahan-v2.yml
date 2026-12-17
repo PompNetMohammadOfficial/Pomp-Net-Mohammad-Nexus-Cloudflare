@@ -12,6 +12,10 @@ on:
       - "wrangler.nahan-core-v2.toml"
       - "wrangler.runtime-isolation.toml"
       - "diagnostics/runtime-isolation.js"
+      - "diagnostics/sockets-import-probe.js"
+      - "wrangler.sockets-probe.toml"
+      - "diagnostics/nahan-module-import-probe.js"
+      - "wrangler.nahan-import-probe.toml"
       - ".github/workflows/deploy-pompnet-nahan-v2.yml"
 
 permissions:
@@ -71,6 +75,28 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+
+      - name: Isolate Cloudflare sockets import and Nahan module evaluation
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          npx --yes wrangler@4 deploy --config wrangler.sockets-probe.toml
+          SOCKETS_BASE="https://pomp-net-mohammad-sockets-probe.mobailebartar-app179.workers.dev"
+          SOCKETS_STATUS="$(curl --retry 8 --retry-delay 2 --retry-all-errors -sS -o /tmp/sockets-probe.json -w '%{http_code}' "$SOCKETS_BASE/health")"
+          echo "SOCKETS_IMPORT_HTTP=$SOCKETS_STATUS"
+          cat /tmp/sockets-probe.json
+          test "$SOCKETS_STATUS" = "200"
+          jq -e '.ok == true and .socketsImport == "function"' /tmp/sockets-probe.json >/dev/null
+
+          npx --yes wrangler@4 deploy --config wrangler.nahan-import-probe.toml
+          NAHAN_IMPORT_BASE="https://pomp-net-mohammad-nahan-import-probe.mobailebartar-app179.workers.dev"
+          NAHAN_IMPORT_STATUS="$(curl --retry 8 --retry-delay 2 --retry-all-errors -sS -o /tmp/nahan-module-probe.json -w '%{http_code}' "$NAHAN_IMPORT_BASE/health")"
+          echo "NAHAN_STATIC_MODULE_IMPORT_HTTP=$NAHAN_IMPORT_STATUS"
+          cat /tmp/nahan-module-probe.json
+          test "$NAHAN_IMPORT_STATUS" = "200"
+          jq -e '.ok == true and .probe == "nahan-module-static-import-loaded" and .fetchType == "function"' /tmp/nahan-module-probe.json >/dev/null
 
       - name: Validate Nahan Worker bundle
         run: npx --yes wrangler@4 deploy --dry-run --config wrangler.nahan-core-v2.toml
