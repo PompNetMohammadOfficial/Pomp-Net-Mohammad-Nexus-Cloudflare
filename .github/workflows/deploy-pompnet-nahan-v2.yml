@@ -206,7 +206,12 @@ jobs:
           cat /tmp/health-db.json
           test "$DB_STATUS" = "200"
           jq -e '.ok == true and .d1.reachable == true and .trafficUsage.tableReady == true' /tmp/health-db.json >/dev/null
-          ADMIN_PAGE_STATUS="$(curl -sS -o /tmp/admin.html -w '%{http_code}' "$BASE/admin")"
+          ROOT_PAGE_STATUS="$(curl -sS -o /tmp/root.html -w '%{http_code}' "$BASE/")"
+          echo "PANEL_ROOT_HTTP=$ROOT_PAGE_STATUS"
+          test "$ROOT_PAGE_STATUS" = "200" || { echo "::error::Panel root did not return HTTP 200"; cat /tmp/root.html; exit 1; }
+          grep -q "POMP NET MOHAMMAD" /tmp/root.html || { echo "::error::POMP branding missing at panel root"; exit 1; }
+          grep -q 'id="admin-username"' /tmp/root.html || { echo "::error::Administrator login form missing at panel root"; exit 1; }
+          echo "ADMIN_PAGE_STATUS="$(curl -sS -o /tmp/admin.html -w '%{http_code}' "$BASE/admin")"
           echo "ADMIN_PAGE_HTTP=$ADMIN_PAGE_STATUS"
           test "$ADMIN_PAGE_STATUS" = "200"
           grep -q "POMP NET MOHAMMAD" /tmp/admin.html
