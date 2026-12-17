@@ -10,3 +10,5 @@ enabled = true
 binding = "IOT_DB"
 database_name = "pomp-net-mohammad-db"
 database_id = "REPLACE_WITH_NAHAN_D1_DATABASE_ID"
+
+# Deployment trigger: use the existing D1_DATABASE_ID GitHub Environment secret.
