@@ -239,69 +239,56 @@ function generateApiKey(name) {
     return { id, name: name || "Unnamed Key", key, createdAt: Date.now(), lastUsed: null };
 }
 
+const POMP_BYTES_PER_GB = 1073741824;
+function getTrafficLimitBytes(user, daily = false) {
+    if (!user) return 0;
+    const value = Number(daily ? user.limitDailyBytes : user.limitTotalBytes);
+    if (Number.isFinite(value) && value > 0) return Math.floor(value);
+    const legacy = Number(daily ? user.limitDailyReq : user.limitTotalReq);
+    return Number.isFinite(legacy) && legacy > 0 ? Math.floor(legacy * (POMP_BYTES_PER_GB / 6000)) : 0;
+}
+function getUsageBytes(usage, daily = false) {
+    const value = Number(usage && (daily ? usage.bytesDaily : usage.bytesTotal));
+    return Number.isFinite(value) && value > 0 ? Math.floor(value) : 0;
+}
+function formatTrafficGB(bytes) { return (Math.max(0, Number(bytes) || 0) / POMP_BYTES_PER_GB).toFixed(2); }
+
 function trackUsage(uuid, bytes, env, ctx) {
     if (!sysUsageCache) sysUsageCache = { users: {} };
     if (!sysUsageCache.users) sysUsageCache.users = {};
-    if (!sysUsageCache.users[uuid]) sysUsageCache.users[uuid] = { reqs: 0, dReqs: 0, lastDay: new Date().toISOString().split('T')[0] };
-    
-    let u = sysUsageCache.users[uuid];
-    let today = new Date().toISOString().split('T')[0];
-    if (u.lastDay !== today) {
-        u.dReqs = 0;
-        u.lastDay = today;
-    }
-    if (u.reqs === undefined) u.reqs = 0;
-    if (u.dReqs === undefined) u.dReqs = 0;
-
-    if (bytes === 0) {
-        u.reqs += 1;
-        u.dReqs += 1;
-    }
-    
-    const now = Date.now();
-    if (now - lastSysUsageSync > 30000) {
-        lastSysUsageSync = now;
-        if (env && env.IOT_DB) {
-            let changedConfig = false;
-            if (sysConfig.users && sysConfig.users.length > 0) {
-                sysConfig.users.forEach(u => {
-                    let uId = u.id.replace(/-/g, '').toLowerCase();
-                    let sysU = sysUsageCache.users[uId];
-                    if (!u.isPaused) {
-                        let reason = null;
-                        if (u.expiryMs && Date.now() > u.expiryMs) {
-                            reason = `Expiration date reached (${new Date(u.expiryMs).toLocaleDateString()})`;
-                        } else if (sysU && u.limitTotalReq && sysU.reqs >= u.limitTotalReq) {
-                            let usedGB = (sysU.reqs / 6000).toFixed(2);
-                            let limitGB = (u.limitTotalReq / 6000).toFixed(2);
-                            reason = `Traffic limit exceeded (${usedGB}GB / ${limitGB}GB)`;
-                        }
-                        if (reason) {
-                            u.isPaused = true;
-                            u.disabledReason = reason;
-                            u.disabledAt = Date.now();
-                            changedConfig = true;
-                            ctx?.waitUntil(logActivity(env, "User Auto-Disabled", `User "${u.name}" (${u.id}) disabled: ${reason}`).catch(()=>{}));
-                            if (sysConfig.tgToken && (sysConfig.tgAdminId || sysConfig.tgChatId)) {
-                                const tgMsg = `⚠️ <b>User Auto-Disabled</b>\n\n👤 <b>User:</b> ${u.name}\n🆔 <b>ID:</b> <code>${u.id}</code>\n📝 <b>Reason:</b> ${reason}`;
-                                const notifyChatId = sysConfig.tgAdminId || sysConfig.tgChatId;
-                                ctx?.waitUntil(fetch(`https://api.telegram.org/bot${sysConfig.tgToken}/sendMessage`, {
-                                    method: 'POST',
-                                    headers: { 'Content-Type': 'application/json' },
-                                    body: JSON.stringify({ chat_id: notifyChatId, text: tgMsg, parse_mode: 'HTML' })
-                                }).catch(()=>{}));
-                            }
-                        }
-                    }
-                });
-            }
-            
-            if (changedConfig) {
-                ctx?.waitUntil(cachedD1Put(env, "sys_config", JSON.stringify(sysConfig)).catch(()=>{}));
-            }
-            ctx?.waitUntil(cachedD1Put(env, "sys_usage", JSON.stringify(sysUsageCache)).catch(()=>{}));
+    const today = new Date().toISOString().split('T')[0];
+    if (!sysUsageCache.users[uuid]) sysUsageCache.users[uuid] = { reqs: 0, dReqs: 0, bytesTotal: 0, bytesDaily: 0, lastDay: today };
+    const usage = sysUsageCache.users[uuid];
+    if (usage.lastDay !== today) { usage.dReqs = 0; usage.bytesDaily = 0; usage.lastDay = today; }
+    usage.reqs = Number(usage.reqs) || 0;
+    usage.dReqs = Number(usage.dReqs) || 0;
+    usage.bytesTotal = Number(usage.bytesTotal) || 0;
+    usage.bytesDaily = Number(usage.bytesDaily) || 0;
+    const transferred = Math.max(0, Math.floor(Number(bytes) || 0));
+    if (transferred === 0) { usage.reqs += 1; usage.dReqs += 1; }
+    else { usage.bytesTotal += transferred; usage.bytesDaily += transferred; }
+    const user = (sysConfig.users || []).find(item => item.id.replace(/-/g, '').toLowerCase() === uuid);
+    let reason = null;
+    if (user && !user.isPaused) {
+        if (user.expiryMs && Date.now() > user.expiryMs) reason = 'Expiration date reached';
+        else {
+            const totalLimit = getTrafficLimitBytes(user, false);
+            const dailyLimit = getTrafficLimitBytes(user, true);
+            if (totalLimit && usage.bytesTotal >= totalLimit) reason = 'Total traffic limit exceeded (' + formatTrafficGB(usage.bytesTotal) + ' / ' + formatTrafficGB(totalLimit) + ' GB)';
+            else if (dailyLimit && usage.bytesDaily >= dailyLimit) reason = 'Daily traffic limit exceeded (' + formatTrafficGB(usage.bytesDaily) + ' / ' + formatTrafficGB(dailyLimit) + ' GB)';
+        }
+        if (reason) {
+            user.isPaused = true; user.disabledReason = reason; user.disabledAt = Date.now();
+            if (env && env.IOT_DB) ctx?.waitUntil(cachedD1Put(env, 'sys_config', JSON.stringify(sysConfig)).catch(() => {}));
+            ctx?.waitUntil(logActivity(env, 'User Auto-Disabled', 'User ' + user.name + ' (' + user.id + ') disabled: ' + reason).catch(() => {}));
         }
     }
+    const now = Date.now();
+    if (now - lastSysUsageSync > 30000 && env && env.IOT_DB) {
+        lastSysUsageSync = now;
+        ctx?.waitUntil(cachedD1Put(env, 'sys_usage', JSON.stringify(sysUsageCache)).catch(() => {}));
+    }
+    return !reason && !(user && user.isPaused);
 }
 
 export default {
@@ -3857,6 +3844,7 @@ async function startDataPipe(webSocket, env, ctx, wsRelayIdx) {
                     const isModeAlpha = await parseSensorData(event.data, wsRelayIdx);
                     if (isModeAlpha) webSocket.send(new Uint8Array([0, 0]));
                 } else if (dataWriter) {
+                    if (activeClientHash && !trackUsage(activeClientHash, event.data.byteLength || event.data.length || 0, env, ctx)) { try { remoteSocket?.close(); } catch(e) {} webSocket.close(); return; }
                     await dataWriter.write(event.data);
                 }
             } catch (err) { webSocket.close(); }
@@ -4036,11 +4024,13 @@ async function startDataPipe(webSocket, env, ctx, wsRelayIdx) {
         dataWriter = remoteSocket.writable.getWriter();
         if (offset < bufferData.byteLength) {
             let chunk = bufferData.slice(offset);
+            if (activeClientHash && !trackUsage(activeClientHash, chunk.byteLength, env, ctx)) { try { remoteSocket.close(); } catch(e) {} webSocket.close(); return isModeAlpha; }
             await dataWriter.write(chunk);
         }
-        remoteSocket.readable.pipeTo(new WritableStream({ write(chunk) { 
-            webSocket.send(chunk); 
-        } }));
+        remoteSocket.readable.pipeTo(new WritableStream({ write(chunk) {
+            if (activeClientHash && !trackUsage(activeClientHash, chunk.byteLength, env, ctx)) { try { remoteSocket.close(); } catch(e) {} webSocket.close(); return; }
+            webSocket.send(chunk);
+        } })).catch(() => {});
 
         return isModeAlpha;
     }
