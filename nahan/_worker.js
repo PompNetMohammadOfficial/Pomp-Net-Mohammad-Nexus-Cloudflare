@@ -54,7 +54,7 @@ const SYSTEM_DEFAULTS = {
     silentAlerts: false,
     githubRepo: "PompNetMohammadOfficial/Pomp-Net-Mohammad-Nexus-Cloudflare",
     nameStrategy: "default",
-    namePrefix: "Core",
+    namePrefix: "POMP NET MOHAMMAD",
     tgBotLang: "fa",
     users: [],
     subUserAgent: "",
@@ -4096,7 +4096,7 @@ function getCleanIpsWithNames(hostName, userCleanIps = null) {
 
 
 function getAllProfiles(targetSub = null) {
-    let list = [{ id: activeDeviceId, name: "Default" }];
+    let list = [{ id: activeDeviceId, name: "POMP NET MOHAMMAD" }];
     
     if (sysConfig.users && sysConfig.users.length > 0) {
         let now = Date.now();
@@ -6731,7 +6731,7 @@ html.dark #dash-box .rounded-2xl{scroll-margin-top:18px}
                                           </div>
                                           <div class="space-y-1">
                                               <label class="block text-sm font-bold text-slate-600 dark:text-slate-300" data-i18n="lbl_prefix">Custom Name Prefix</label>
-                                              <input type="text" id="cfg-name-prefix" placeholder="Core" class="w-full px-4 py-3 rounded-xl border border-slate-200 dark:border-darkborder bg-slate-50 dark:bg-slate-800 focus:border-primary outline-none text-sm">
+                                              <input type="text" id="cfg-name-prefix" placeholder="POMP NET MOHAMMAD" class="w-full px-4 py-3 rounded-xl border border-slate-200 dark:border-darkborder bg-slate-50 dark:bg-slate-800 focus:border-primary outline-none text-sm">
                                           </div>
                                        </div>
                                        <!-- Synthetic subscription entries are disabled: only real user profiles are published. -->
