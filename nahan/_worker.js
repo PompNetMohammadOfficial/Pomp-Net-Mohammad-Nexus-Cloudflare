@@ -1930,7 +1930,7 @@ const botI18n = {
         tg_version: "Version", tg_cf_usage: "CF Usage",
     },
     fa: {
-        welcome: "🤖 **به ربات ترانزیت نهان خوش آمدید**\nجهت مدیریت سیستم نظارتی خود یکی از گزینه‌های زیر را انتخاب نمایید:",
+        welcome: "🤖 **به ربات POMP NET MOHAMMAD خوش آمدید**\nجهت مدیریت سیستم نظارتی خود یکی از گزینه‌های زیر را انتخاب نمایید:",
         status: "وضعیت سیستم",
         users: "مدیریت مشترکین",
         metrics: "سلامت درگاه شبکه",
@@ -5093,11 +5093,11 @@ function getDashboardUI(hasDB) {
       <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
       <meta name="mobile-web-app-capable" content="yes">
       <meta name="theme-color" content="#0d1117">
-      <meta name="apple-mobile-web-app-title" content="Nahan">
+      <meta name="apple-mobile-web-app-title" content="POMP NET MOHAMMAD">
       <meta name="format-detection" content="telephone=no">
       <meta name="msapplication-tap-highlight" content="no">
       <link rel="apple-touch-icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%236366f1'/><text x='50' y='62' font-size='40' text-anchor='middle' fill='white' font-family='sans-serif' font-weight='bold'>N</text></svg>">
-      <title>Nahan Gateway</title>
+      <title>POMP NET MOHAMMAD • Gateway</title>
       <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;700;900&display=swap" rel="stylesheet">
       <script src="https://cdn.tailwindcss.com"></script>
       <script>
@@ -5433,6 +5433,41 @@ function getDashboardUI(hasDB) {
           @media (max-width: 767px) {
               ::-webkit-scrollbar { width: 0; height: 0; }
           }
+
+          /* POMP NET MOHAMMAD — premium graphite / ember visual layer */
+          :root { color-scheme: dark; }
+          html.dark, html.dark body {
+              background:
+                radial-gradient(ellipse at 12% 0%, rgba(245,158,11,.12), transparent 34%),
+                radial-gradient(ellipse at 88% 18%, rgba(220,38,38,.10), transparent 30%),
+                linear-gradient(145deg,#08090c 0%,#111318 52%,#090a0d 100%) !important;
+          }
+          html.dark .bg-white, html.dark .bg-slate-50, html.dark .bg-indigo-50, html.dark .bg-darkcard {
+              background: linear-gradient(145deg,rgba(28,30,35,.92),rgba(12,13,16,.94)) !important;
+              border-color: rgba(245,158,11,.22) !important;
+              box-shadow: 0 16px 42px rgba(0,0,0,.42),inset 0 1px 0 rgba(255,255,255,.055) !important;
+              backdrop-filter: blur(18px);
+          }
+          .nav-item.active,.dark .nav-item.active {
+              background: linear-gradient(90deg,rgba(245,158,11,.17),transparent) !important;
+              color:#fbbf24 !important;
+              border-inline-start-color:#f59e0b !important;
+          }
+          .login-btn {
+              background:linear-gradient(110deg,#f59e0b,#b45309 55%,#7f1d1d) !important;
+              box-shadow:0 7px 28px rgba(180,83,9,.28) !important;
+          }
+          .login-btn:hover { box-shadow:0 8px 34px rgba(245,158,11,.34) !important; }
+          .login-input:focus { border-color:rgba(245,158,11,.75) !important; box-shadow:0 0 0 3px rgba(245,158,11,.12) !important; }
+          .lock-pulse { border-color:rgba(239,68,68,.4) !important; }
+          #login-box:before {
+              content:"POMP NET MOHAMMAD";
+              display:block;text-align:center;letter-spacing:.22em;font-size:10px;font-weight:900;
+              color:#fbbf24;margin:0 auto 14px;text-shadow:0 0 18px rgba(245,158,11,.35);
+          }
+          @media(max-width:767px) {
+              .scroll-content { padding-bottom:calc(88px + env(safe-area-inset-bottom)) !important; }
+          }
       </style>
   </head>
   <body class="text-slate-800 dark:text-slate-200 h-[100dvh] flex flex-col md:flex-row overflow-hidden selection:bg-primary selection:text-white transition-colors duration-300 bg-slate-50 dark:bg-darkbg">
@@ -5471,7 +5506,7 @@ function getDashboardUI(hasDB) {
                           <svg class="w-9 h-9" style="color:#a5b4fc" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"></path></svg>
                       </div>
                   </div>
-                  <h2 class="text-3xl font-black" style="color:#f1f5f9;" data-i18n="title">Nahan Gateway</h2>
+                  <h2 class="text-3xl font-black" style="color:#f1f5f9;" data-i18n="title">POMP NET MOHAMMAD</h2>
                   <p class="text-sm mt-2" style="color:#64748b;">Sign in to manage your gateway</p>
               </div>
               <div class="rounded-3xl p-px" style="background:linear-gradient(145deg,rgba(99,102,241,0.45),rgba(99,102,241,0.08) 50%,rgba(139,92,246,0.3));box-shadow:0 25px 60px rgba(0,0,0,0.5);">
@@ -5512,7 +5547,7 @@ function getDashboardUI(hasDB) {
               <div class="flex items-center p-6 border-b border-slate-100 dark:border-darkborder/50">
                   <div class="w-10 h-10 rounded-xl bg-indigo-50 dark:bg-indigo-900/40 text-primary flex items-center justify-center me-3 shrink-0"><svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg></div>
                   <div class="flex flex-col">
-                      <h1 class="font-black text-xl leading-none" data-i18n="title">Nahan</h1>
+                      <h1 class="font-black text-xl leading-none" data-i18n="title">POMP NET MOHAMMAD</h1>
                       <span id="app-version" class="text-[10px] font-mono text-slate-400 mt-1 font-semibold">v${CURRENT_VERSION}</span>
                   </div>
               </div>
