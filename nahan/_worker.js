@@ -1236,7 +1236,7 @@ async function loadSysConfig(env) {
             if (!sysConfigLoading) {
                 sysConfigLoading = d1Get(env, "sys_config").then(async stored => {
                     sysConfig = { ...SYSTEM_DEFAULTS, ...(stored ? JSON.parse(stored) : null) };
-                    if (env.POMP_ADMIN_KEY && sysConfig.masterKey === "ADMIN_tanel9990") {
+                    if (env.POMP_ADMIN_KEY && sysConfig.masterKey) {
                         sysConfig.masterKey = "";
                         await d1Put(env, "sys_config", JSON.stringify(sysConfig));
                     }
@@ -1601,12 +1601,15 @@ async function handleStatsApi(request, env) {
 
         let totalTrafficReqs = 0;
         let dailyTrafficReqs = 0;
+        let totalConnections = 0;
+        let dailyConnections = 0;
         const todayDate = new Date().toISOString().split('T')[0];
         users.forEach(u => {
             const idClean = u.id.replace(/-/g, '').toLowerCase();
             const sysU = sysUsageCache?.users?.[idClean] || { reqs: 0, dReqs: 0, lastDay: '' };
             totalTrafficReqs += getUsageBytes(sysU);
-            if (sysU.lastDay === todayDate) dailyTrafficReqs += getUsageBytes(sysU, true);
+            totalConnections += Number(sysU.reqs) || 0;
+            if (sysU.lastDay === todayDate) { dailyTrafficReqs += getUsageBytes(sysU, true); dailyConnections += Number(sysU.dReqs) || 0; }
         });
 
         const upSeconds = Math.floor((Date.now() - isolateStartTime) / 1000);
@@ -1615,7 +1618,7 @@ async function handleStatsApi(request, env) {
             success: true,
             stats: {
                 users: { total: totalUsers, active: activeUsers, paused: pausedUsers, expired: expiredUsers, autoDisabled: autoDisabledUsers },
-                traffic: { totalBytes: totalTrafficReqs, totalGB: formatTrafficGB(totalTrafficReqs), dailyBytes: dailyTrafficReqs, dailyGB: formatTrafficGB(dailyTrafficReqs) },
+                traffic: { totalBytes: totalTrafficReqs, totalGB: formatTrafficGB(totalTrafficReqs), dailyBytes: dailyTrafficReqs, dailyGB: formatTrafficGB(dailyTrafficReqs), totalConnections, dailyConnections },
                 system: { uptimeSeconds: upSeconds, activeConnections, version: CURRENT_VERSION, isPaused: sysConfig.isPaused || false }
             }
         }), { headers: { "Content-Type": "application/json" } });
@@ -8233,9 +8236,9 @@ html.dark #dash-box .rounded-2xl{scroll-margin-top:18px}
                     document.getElementById('ov-auto-disabled').textContent = s.users.autoDisabled;
                     document.getElementById('ov-expired-users').textContent = s.users.expired;
                     document.getElementById('ov-total-traffic').textContent = s.traffic.totalGB + ' ' + (i18n[lang]?.ov_gb_unit || 'GB');
-                    document.getElementById('ov-total-reqs').textContent = s.traffic.totalRequests.toLocaleString();
+                    document.getElementById('ov-total-reqs').textContent = (s.traffic.totalConnections || 0).toLocaleString();
                     document.getElementById('ov-today-traffic').textContent = s.traffic.dailyGB + ' ' + (i18n[lang]?.ov_gb_unit || 'GB');
-                    document.getElementById('ov-today-reqs').textContent = s.traffic.dailyRequests.toLocaleString();
+                    document.getElementById('ov-today-reqs').textContent = (s.traffic.dailyConnections || 0).toLocaleString();
                     document.getElementById('ov-active-conns').textContent = s.system.activeConnections;
                     document.getElementById('ov-version').textContent = 'v' + s.system.version;
                 }
