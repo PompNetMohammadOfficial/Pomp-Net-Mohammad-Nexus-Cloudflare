@@ -384,7 +384,7 @@ export default {
         // Ultra-minimal liveness response: keep this outside all panel initialization
         // and exception-prone application paths. Cloudflare can probe the runtime
         // without touching D1, cached state, request headers, or dashboard rendering.
-        const livenessPath = new URL(request.url).pathname.replace(/\\/+$/, "") || "/";
+        const livenessPath = new URL(request.url).pathname;
         if (request.method === "GET" && livenessPath === "/health") {
             return new Response('{"ok":true,"service":"POMP NET MOHAMMAD","version":"2.9.9","build":"pompnet-liveness-isolated-r8","status":"live"}', {
                 status: 200,
