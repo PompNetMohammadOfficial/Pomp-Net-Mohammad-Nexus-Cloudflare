@@ -101,7 +101,7 @@ jobs:
             fi
           }
           trap cleanup EXIT
-          REGISTER_STATUS="$(curl -sS -c "$COOKIE_JAR" -o /tmp/pomp-register.json -w '%{http_code}' -X POST "$BASE/sync/api/account?action=register" -H "Content-Type: application/json" -H "X-POMP-DIAG: pomp-register-check" --data "$(jq -nc --arg u "$SMOKE_USER" --arg p "$SMOKE_PASSWORD" '{username:$u,password:$p}')")"
+          REGISTER_STATUS="$(curl -sS -c "$COOKIE_JAR" -o /tmp/pomp-register.json -w '%{http_code}' -X POST "$BASE/sync/api/account?action=register" -H "Content-Type: application/json" --data "$(jq -nc --arg u "$SMOKE_USER" --arg p "$SMOKE_PASSWORD" '{username:$u,password:$p}')")"
           echo "REAL_REGISTER_HTTP=$REGISTER_STATUS"
           test "$REGISTER_STATUS" = "201" || { cat /tmp/pomp-register.json; exit 1; }
           jq -e '.success == true and .registered == true and .account.subscriptionStatus == "pending"' /tmp/pomp-register.json >/dev/null
