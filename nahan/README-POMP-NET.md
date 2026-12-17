@@ -2,15 +2,19 @@
 
 This directory contains the Nahan Worker runtime, retained as the gateway core and branded for POMP NET MOHAMMAD.
 
-## Deployment
+## Deployment without D1 management API access
 
-The isolated deployment target is configured by `../wrangler.nahan.toml` and `.github/workflows/deploy-nahan.yml`.
+Create the D1 database manually in the Cloudflare dashboard:
+1. Open Workers & Pages → D1 SQL Database.
+2. Create a database named `pomp-net-mohammad-db`.
+3. Copy its Database ID.
 
-The workflow uses the repository's existing GitHub Actions secrets:
+In GitHub → Settings → Environments → production → Environment secrets, configure:
 - `CLOUDFLARE_API_TOKEN`
 - `CLOUDFLARE_ACCOUNT_ID`
+- `D1_DATABASE_ID` (the UUID copied from the Cloudflare D1 database details)
 
-It attempts to find or create the real Cloudflare D1 database named `pomp-net-mohammad-db`, binds it as `IOT_DB`, runs a Wrangler dry-run, and only then deploys the Worker.
+The workflow no longer calls the D1 list/create API endpoints. The Cloudflare token still needs permission to deploy Workers and access the selected account. Wrangler will validate the binding, run a dry-run, and deploy.
 
 ## Dashboard
 
@@ -22,4 +26,4 @@ This Worker is Nahan's Cloudflare edge gateway. It is not a PasarGuard/Xray VPS 
 
 ## Verification status
 
-A first GitHub Actions attempt verified that Cloudflare API token and account ID are available to the workflow, but stopped because a D1 database ID was not configured. The updated workflow now provisions or discovers D1 automatically. A successful dry-run, deployment, dashboard login, and live subscription fetch are still required before this branch can be called production-ready.
+This branch has not yet passed a new dry-run or deployment with the manual D1 ID method. A successful GitHub Actions run, dashboard login, and live subscription fetch are still required before it can be called production-ready.
