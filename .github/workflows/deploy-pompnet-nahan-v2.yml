@@ -7,6 +7,7 @@ on:
       - pompnet-production-readiness
     paths:
       - "nahan/**"
+      - "nahan/pompnet-worker.js"
       - "scripts/production-readiness-check.mjs"
       - "diagnostics/nahan-guard.js"
       - "wrangler.nahan-core-v2.toml"
@@ -15,6 +16,7 @@ on:
       - "diagnostics/sockets-import-probe.js"
       - "wrangler.sockets-probe.toml"
       - "diagnostics/nahan-module-import-probe.js"
+      - "nahan/pompnet-worker.js"
       - "wrangler.nahan-import-probe.toml"
       - "diagnostics/nahan-module-import-probe.js"
       - "diagnostics/nahan-static-guard.js"
@@ -152,10 +154,19 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
 
       - name: Deploy original Nahan core under POMP NET MOHAMMAD preview name
-        run: npx --yes wrangler@4 deploy --config wrangler.nahan-core-v2.toml
+        run: |
+          npx --yes wrangler@4 deploy --config wrangler.nahan-core-v2.toml
+          if [ -n "$POMP_ADMIN_KEY" ]; then
+            printf '%s' "$POMP_ADMIN_KEY" | npx --yes wrangler@4 secret put POMP_ADMIN_KEY --config wrangler.nahan-core-v2.toml
+            echo "POMP_ADMIN_SECRET_CONFIGURED=YES"
+          else
+            echo "::warning::POMP_ADMIN_KEY GitHub Actions secret is not set; admin login remains disabled."
+            echo "POMP_ADMIN_SECRET_CONFIGURED=NO"
+          fi
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          POMP_ADMIN_KEY: ${{ secrets.POMP_ADMIN_KEY }}
 
       - name: Capture Cloudflare runtime exception for Nahan health probe
         continue-on-error: true
@@ -164,8 +175,8 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           set +e
-          BASE="https://pomp-net-mohammad-core-preview-v3.mobailebartar-app179.workers.dev"
-          timeout 35s npx --yes wrangler@4 tail pomp-net-mohammad-core-preview-v3 --format json > /tmp/nahan-runtime-tail.log 2>&1 &
+          BASE="https://pomp-net-mohammad-core-preview-v4.mobailebartar-app179.workers.dev"
+          timeout 35s npx --yes wrangler@4 tail pomp-net-mohammad-core-preview-v4 --format json > /tmp/nahan-runtime-tail.log 2>&1 &
           TAIL_PID=$!
           sleep 10
           echo "=== Nahan /health probe while Cloudflare tail is attached ==="
@@ -181,7 +192,7 @@ jobs:
 
       - name: Verify live Nahan health and branded dashboard
         run: |
-          BASE="https://pomp-net-mohammad-core-preview-v3.mobailebartar-app179.workers.dev"
+          BASE="https://pomp-net-mohammad-core-preview-v4.mobailebartar-app179.workers.dev"
           HEALTH_STATUS="$(curl --retry 12 --retry-delay 3 --retry-all-errors -sS -o /tmp/health.json -w '%{http_code}' "$BASE/health")"
           echo "HEALTH_HTTP=$HEALTH_STATUS"
           cat /tmp/health.json
@@ -198,20 +209,19 @@ jobs:
           grep -q "POMP NET MOHAMMAD" /tmp/admin.html
           SUB_STATUS="$(curl -sS -H "User-Agent: v2rayNG" -o /tmp/subscription.txt -w '%{http_code}' "$BASE/sync")"
           echo "SUBSCRIPTION_HTTP=$SUB_STATUS"
-          cat /tmp/subscription.txt
-          echo "SUBSCRIPTION_BODY_BEGIN"
-          head -c 2500 /tmp/subscription.txt || true
-          echo
-          echo "SUBSCRIPTION_BODY_END"
           if [ "$SUB_STATUS" = "200" ] && [ -s /tmp/subscription.txt ]; then
-            base64 -d /tmp/subscription.txt > /tmp/subscription-decoded.txt 2>/tmp/sub-decode.err || cp /tmp/subscription.txt /tmp/subscription-decoded.txt
-            grep -Eq '^(vless|trojan)://' /tmp/subscription-decoded.txt && echo "SUBSCRIPTION_PROFILE_FORMAT=PASS" || echo "SUBSCRIPTION_PROFILE_FORMAT=FAIL"
+            base64 -d /tmp/subscription.txt > /tmp/subscription-decoded.txt
+            grep -Eq '^vless://[0-9a-fA-F-]{36}@' /tmp/subscription-decoded.txt
+            if grep -q '^vless://73796e63-0000-4000-8000-000000000000@' /tmp/subscription-decoded.txt; then
+              echo "::error::Predictable default VLESS credential detected"
+              exit 1
+            fi
+            echo "SUBSCRIPTION_PROFILE_FORMAT=PASS"
+            echo "SUBSCRIPTION_CREDENTIAL_RANDOMIZED=PASS"
           else
-            echo "SUBSCRIPTION_PROFILE_FORMAT=FAIL"
+            echo "::error::Subscription endpoint did not return a usable VLESS profile"
+            exit 1
           fi
-          IMPORT_STATUS="$(curl -sS -o /tmp/nahan-import.json -w '%{http_code}' "$BASE/__diag/nahan-import")"
-          echo "NAHAN_IMPORT_DIAGNOSTIC_HTTP=$IMPORT_STATUS"
-          cat /tmp/nahan-import.json
           DASH_STATUS="$(curl --retry 8 --retry-delay 3 --retry-all-errors -sS -o /tmp/dashboard.html -w '%{http_code}' "$BASE/sync/dash")"
           echo "NATIVE_NAHAN_DASHBOARD_HTTP=$DASH_STATUS"
           test "$DASH_STATUS" = "200" || { echo "::error::Nahan /sync/dash did not return HTTP 200"; cat /tmp/dashboard.html; exit 1; }
@@ -236,13 +246,25 @@ jobs:
           echo "CUSTOMER_PORTAL_ROUTE=READY"
           echo "NAHAN_CORE_PREVIEW=HEALTHY"
 
+      - name: Require admin secret before release approval
+        run: |
+          BASE="https://pomp-net-mohammad-core-preview-v4.mobailebartar-app179.workers.dev"
+          STATUS="$(curl -sS -o /tmp/admin-health.json -w '%{http_code}' "$BASE/health")"
+          echo "ADMIN_SECRET_HEALTH_HTTP=$STATUS"
+          cat /tmp/admin-health.json
+          test "$STATUS" = "200"
+          jq -e '.adminSecretConfigured == true' /tmp/admin-health.json >/dev/null || {
+            echo "::error::Set the POMP_ADMIN_KEY secret in GitHub Actions secrets, then rerun this workflow."
+            exit 1
+          }
+
       - name: Verify real customer registration, login, session and clean up test account
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           set -euo pipefail
-          BASE="https://pomp-net-mohammad-core-preview-v3.mobailebartar-app179.workers.dev"
+          BASE="https://pomp-net-mohammad-core-preview-v4.mobailebartar-app179.workers.dev"
           SMOKE_USER="pompqa$(date +%s)"
           SMOKE_PASSWORD="PompNet-$(openssl rand -hex 12)"
           COOKIE_JAR="/tmp/pomp-account-cookies.txt"
