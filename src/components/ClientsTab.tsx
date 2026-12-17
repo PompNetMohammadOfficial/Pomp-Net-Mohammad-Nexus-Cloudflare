@@ -123,7 +123,7 @@ export const ClientsTab: React.FC<ClientsTabProps> = ({
     if (!raw) return '';
     try {
       const parsed = new URL(raw, window.location.origin);
-      const match = parsed.pathname.match(/\\/sub\\/([^/]+)\\/?$/);
+      const match = parsed.pathname.match(/\/sub\/([^/]+)\/?$/);
       if (!match) return raw;
       return window.location.origin + '/pg-sub/' + encodeURIComponent(decodeURIComponent(match[1]));
     } catch {
