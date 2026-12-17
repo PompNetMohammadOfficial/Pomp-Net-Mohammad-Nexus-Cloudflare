@@ -27,4 +27,10 @@ assert.match(worker, /await loadTrafficUsage\(env\)/, "Persisted atomic totals m
 assert.match(worker, /await resetTrafficUsage\(env, uuidClean\)/, "All traffic reset paths must clear the atomic byte store.");
 assert.match(worker, /const deltaKey = uuid \+ '\|' \+ today/, "Pending usage deltas must be separated by user and UTC day.");
 assert.match(worker, /sort\(\(a, b\) => a\[1\]\.day\.localeCompare\(b\[1\]\.day\)\)/, "Date buckets must flush in chronological order.");
-console.log("Security, branding and atomic byte-metering regression checks passed.");
+assert.match(worker, /CREATE TABLE IF NOT EXISTS panel_sessions/, "Admin sessions must be stored server-side in D1.");
+assert.match(worker, /async function isValidAdminSession\(/, "Every admin API request must be able to validate an opaque session.");
+assert.match(worker, /sessionToken, sessionExpiresAt/, "Login must return a short-lived session token instead of asking the browser to retain the password.");
+assert.match(worker, /sessionKey = data\.sessionToken \|\| pass/, "The browser must store the issued session token.");
+assert.doesNotMatch(worker, /localStorage\.setItem\(\x27nahan_session\x27, JSON\.stringify\(\{ key: pass/, "The raw administrator password must not be persisted in localStorage.");
+assert.match(worker, /action: \x27logout\x27/, "Logout must revoke the server-side session.");
+console.log("Security, session, branding and atomic byte-metering regression checks passed.");
