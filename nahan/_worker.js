@@ -333,6 +333,7 @@ export default {
                 stats: `/${encodeURI(sysConfig.apiRoute)}/api/stats`,
                 update: `/${encodeURI(sysConfig.apiRoute)}/api/update`,
                 apiKeys: `/${encodeURI(sysConfig.apiRoute)}/api/keys`,
+                account: `/${encodeURI(sysConfig.apiRoute)}/api/account`,
             };
 
             const isSyncRoute = reqPath.endsWith('/api/sync');
@@ -340,7 +341,8 @@ export default {
             const isStatsRoute = reqPath === routes.stats || reqPath.endsWith('/api/stats');
             const isUpdateRoute = reqPath === routes.update || reqPath.endsWith('/api/update');
             const isApiKeysRoute = reqPath === routes.apiKeys || reqPath.endsWith('/api/keys');
-            const isAuthorizedRoute = reqPath === routes.data || reqPath === routes.dash || reqPath === routes.auth || reqPath === routes.sync || reqPath === routes.tg || reqPath === routes.syncPanel || reqPath === routes.logs || isSyncRoute || isUsersRoute || isStatsRoute || isUpdateRoute || isApiKeysRoute;
+            const isAccountRoute = reqPath === routes.account;
+            const isAuthorizedRoute = reqPath === routes.data || reqPath === routes.dash || reqPath === routes.auth || reqPath === routes.sync || reqPath === routes.tg || reqPath === routes.syncPanel || reqPath === routes.logs || isSyncRoute || isUsersRoute || isStatsRoute || isUpdateRoute || isApiKeysRoute || isAccountRoute;
 
             // Serve the actual POMP NET MOHAMMAD panel at the Worker root.
             // Do not expose the upstream camouflage/maintenance host as the homepage.
@@ -385,6 +387,9 @@ export default {
                 if (reqPath === routes.auth) {
                     if (request.method !== "POST") return new Response("405", { status: 405 });
                     return await handleAuth(request, url.hostname, ctx, env);
+                }
+                if (isAccountRoute) {
+                    return await handlePortalAccountApi(request, env, ctx);
                 }
                 if (reqPath === routes.sync || isSyncRoute) {
                     if (request.method === "OPTIONS") {
@@ -1679,6 +1684,192 @@ async function handleApiKeys(request, env, ctx) {
         return new Response(JSON.stringify({ success: false, error: "Invalid request" }), { status: 400, headers: { "Content-Type": "application/json" } });
     } catch(e) {
         return new Response(JSON.stringify({ success: false, error: e.message }), { status: 500, headers: { "Content-Type": "application/json" } });
+    }
+}
+
+
+/* POMP NET MOHAMMAD customer account portal.
+ * Customer accounts are separate from administrator credentials and can never
+ * authenticate against the administrator dashboard API.
+ */
+async function ensurePortalAccountSchema(env) {
+    if (!env || !env.IOT_DB) throw new Error("Database unavailable");
+    await env.IOT_DB.prepare("CREATE TABLE IF NOT EXISTS portal_accounts (id TEXT PRIMARY KEY, username TEXT NOT NULL, username_norm TEXT NOT NULL UNIQUE, password_salt TEXT NOT NULL, password_hash TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'pending', subscriber_id TEXT, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL)").run();
+    await env.IOT_DB.prepare("CREATE TABLE IF NOT EXISTS portal_sessions (token_hash TEXT PRIMARY KEY, account_id TEXT NOT NULL, expires_at INTEGER NOT NULL, created_at INTEGER NOT NULL)").run();
+    await env.IOT_DB.prepare("CREATE INDEX IF NOT EXISTS idx_portal_sessions_account ON portal_sessions(account_id)").run();
+    await env.IOT_DB.prepare("CREATE TABLE IF NOT EXISTS portal_rate_limits (bucket TEXT PRIMARY KEY, hits INTEGER NOT NULL, reset_at INTEGER NOT NULL)").run();
+}
+function portalJson(payload, status, extraHeaders) {
+    const headers = new Headers(extraHeaders || {});
+    headers.set("Content-Type", "application/json; charset=utf-8");
+    headers.set("Cache-Control", "no-store");
+    return new Response(JSON.stringify(payload), { status: status || 200, headers: headers });
+}
+function portalHex(bytes) {
+    return Array.from(new Uint8Array(bytes)).map(function(b) { return b.toString(16).padStart(2, "0"); }).join("");
+}
+function portalRandomHex(size) {
+    const bytes = crypto.getRandomValues(new Uint8Array(size));
+    return portalHex(bytes);
+}
+function portalRandomToken() {
+    const bytes = crypto.getRandomValues(new Uint8Array(32));
+    let binary = "";
+    for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
+    return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+}
+async function portalSha256(value) {
+    return portalHex(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value)));
+}
+async function portalPasswordHash(password, saltHex) {
+    const material = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveBits"]);
+    const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", salt: Uint8Array.from(saltHex.match(/.{2}/g).map(function(x) { return parseInt(x, 16); })), iterations: 210000, hash: "SHA-256" }, material, 256);
+    return portalHex(bits);
+}
+function portalConstantTimeEqual(a, b) {
+    if (typeof a !== "string" || typeof b !== "string" || a.length !== b.length) return false;
+    let diff = 0;
+    for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+    return diff === 0;
+}
+function portalCookieToken(request) {
+    const cookie = request.headers.get("Cookie") || "";
+    const match = cookie.match(/(?:^|;\s*)pomp_account_session=([^;]+)/);
+    return match ? decodeURIComponent(match[1]) : "";
+}
+function portalSetCookie(token, maxAge) {
+    return "pomp_account_session=" + encodeURIComponent(token) + "; Path=/" + encodeURIComponent(sysConfig.apiRoute || "sync") + "/api/account; Max-Age=" + String(maxAge) + "; HttpOnly; Secure; SameSite=Lax";
+}
+async function portalRateLimit(env, bucket, maximum, windowMs) {
+    const now = Date.now();
+    const row = await env.IOT_DB.prepare("INSERT INTO portal_rate_limits (bucket, hits, reset_at) VALUES (?, 1, ?) ON CONFLICT(bucket) DO UPDATE SET hits = CASE WHEN portal_rate_limits.reset_at <= ? THEN 1 ELSE portal_rate_limits.hits + 1 END, reset_at = CASE WHEN portal_rate_limits.reset_at <= ? THEN ? ELSE portal_rate_limits.reset_at END RETURNING hits, reset_at")
+        .bind(bucket, now + windowMs, now, now, now + windowMs).first();
+    return !!row && Number(row.hits) <= maximum;
+}
+async function portalCreateSession(env, accountId) {
+    const token = portalRandomToken();
+    const tokenHash = await portalSha256(token);
+    const now = Date.now();
+    const expires = now + 7 * 24 * 60 * 60 * 1000;
+    await env.IOT_DB.prepare("INSERT INTO portal_sessions (token_hash, account_id, expires_at, created_at) VALUES (?, ?, ?, ?)")
+        .bind(tokenHash, accountId, expires, now).run();
+    return { token: token, expires: expires };
+}
+async function portalSessionAccount(request, env) {
+    const token = portalCookieToken(request);
+    if (!token) return null;
+    const tokenHash = await portalSha256(token);
+    const row = await env.IOT_DB.prepare("SELECT a.id, a.username, a.status, a.subscriber_id, a.created_at, s.expires_at FROM portal_sessions s JOIN portal_accounts a ON a.id = s.account_id WHERE s.token_hash = ? LIMIT 1")
+        .bind(tokenHash).first();
+    if (!row || Number(row.expires_at) <= Date.now() || row.status === "disabled") {
+        if (row) await env.IOT_DB.prepare("DELETE FROM portal_sessions WHERE token_hash = ?").bind(tokenHash).run();
+        return null;
+    }
+    return { id: row.id, username: row.username, status: row.status, subscriberId: row.subscriber_id, createdAt: Number(row.created_at), expiresAt: Number(row.expires_at), tokenHash: tokenHash };
+}
+function portalAccountView(account) {
+    const subscriber = account.subscriberId && Array.isArray(sysConfig.users) ? sysConfig.users.find(function(u) { return u.id === account.subscriberId; }) : null;
+    let subscriptionStatus = "pending";
+    let subscriptionUrl = null;
+    let expiryMs = null;
+    if (!subscriber) {
+        subscriptionStatus = "awaiting_review";
+    } else if (subscriber.isPaused) {
+        subscriptionStatus = "pending";
+    } else if (subscriber.expiryMs && Date.now() > subscriber.expiryMs) {
+        subscriptionStatus = "expired";
+    } else {
+        subscriptionStatus = "active";
+        expiryMs = subscriber.expiryMs || null;
+        subscriptionUrl = "https://" + "HOST_PLACEHOLDER" + "/" + encodeURIComponent(sysConfig.apiRoute || "sync") + "?sub=" + encodeURIComponent(subscriber.name);
+    }
+    return { username: account.username, accountStatus: account.status, subscriptionStatus: subscriptionStatus, subscriptionUrl: subscriptionUrl, expiryMs: expiryMs, createdAt: account.createdAt };
+}
+async function handlePortalAccountApi(request, env, ctx) {
+    try {
+        await ensurePortalAccountSchema(env);
+        const url = new URL(request.url);
+        const action = url.searchParams.get("action") || "";
+        const jsonHeaders = { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" };
+        if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: { "Allow": "GET, POST, OPTIONS" } });
+        if (request.method === "GET" && action === "me") {
+            const account = await portalSessionAccount(request, env);
+            if (!account) return portalJson({ success: false, error: "نشست معتبر نیست؛ دوباره وارد شوید." }, 401);
+            const view = portalAccountView(account);
+            if (view.subscriptionUrl) view.subscriptionUrl = view.subscriptionUrl.replace("HOST_PLACEHOLDER", url.hostname);
+            return portalJson({ success: true, account: view }, 200);
+        }
+        if (request.method !== "POST") return portalJson({ success: false, error: "درخواست نامعتبر است." }, 405);
+        const origin = request.headers.get("Origin");
+        if (origin && origin !== url.origin) return portalJson({ success: false, error: "درخواست از مبدأ نامعتبر رد شد." }, 403);
+        const body = await request.json();
+        if (action === "register") {
+            const ip = request.headers.get("cf-connecting-ip") || "unknown";
+            if (!(await portalRateLimit(env, "register:" + ip, 5, 60 * 60 * 1000))) return portalJson({ success: false, error: "تعداد ثبت‌نام از این اتصال زیاد است؛ بعداً دوباره تلاش کنید." }, 429);
+            const username = String(body.username || "").trim();
+            const usernameNorm = username.toLowerCase();
+            const password = String(body.password || "");
+            if (!/^[a-zA-Z0-9_.-]{3,24}$/.test(username)) return portalJson({ success: false, error: "نام کاربری باید ۳ تا ۲۴ نویسه و فقط شامل حروف انگلیسی، عدد، نقطه، خط تیره یا زیرخط باشد." }, 400);
+            if (password.length < 10 || password.length > 128) return portalJson({ success: false, error: "رمز عبور باید حداقل ۱۰ و حداکثر ۱۲۸ نویسه باشد." }, 400);
+            if (!env.IOT_DB) return portalJson({ success: false, error: "پایگاه داده در دسترس نیست." }, 503);
+            const exists = await env.IOT_DB.prepare("SELECT id FROM portal_accounts WHERE username_norm = ? LIMIT 1").bind(usernameNorm).first();
+            if (exists) return portalJson({ success: false, error: "این نام کاربری قبلاً ثبت شده است." }, 409);
+            if ((sysConfig.users || []).some(function(u) { return String(u.name || "").toLowerCase() === usernameNorm; })) return portalJson({ success: false, error: "این نام قبلاً در فهرست مشترکین استفاده شده است؛ نام دیگری انتخاب کنید." }, 409);
+            const now = Date.now();
+            const accountId = crypto.randomUUID();
+            const subscriberId = crypto.randomUUID();
+            const salt = portalRandomHex(16);
+            const passwordHash = await portalPasswordHash(password, salt);
+            const subscriber = {
+                id: subscriberId, name: username, limitTotalReq: null, limitDailyReq: null,
+                expiryMs: null, notes: "ثبت‌نام خودکار؛ در انتظار فعال‌سازی مدیر",
+                maxConfigs: 1, proxyIp: null, cleanIp: null, userMode: null, userPorts: null,
+                userNodes: null, nat64: null, connLimit: null, userPanelUrl: null,
+                createdAt: now, isPaused: true
+            };
+            const nextConfig = { ...sysConfig, users: [...(sysConfig.users || []), subscriber] };
+            const session = await portalCreateSession(env, accountId);
+            try {
+                await env.IOT_DB.batch([
+                    env.IOT_DB.prepare("INSERT INTO portal_accounts (id, username, username_norm, password_salt, password_hash, status, subscriber_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?, 'active', ?, ?, ?)")
+                        .bind(accountId, username, usernameNorm, salt, passwordHash, subscriberId, now, now),
+                    env.IOT_DB.prepare("INSERT INTO kv_store (key, value) VALUES ('sys_config', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value")
+                        .bind(JSON.stringify(nextConfig)),
+                    env.IOT_DB.prepare("INSERT INTO portal_sessions (token_hash, account_id, expires_at, created_at) VALUES (?, ?, ?, ?)")
+                        .bind(await portalSha256(session.token), accountId, session.expires, now)
+                ]);
+            } catch (writeError) {
+                await env.IOT_DB.prepare("DELETE FROM portal_sessions WHERE account_id = ?").bind(accountId).run().catch(function(){});
+                throw writeError;
+            }
+            sysConfig = nextConfig;
+            sysConfigCacheTime = Date.now();
+            ctx?.waitUntil(logActivity(env, "Customer Registered", "Customer account created: " + username).catch(function(){}));
+            const response = portalJson({ success: true, registered: true, account: { username: username, subscriptionStatus: "pending" }, message: "حساب ساخته شد. برای فعال‌شدن اشتراک، منتظر تأیید مدیر بمانید." }, 201, { "Set-Cookie": portalSetCookie(session.token, 604800) });
+            return response;
+        }
+        if (action === "login") {
+            const usernameNorm = String(body.username || "").trim().toLowerCase();
+            const password = String(body.password || "");
+            if (!usernameNorm || !password) return portalJson({ success: false, error: "نام کاربری و رمز عبور را وارد کنید." }, 400);
+            const ip = request.headers.get("cf-connecting-ip") || "unknown";
+            if (!(await portalRateLimit(env, "login:" + ip + ":" + usernameNorm, 10, 15 * 60 * 1000))) return portalJson({ success: false, error: "تلاش‌های ورود بیش از حد مجاز است؛ ۱۵ دقیقه دیگر دوباره تلاش کنید." }, 429);
+            const row = await env.IOT_DB.prepare("SELECT id, username, password_salt, password_hash, status, subscriber_id, created_at FROM portal_accounts WHERE username_norm = ? LIMIT 1").bind(usernameNorm).first();
+            const candidate = row ? await portalPasswordHash(password, row.password_salt) : await portalPasswordHash(password, "00000000000000000000000000000000");
+            if (!row || !portalConstantTimeEqual(candidate, row.password_hash) || row.status !== "active") return portalJson({ success: false, error: "نام کاربری یا رمز عبور صحیح نیست." }, 401);
+            const session = await portalCreateSession(env, row.id);
+            ctx?.waitUntil(env.IOT_DB.prepare("DELETE FROM portal_sessions WHERE account_id = ? AND expires_at <= ?").bind(row.id, Date.now()).run().catch(function(){}));
+            ctx?.waitUntil(logActivity(env, "Customer Login", "Customer login: " + row.username).catch(function(){}));
+            return portalJson({ success: true, account: { username: row.username, subscriptionStatus: "pending" } }, 200, { "Set-Cookie": portalSetCookie(session.token, 604800) });
+        }
+        if (action === "logout") {
+            const token = portalCookieToken(request);
+            if (token) await env.IOT_DB.prepare("DELETE FROM portal_sessions WHERE token_hash = ?").bind(await portalSha256(token)).run();
+            return portalJson({ success: true }, 200, { "Set-Cookie": portalSetCookie("", 0) });
+        }
+        return portalJson({ success: false, error: "عملیات ناشناخته است." }, 400);
+    } catch (error) {
+        return portalJson({ success: false, error: "خطای داخلی حساب کاربری؛ دوباره تلاش کنید." }, 500);
     }
 }
 
@@ -5612,8 +5803,44 @@ function getDashboardUI(hasDB) {
                       <button onclick="doLogin()" class="login-btn btn-shimmer w-full py-3.5 rounded-2xl font-bold text-sm relative overflow-hidden transition-all" style="background:linear-gradient(110deg,#991b1b,#dc2626 48%,#b45309);color:white;box-shadow:0 4px 24px rgba(99,102,241,0.4),inset 0 1px 0 rgba(255,255,255,0.1);" data-i18n="login_btn">
                           Sign In
                       </button>
+                      <button onclick="openAccountPortal()" type="button" class="w-full mt-4 py-3 rounded-xl text-sm font-bold transition-all" style="border:1px solid rgba(245,158,11,.28);background:rgba(245,158,11,.06);color:#fbbf24;">ورود و ثبت‌نام کاربران <span aria-hidden="true">←</span></button>
+
                   </div>
               </div>
+
+              <section id="account-auth-card" class="hidden mt-5 rounded-3xl p-6" style="background:linear-gradient(145deg,rgba(24,22,21,.98),rgba(9,11,14,.98));border:1px solid rgba(245,158,11,.28);box-shadow:0 24px 70px rgba(0,0,0,.48);">
+                  <div class="flex items-center justify-between mb-5">
+                      <div><p class="text-xs tracking-widest" style="color:#d6a64b;">POMP MEMBER AREA</p><h3 class="text-xl font-black mt-1" style="color:#fff7e6;">حساب کاربری</h3></div>
+                      <button type="button" onclick="closeAccountPortal()" class="rounded-xl px-3 py-2 text-xs" style="color:#e8c77d;border:1px solid rgba(245,158,11,.22);">بازگشت</button>
+                  </div>
+                  <div class="grid grid-cols-2 gap-2 mb-5">
+                      <button id="account-tab-login" onclick="setAccountMode('login')" class="py-3 rounded-xl text-sm font-bold" style="background:linear-gradient(100deg,#7f1d1d,#b45309);color:white;">ورود</button>
+                      <button id="account-tab-register" onclick="setAccountMode('register')" class="py-3 rounded-xl text-sm font-bold" style="background:rgba(255,255,255,.04);border:1px solid rgba(245,158,11,.18);color:#e8c77d;">ساخت حساب</button>
+                  </div>
+                  <label class="block text-xs mb-2" style="color:#e8c77d;">نام کاربری</label>
+                  <input id="account-username" autocomplete="username" maxlength="24" class="login-input w-full px-4 py-3 rounded-xl mb-4" style="color:#fff;background:rgba(255,255,255,.04);" placeholder="مثلاً mohammad_01">
+                  <label class="block text-xs mb-2" style="color:#e8c77d;">رمز عبور</label>
+                  <input id="account-password" type="password" autocomplete="new-password" minlength="10" maxlength="128" class="login-input w-full px-4 py-3 rounded-xl mb-4" style="color:#fff;background:rgba(255,255,255,.04);" placeholder="حداقل ۱۰ نویسه">
+                  <div id="account-confirm-wrap" class="hidden">
+                      <label class="block text-xs mb-2" style="color:#e8c77d;">تکرار رمز عبور</label>
+                      <input id="account-confirm" type="password" autocomplete="new-password" maxlength="128" class="login-input w-full px-4 py-3 rounded-xl mb-4" style="color:#fff;background:rgba(255,255,255,.04);" placeholder="رمز را دوباره وارد کنید">
+                  </div>
+                  <p id="account-error" class="hidden text-sm rounded-xl p-3 mb-4" style="background:rgba(239,68,68,.1);border:1px solid rgba(239,68,68,.2);color:#fca5a5;"></p>
+                  <button id="account-submit" onclick="submitAccountAuth()" class="login-btn w-full py-4 rounded-xl font-black" style="color:white;">ورود به حساب</button>
+                  <p class="text-[11px] leading-6 mt-4 text-center" style="color:#9ca3af;">حساب کاربران از پنل مدیریت جداست. اشتراک پس از تأیید و فعال‌سازی مدیر قابل استفاده می‌شود.</p>
+              </section>
+              <section id="account-portal" class="hidden mt-5 rounded-3xl p-6" style="background:linear-gradient(145deg,rgba(24,22,21,.98),rgba(9,11,14,.98));border:1px solid rgba(245,158,11,.28);box-shadow:0 24px 70px rgba(0,0,0,.48);">
+                  <p class="text-xs tracking-widest" style="color:#d6a64b;">POMP MEMBER AREA</p>
+                  <h3 class="text-xl font-black mt-2" style="color:#fff7e6;">خوش آمدی، <span id="account-display-name"></span></h3>
+                  <div class="mt-5 rounded-2xl p-4" style="background:rgba(255,255,255,.035);border:1px solid rgba(245,158,11,.16);">
+                      <p class="text-xs mb-2" style="color:#d6a64b;">وضعیت اشتراک</p>
+                      <p id="account-sub-status" class="font-bold text-base" style="color:#fbbf24;">در حال بررسی…</p>
+                      <p id="account-sub-detail" class="text-xs leading-6 mt-2" style="color:#a1a1aa;">وضعیت حساب از سرور دریافت می‌شود.</p>
+                  </div>
+                  <a id="account-sub-link" href="#" target="_blank" rel="noopener noreferrer" class="hidden mt-4 block text-center rounded-xl py-3 font-bold" style="background:linear-gradient(100deg,#7f1d1d,#b45309);color:white;">بازکردن لینک اشتراک</a>
+                  <button onclick="accountLogout()" class="w-full mt-4 rounded-xl py-3 text-sm font-bold" style="border:1px solid rgba(248,113,113,.25);color:#fca5a5;">خروج از حساب</button>
+              </section>
+
               <div class="mt-6 grid grid-cols-3 gap-2 text-xs" aria-label="POMP NET MOHAMMAD social links">
                   <a href="https://t.me/NovaTunneli" target="_blank" rel="noopener noreferrer" class="group flex flex-col items-center justify-center gap-2 rounded-2xl px-2 py-3 transition-all" style="color:#fbbf24;background:linear-gradient(145deg,rgba(245,158,11,.13),rgba(15,17,22,.55));border:1px solid rgba(245,158,11,.28)"><span class="flex h-10 w-10 items-center justify-center rounded-xl" style="background:rgba(34,158,217,.16);color:#38bdf8"><svg viewBox="0 0 24 24" class="h-6 w-6" fill="currentColor" aria-hidden="true"><path d="M21.7 4.3 18.5 20c-.2 1.1-.9 1.3-1.8.8l-5-3.7-2.4 2.3c-.3.3-.5.5-1 .5l.4-5.1 9.3-8.4c.4-.4-.1-.6-.6-.2L6 13.4l-4.9-1.5c-1.1-.3-1.1-1 .2-1.5L20.4 3c.9-.3 1.7.2 1.3 1.3z"/></svg></span><b>Telegram</b><span class="text-[9px] opacity-70">@NovaTunneli</span></a>
                   <a href="https://instagram.com/mohammad_panel_pomp_net" target="_blank" rel="noopener noreferrer" class="group flex flex-col items-center justify-center gap-2 rounded-2xl px-2 py-3 transition-all" style="color:#fbbf24;background:linear-gradient(145deg,rgba(245,158,11,.13),rgba(15,17,22,.55));border:1px solid rgba(245,158,11,.28)"><span class="flex h-10 w-10 items-center justify-center rounded-xl" style="background:rgba(225,48,108,.14);color:#fb7185"><svg viewBox="0 0 24 24" class="h-6 w-6" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none"/></svg></span><b>Instagram</b><span class="text-[9px] opacity-70">POMP NET</span></a>
@@ -7489,6 +7716,108 @@ function getDashboardUI(hasDB) {
           function toggleTheme() {
               document.documentElement.classList.toggle('dark');
               localStorage.setItem('theme', document.documentElement.classList.contains('dark') ? 'dark' : 'light');
+          }
+
+
+          let accountMode = 'login';
+          const portalApiUrl = configuredApiBase + '/api/account';
+          function openAccountPortal() {
+              const adminCard = document.getElementById('login-box').querySelector('.rounded-3xl.p-px');
+              if (adminCard) adminCard.classList.add('hidden');
+              document.getElementById('account-auth-card').classList.remove('hidden');
+              document.getElementById('account-portal').classList.add('hidden');
+              setAccountMode('login');
+          }
+          function closeAccountPortal() {
+              const adminCard = document.getElementById('login-box').querySelector('.rounded-3xl.p-px');
+              if (adminCard) adminCard.classList.remove('hidden');
+              document.getElementById('account-auth-card').classList.add('hidden');
+              document.getElementById('account-portal').classList.add('hidden');
+          }
+          function setAccountMode(mode) {
+              accountMode = mode === 'register' ? 'register' : 'login';
+              const reg = accountMode === 'register';
+              document.getElementById('account-confirm-wrap').classList.toggle('hidden', !reg);
+              document.getElementById('account-tab-login').style.background = reg ? 'rgba(255,255,255,.04)' : 'linear-gradient(100deg,#7f1d1d,#b45309)';
+              document.getElementById('account-tab-login').style.color = reg ? '#e8c77d' : '#fff';
+              document.getElementById('account-tab-register').style.background = reg ? 'linear-gradient(100deg,#7f1d1d,#b45309)' : 'rgba(255,255,255,.04)';
+              document.getElementById('account-tab-register').style.color = reg ? '#fff' : '#e8c77d';
+              document.getElementById('account-submit').textContent = reg ? 'ساخت حساب کاربری' : 'ورود به حساب';
+              document.getElementById('account-password').autocomplete = reg ? 'new-password' : 'current-password';
+              document.getElementById('account-error').classList.add('hidden');
+          }
+          async function submitAccountAuth() {
+              const button = document.getElementById('account-submit');
+              const error = document.getElementById('account-error');
+              const username = document.getElementById('account-username').value.trim();
+              const password = document.getElementById('account-password').value;
+              const confirm = document.getElementById('account-confirm').value;
+              error.classList.add('hidden');
+              if (accountMode === 'register' && password !== confirm) {
+                  error.textContent = 'تکرار رمز عبور با رمز اصلی یکسان نیست.';
+                  error.classList.remove('hidden'); return;
+              }
+              button.disabled = true;
+              button.textContent = 'در حال ارتباط امن…';
+              try {
+                  const response = await fetch(portalApiUrl + '?action=' + accountMode, {
+                      method: 'POST', credentials: 'same-origin', cache: 'no-store',
+                      headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+                      body: JSON.stringify({ username: username, password: password })
+                  });
+                  const data = await response.json();
+                  if (!response.ok || !data.success) throw new Error(data.error || 'عملیات انجام نشد.');
+                  if (accountMode === 'register') {
+                      document.getElementById('account-error').textContent = data.message || 'حساب ساخته شد.';
+                  }
+                  await restoreAccountPortal();
+              } catch (e) {
+                  error.textContent = e.message || 'خطای ارتباط با سرویس حساب کاربری.';
+                  error.classList.remove('hidden');
+              } finally {
+                  button.disabled = false;
+                  button.textContent = accountMode === 'register' ? 'ساخت حساب کاربری' : 'ورود به حساب';
+              }
+          }
+          async function restoreAccountPortal() {
+              try {
+                  const response = await fetch(portalApiUrl + '?action=me', { method: 'GET', credentials: 'same-origin', cache: 'no-store', headers: { 'Accept': 'application/json' } });
+                  if (!response.ok) return false;
+                  const data = await response.json();
+                  if (!data.success || !data.account) return false;
+                  const account = data.account;
+                  const adminCard = document.getElementById('login-box').querySelector('.rounded-3xl.p-px');
+                  if (adminCard) adminCard.classList.add('hidden');
+                  document.getElementById('account-auth-card').classList.add('hidden');
+                  document.getElementById('account-portal').classList.remove('hidden');
+                  document.getElementById('account-display-name').textContent = account.username;
+                  const status = document.getElementById('account-sub-status');
+                  const detail = document.getElementById('account-sub-detail');
+                  const link = document.getElementById('account-sub-link');
+                  link.classList.add('hidden');
+                  if (account.subscriptionStatus === 'active') {
+                      status.textContent = 'اشتراک فعال است';
+                      status.style.color = '#86efac';
+                      detail.textContent = account.expiryMs ? 'اشتراک شما فعال است؛ تاریخ پایان: ' + new Date(account.expiryMs).toLocaleDateString('fa-IR') : 'اشتراک شما فعال است.';
+                      if (account.subscriptionUrl) { link.href = account.subscriptionUrl; link.classList.remove('hidden'); }
+                  } else if (account.subscriptionStatus === 'expired') {
+                      status.textContent = 'اشتراک منقضی شده';
+                      status.style.color = '#fca5a5';
+                      detail.textContent = 'برای تمدید اشتراک با مدیر سامانه تماس بگیرید.';
+                  } else {
+                      status.textContent = 'در انتظار فعال‌سازی مدیر';
+                      status.style.color = '#fbbf24';
+                      detail.textContent = 'حساب شما ساخته شده است؛ مدیر باید اشتراک را بررسی و فعال کند. تا آن زمان لینک اتصال صادر نمی‌شود.';
+                  }
+                  return true;
+              } catch (e) { return false; }
+          }
+          async function accountLogout() {
+              try { await fetch(portalApiUrl + '?action=logout', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: '{}' }); } catch(e) {}
+              document.getElementById('account-portal').classList.add('hidden');
+              const adminCard = document.getElementById('login-box').querySelector('.rounded-3xl.p-px');
+              if (adminCard) adminCard.classList.remove('hidden');
+              document.getElementById('account-auth-card').classList.add('hidden');
           }
 
           function checkVersionPopup() {
@@ -9442,6 +9771,7 @@ function buildPortCheckboxes(wrapId, selectedPorts) {
           }
 
           document.addEventListener('DOMContentLoaded', () => {
+              restoreAccountPortal();
               const cached = localStorage.getItem('nahan_session');
               if(cached) {
                   try {
