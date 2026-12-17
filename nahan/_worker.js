@@ -358,7 +358,8 @@ export default {
                     ok: d1Reachable,
                     service: "POMP NET MOHAMMAD",
                     version: CURRENT_VERSION,
-                    d1: { configured: Boolean(env.IOT_DB), reachable: d1Reachable }
+                    d1: { configured: Boolean(env.IOT_DB), reachable: d1Reachable },
+                    security: { adminSecretConfigured: Boolean(env.POMP_ADMIN_KEY) }
                 };
                 return new Response(JSON.stringify(health), {
                     status: d1Reachable ? 200 : 503,
