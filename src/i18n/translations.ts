@@ -50,6 +50,8 @@ export interface Translations {
     bot: string;
     cloudflare: string;
     settings: string;
+    announcements: string;
+    support: string;
     readme: string;
     signOut: string;
     clientsBadge: string;
@@ -193,6 +195,7 @@ export interface Translations {
     remoteDns: string;
     bypassIran: string;
     blockAds: string;
+    aiRouting: string;
     warpEnable: string;
     warpKey: string;
     camouflageTitle: string;
@@ -205,6 +208,8 @@ export interface Translations {
     muxEnabled: string;
     muxConcurrency: string;
     defaultFingerprint: string;
+    defaultAlpn: string;
+    tlsMask: string;
     presetsTitle: string;
     presetSpeed: string;
     presetAntiBan: string;
@@ -316,7 +321,7 @@ export const TRANSLATIONS: Record<PanelLang, Translations> = {
     langLabel: 'فارسی',
     switchLangLabel: 'English',
     teamBanner: {
-      badge: 'کدنویسی‌شده توسط تیم پمپ نت محمد',
+      badge: 'Coded by Pomp Net Mohammad Team',
       quote: 'تپش آزادِ اینترنت در قلب لبه کلودفلر — پرسرعت، ضد فیلتر و شکست‌ناپذیر',
     },
     dock: {
@@ -361,6 +366,8 @@ export const TRANSLATIONS: Record<PanelLang, Translations> = {
       bot: 'ربات تلگرام و کانفیگ',
       cloudflare: 'دیپلوی روی کلودفلر',
       settings: 'تنظیمات و رمز پنل',
+      announcements: 'اطلاعیه و معرفی پنل',
+      support: 'پشتیبانی و کانال‌ها',
       readme: 'ریدمی گیت‌هاب',
       signOut: 'خروج',
       clientsBadge: 'کاربران',
@@ -504,6 +511,7 @@ export const TRANSLATIONS: Record<PanelLang, Translations> = {
       remoteDns: 'DNS راه دور (DoH / UDP)',
       bypassIran: 'عبور مستقیم سایت‌ها و آی‌پی‌های ایران (Direct Iran Bypass)',
       blockAds: 'مسدودسازی تبلیغات و ردیاب‌ها (Ads Block)',
+      aiRouting: 'مسیریابی هوشمند سرویس‌های هوش مصنوعی (ChatGPT / Claude / Gemini)',
       warpEnable: 'فعال‌سازی مسیریابی Cloudflare WARP روی خروجی',
       warpKey: 'کلید لایسنس WARP+ (اختیاری)',
       camouflageTitle: 'استتار سرور، پروتکل‌ها و Kill Switch',
@@ -516,12 +524,14 @@ export const TRANSLATIONS: Record<PanelLang, Translations> = {
       muxEnabled: 'فعال‌سازی Mux و بسته‌بندی ضد DPI',
       muxConcurrency: 'تعداد جریان همزمان Mux',
       defaultFingerprint: 'فینگرپرینت uTLS پیش‌فرض (ضد بن)',
+      defaultAlpn: 'پروتکل مذاکره ALPN پیش‌فرض',
+      tlsMask: 'ماسک الگوریتم رمزنگاری TLS (Cipher Mask)',
       presetsTitle: 'پروفایل‌های آماده سرعت و ضد فیلتر',
       presetSpeed: 'توربو 0-RTT (سرعت حداکثری)',
       presetAntiBan: 'ضد فیلتر و ضد بن پیشرفته',
       presetStealth: 'استتار کامل + WARP+',
       proxyIpPool: 'استخر چرخش خودکار ProxyIP (با کاما جدا کنید)',
-      egressRegion: 'ناحیه خروجی ورکر (Zeus Egress Region)',
+      egressRegion: 'ناحیه خروجی ورکر (Pomp Net Egress Region)',
       egressRegionDesc: 'انتخاب مرکز داده دلخواه کلودفلر (فرانکفورت، آمستردام، لندن، توکیو یا خودکار)',
       chainTitle: 'زنجیره پروکسی و رله بالادست (Chain Proxy / Outbound Relay)',
       chainSub: 'عبور ترافیک خروجی از پروکسی دوم (SOCKS5 / HTTP) برای آی‌پی ثابت و ضد تشخیص',
@@ -670,6 +680,8 @@ export const TRANSLATIONS: Record<PanelLang, Translations> = {
       bot: 'Telegram Bot',
       cloudflare: 'Cloudflare Deploy',
       settings: 'Settings',
+      announcements: 'Announcements',
+      support: 'Support & Channels',
       readme: 'GitHub README',
       signOut: 'Sign Out',
       clientsBadge: 'Clients',
@@ -813,6 +825,7 @@ export const TRANSLATIONS: Record<PanelLang, Translations> = {
       remoteDns: 'Remote DNS (DoH / UDP)',
       bypassIran: 'Direct Iran Domain & IP Bypass',
       blockAds: 'Block Ads & Trackers',
+      aiRouting: 'Priority AI Routing (OpenAI / Claude / Gemini)',
       warpEnable: 'Enable Cloudflare WARP Outbound',
       warpKey: 'WARP+ License Key (Optional)',
       camouflageTitle: 'Camouflage, Protocols & Kill Switch',
@@ -825,12 +838,14 @@ export const TRANSLATIONS: Record<PanelLang, Translations> = {
       muxEnabled: 'Enable Mux & Anti-DPI Padding',
       muxConcurrency: 'Mux Concurrency',
       defaultFingerprint: 'Default uTLS Fingerprint (Anti-Ban)',
+      defaultAlpn: 'Default TLS ALPN Profile',
+      tlsMask: 'TLS Cipher Suite Mask',
       presetsTitle: 'High-Speed & Anti-Ban Quick Presets',
       presetSpeed: 'Turbo 0-RTT (Max Speed)',
       presetAntiBan: 'Anti-Ban & Anti-DPI Pro',
       presetStealth: 'Stealth Camouflage + WARP+',
       proxyIpPool: 'Auto-Failover ProxyIP Pool (comma-separated)',
-      egressRegion: 'Worker Egress Region (Zeus Architecture)',
+      egressRegion: 'Worker Egress Region (Pomp Net Edge Architecture)',
       egressRegionDesc: 'Preferred Cloudflare edge egress data center (Frankfurt, Amsterdam, London, Tokyo, or Auto)',
       chainTitle: 'Chain Proxy / Upstream Relay (SOCKS5 / HTTP)',
       chainSub: 'Route outbound traffic through a secondary relay proxy in Clash Meta & sing-box',

@@ -60,6 +60,7 @@ export const TelegramBotTab: React.FC<TelegramBotTabProps> = ({
     try {
       const res = await fetch('/api/telegram/setup', {
         method: 'POST',
+        credentials: 'include',
         headers: {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${authToken}`,
@@ -106,6 +107,7 @@ export const TelegramBotTab: React.FC<TelegramBotTabProps> = ({
     try {
       const res = await fetch('/api/telegram/test', {
         method: 'POST',
+        credentials: 'include',
         headers: {Authorization: `Bearer ${authToken}`},
       });
       const data = (await res.json()) as {sent?: boolean; error?: string};
@@ -130,60 +132,60 @@ export const TelegramBotTab: React.FC<TelegramBotTabProps> = ({
   };
 
   const botCommands = [
-    {cmd: '/start', desc: 'نمایش منوی رسمی پمپ نت محمد و ساخت کانفیگ'},
-    {cmd: '/new <name> <gb> <days>', desc: 'ساخت کاربر و تولید لینک‌های VLESS، Trojan و اشتراک'},
-    {cmd: '/config <name>', desc: 'ارسال کانفیگ‌های آمادهٔ ورود به برنامه‌های سازگار'},
-    {cmd: '/sub <name>', desc: 'ارسال لینک اشتراک برای v2rayNG، Hiddify و Clash'},
-    {cmd: '/status', desc: 'نمایش آمار واقعی ثبت‌شده، کاربران و وضعیت Kill Switch'},
-    {cmd: '/users', desc: 'نمایش کاربران و حجم مصرف ثبت‌شده'},
-    {cmd: '/toggle <name>', desc: 'فعال یا غیرفعال‌کردن کاربر از راه دور'},
+    {cmd: '/start', desc: 'Open interactive Inline Keyboard (Create Config, Status, Users)'},
+    {cmd: '/new <name> <gb> <days>', desc: 'Create client & get instant VLESS + Trojan + Sub URL'},
+    {cmd: '/config <name>', desc: 'Send ready-to-import vless:// and trojan:// links'},
+    {cmd: '/sub <name>', desc: 'Send universal subscription link for v2rayNG / Hiddify / Clash'},
+    {cmd: '/status', desc: 'Live panel metrics, traffic & Kill Switch status'},
+    {cmd: '/users', desc: 'List active clients and traffic usage'},
+    {cmd: '/toggle <name>', desc: 'Enable or disable any client remotely'},
   ];
 
   return (
     <div className="space-y-6">
       {/* Fail-Safe Non-Locking Banner */}
-      <div className="neon-panel-surface rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border border-slate-500/30">
+      <div className="neon-panel-surface rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border border-amber-500/30">
         <div className="flex items-start gap-3">
           <ShieldCheck className="w-5 h-5 text-emerald-400 shrink-0 mt-0.5" />
           <div className="space-y-1">
             <div className="text-xs font-bold text-white">
               {enabled && bot?.botTokenSet ? t.bot.statusActive : t.bot.statusStandby}
             </div>
-            <p className="text-xs text-slate-200/80 leading-relaxed">{t.bot.failSafeBanner}</p>
+            <p className="text-xs text-slate-300 leading-relaxed">{t.bot.failSafeBanner}</p>
           </div>
         </div>
-        <span className="text-xs font-mono text-slate-200 shrink-0" dir="ltr">
-          {bot?.botTokenSet ? `Token: ${bot.botTokenPreview}` : 'ربات هنوز به توکن واقعی متصل نشده'}
+        <span className="text-xs font-mono text-amber-200 shrink-0" dir="ltr">
+          {bot?.botTokenSet ? `Token: ${bot.botTokenPreview}` : 'No Bot Token Required'}
         </span>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
         {/* Per-Panel Bot Configuration Form */}
         <form
           onSubmit={handleSave}
-          className="lg:col-span-7 neon-panel-surface rounded-2xl p-6 space-y-5"
+          className="lg:col-span-7 neon-panel-surface rounded-2xl p-4 space-y-5"
         >
-          <div className="flex items-start gap-3 border-b border-slate-500/20 pb-4">
-            <Bot className="w-5 h-5 text-[#ff234b] shrink-0 mt-0.5" />
+          <div className="flex items-start gap-3 border-b border-amber-500/20 pb-4">
+            <Bot className="w-5 h-5 text-amber-400 shrink-0 mt-0.5" />
             <div>
-              <h2 className="text-base font-bold text-white">🤖 ربات رسمی POMP NET MOHAMMAD</h2>
-              <p className="text-xs text-slate-300/75 mt-0.5">مدیریت ربات اختصاصی مجموعه؛ ساخت کانفیگ، ارسال اشتراک و اعلان‌های پنل از طریق وب‌هوک امن تلگرام.</p>
+              <h2 className="text-base font-bold text-white">{t.bot.title}</h2>
+              <p className="text-xs text-sky-100 mt-0.5">{t.bot.sub}</p>
             </div>
           </div>
 
-          <label className="flex items-center justify-between p-3.5 rounded-xl bg-[#0a0614] border border-slate-500/25 cursor-pointer">
+          <label className="flex items-center justify-between p-3.5 rounded-xl bg-[#030614]/44 border border-amber-500/25 cursor-pointer">
             <span className="text-xs font-semibold text-slate-100">{t.bot.enableLabel}</span>
             <input
               type="checkbox"
               checked={enabled}
               onChange={(e) => setEnabled(e.target.checked)}
-              className="w-4 h-4 accent-[#ff234b]"
+              className="w-4 h-4 accent-amber-500"
             />
           </label>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-medium text-slate-200/85 mb-1.5">
+              <label className="block text-xs font-medium text-amber-100/85 mb-1.5">
                 {t.bot.tokenLabel}
               </label>
               <div className="relative">
@@ -194,22 +196,22 @@ export const TelegramBotTab: React.FC<TelegramBotTabProps> = ({
                   value={botToken}
                   onChange={(e) => setBotToken(e.target.value)}
                   placeholder={bot?.botTokenSet ? `Saved (${bot.botTokenPreview})` : '123456:ABC-DEF...'}
-                  className="w-full px-3.5 py-2.5 pr-10 rounded-xl bg-[#090512] border border-slate-500/30 text-xs font-mono text-white focus:outline-none focus:border-slate-400"
+                  className="w-full px-3 py-2 pr-10 rounded-xl bg-[#030614]/44 border border-amber-500/30 text-xs font-mono text-white focus:outline-none focus:border-amber-400"
                 />
                 <button
                   type="button"
                   onClick={() => setShowToken((prev) => !prev)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-300/70 hover:text-white"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-sky-100 hover:text-white cursor-pointer"
                   aria-label="Toggle bot token visibility"
                 >
                   {showToken ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
               </div>
-              <p className="text-[11px] text-slate-300/65 mt-1">{t.bot.tokenHint}</p>
+              <p className="text-[11px] text-sky-100 mt-1">{t.bot.tokenHint}</p>
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-slate-200/85 mb-1.5">
+              <label className="block text-xs font-medium text-amber-100/85 mb-1.5">
                 {t.bot.adminIdsLabel}
               </label>
               <input
@@ -218,21 +220,21 @@ export const TelegramBotTab: React.FC<TelegramBotTabProps> = ({
                 value={adminChatId}
                 onChange={(e) => setAdminChatId(e.target.value)}
                 placeholder="123456789, 987654321"
-                className="w-full px-3.5 py-2.5 rounded-xl bg-[#090512] border border-slate-500/30 text-xs font-mono text-white focus:outline-none focus:border-slate-400"
+                className="w-full px-3 py-2 rounded-xl bg-[#030614]/44 border border-amber-500/30 text-xs font-mono text-white focus:outline-none focus:border-amber-400"
               />
-              <p className="text-[11px] text-slate-300/65 mt-1">{t.bot.adminIdsHint}</p>
+              <p className="text-[11px] text-sky-100 mt-1">{t.bot.adminIdsHint}</p>
             </div>
           </div>
 
           {/* Self-Service Config Builder Toggle */}
-          <div className="rounded-xl bg-[#0a0614] border border-slate-500/20 p-4 space-y-4">
+          <div className="rounded-xl bg-[#030614]/44 border border-sky-400/20 p-4 space-y-4">
             <label className="flex items-start justify-between gap-3 cursor-pointer">
               <div>
                 <div className="text-xs font-semibold text-white inline-flex items-center gap-1.5">
-                  <Sparkles className="w-3.5 h-3.5 text-slate-400" />
+                  <Sparkles className="w-3.5 h-3.5 text-amber-400" />
                   {t.bot.publicModeLabel}
                 </div>
-                <p className="text-[11px] text-slate-300/70 mt-0.5 leading-relaxed">
+                <p className="text-[11px] text-sky-100 mt-0.5 leading-relaxed">
                   {t.bot.publicModeDesc}
                 </p>
               </div>
@@ -240,13 +242,13 @@ export const TelegramBotTab: React.FC<TelegramBotTabProps> = ({
                 type="checkbox"
                 checked={allowPublicConfigCreation}
                 onChange={(e) => setAllowPublicConfigCreation(e.target.checked)}
-                className="mt-1 w-4 h-4 accent-slate-500 shrink-0"
+                className="mt-1 w-4 h-4 accent-amber-500 shrink-0"
               />
             </label>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-slate-500/15">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-amber-500/15">
               <div>
-                <label className="block text-xs text-slate-200/80 mb-1">
+                <label className="block text-xs text-slate-300 mb-1">
                   {t.bot.trialQuotaLabel}
                 </label>
                 <input
@@ -256,11 +258,11 @@ export const TelegramBotTab: React.FC<TelegramBotTabProps> = ({
                   dir="ltr"
                   value={trialQuotaGb}
                   onChange={(e) => setTrialQuotaGb(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl bg-[#090512] border border-slate-500/30 text-xs font-mono text-white tabular-nums"
+                  className="w-full px-3 py-2 rounded-xl bg-[#030614]/44 border border-amber-500/30 text-xs font-mono text-white tabular-nums"
                 />
               </div>
               <div>
-                <label className="block text-xs text-slate-200/80 mb-1">
+                <label className="block text-xs text-slate-300 mb-1">
                   {t.bot.trialDaysLabel}
                 </label>
                 <input
@@ -270,29 +272,29 @@ export const TelegramBotTab: React.FC<TelegramBotTabProps> = ({
                   dir="ltr"
                   value={trialDays}
                   onChange={(e) => setTrialDays(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl bg-[#090512] border border-slate-500/30 text-xs font-mono text-white tabular-nums"
+                  className="w-full px-3 py-2 rounded-xl bg-[#030614]/44 border border-amber-500/30 text-xs font-mono text-white tabular-nums"
                 />
               </div>
             </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <label className="flex items-center justify-between p-3 rounded-xl bg-[#0a0614] border border-slate-500/20 cursor-pointer">
+            <label className="flex items-center justify-between p-3 rounded-xl bg-[#030614]/44 border border-amber-500/20 cursor-pointer">
               <span className="text-xs text-slate-100">{t.bot.notifyLogins}</span>
               <input
                 type="checkbox"
                 checked={notifyLogins}
                 onChange={(e) => setNotifyLogins(e.target.checked)}
-                className="w-4 h-4 accent-slate-500"
+                className="w-4 h-4 accent-amber-500"
               />
             </label>
-            <label className="flex items-center justify-between p-3 rounded-xl bg-[#0a0614] border border-slate-500/20 cursor-pointer">
+            <label className="flex items-center justify-between p-3 rounded-xl bg-[#030614]/44 border border-amber-500/20 cursor-pointer">
               <span className="text-xs text-slate-100">{t.bot.notifyNewClients}</span>
               <input
                 type="checkbox"
                 checked={notifyNewClients}
                 onChange={(e) => setNotifyNewClients(e.target.checked)}
-                className="w-4 h-4 accent-slate-500"
+                className="w-4 h-4 accent-amber-500"
               />
             </label>
           </div>
@@ -313,19 +315,19 @@ export const TelegramBotTab: React.FC<TelegramBotTabProps> = ({
               type="button"
               disabled={testing}
               onClick={handleTest}
-              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#0a0614] hover:bg-slate-900/40 border border-slate-500/30 text-xs font-semibold text-slate-100 transition-colors cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#030614]/44 hover:bg-sky-500/15 border border-sky-400/30 text-xs font-semibold text-sky-100 transition-colors cursor-pointer whitespace-nowrap"
             >
               {testing ? (
                 <Loader2 className="w-3.5 h-3.5 animate-spin" />
               ) : (
-                <Send className="w-3.5 h-3.5 text-[#ff234b]" />
+                <Send className="w-3.5 h-3.5 text-sky-400" />
               )}
               {t.bot.testBtn}
             </button>
             <button
               type="submit"
               disabled={saving}
-              className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-gradient-to-r from-slate-600 to-[#ff234b] hover:brightness-110 text-white text-xs font-semibold transition-all cursor-pointer disabled:opacity-60 whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 hover:brightness-110 text-white text-xs font-semibold transition-all cursor-pointer disabled:opacity-60 whitespace-nowrap"
             >
               {saving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Zap className="w-3.5 h-3.5" />}
               {t.bot.saveBtn}
@@ -335,13 +337,13 @@ export const TelegramBotTab: React.FC<TelegramBotTabProps> = ({
 
         {/* Webhook Info & Interactive Config Generator Commands */}
         <div className="lg:col-span-5 space-y-6">
-          <div className="neon-panel-surface rounded-2xl p-6 space-y-3">
+          <div className="neon-panel-surface rounded-2xl p-4 space-y-3">
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-bold text-white">{t.bot.webhookTitle}</span>
               <button
                 type="button"
                 onClick={handleCopyWebhook}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-600/30 hover:bg-slate-600 text-xs font-semibold text-slate-100 transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-sky-500/20 hover:bg-sky-500 text-xs font-semibold text-sky-100 transition-colors cursor-pointer"
               >
                 {copiedWebhook ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
                 {copiedWebhook ? t.nodes.copied : 'Copy URL'}
@@ -349,28 +351,28 @@ export const TelegramBotTab: React.FC<TelegramBotTabProps> = ({
             </div>
             <pre
               dir="ltr"
-              className="p-3.5 rounded-xl bg-[#07040e] border border-slate-500/20 text-[11px] font-mono text-slate-200 overflow-x-auto"
+              className="p-3.5 rounded-xl bg-[#030614]/44 border border-amber-500/20 text-[11px] font-mono text-sky-200 overflow-x-auto"
             >
               {webhookPath}
             </pre>
           </div>
 
-          <div className="neon-panel-surface rounded-2xl p-6 space-y-4">
-            <div className="flex items-center gap-2.5 border-b border-slate-500/20 pb-3">
-              <Terminal className="w-4 h-4 text-[#ff234b]" />
+          <div className="neon-panel-surface rounded-2xl p-4 space-y-4">
+            <div className="flex items-center gap-2.5 border-b border-amber-500/20 pb-3">
+              <Terminal className="w-4 h-4 text-amber-400" />
               <div>
                 <h3 className="text-sm font-bold text-white">{t.bot.commandsTitle}</h3>
-                <p className="text-xs text-slate-300/70">{t.bot.commandsSub}</p>
+                <p className="text-xs text-sky-100">{t.bot.commandsSub}</p>
               </div>
             </div>
 
-            <div className="divide-y divide-slate-500/15">
+            <div className="divide-y divide-amber-500/15">
               {botCommands.map((item) => (
                 <div key={item.cmd} className="py-2.5 space-y-0.5">
-                  <code dir="ltr" className="block text-xs font-mono font-bold text-[#ff4d6d]">
+                  <code dir="ltr" className="block text-xs font-mono font-bold text-amber-400">
                     {item.cmd}
                   </code>
-                  <p className="text-[11px] text-slate-200/75 leading-relaxed">{item.desc}</p>
+                  <p className="text-[11px] text-slate-300 leading-relaxed">{item.desc}</p>
                 </div>
               ))}
             </div>

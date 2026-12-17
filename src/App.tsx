@@ -2,15 +2,14 @@ import React, {useCallback, useEffect, useState} from 'react';
 import {
   Bot,
   CloudLightning,
-  Contact,
   FileText,
-  HeartHandshake,
-  Megaphone,
+  Flame,
   Globe,
-  Heart,
   Languages,
   LayoutDashboard,
+  LifeBuoy,
   LogOut,
+  Megaphone,
   Menu,
   Rocket,
   Settings,
@@ -19,10 +18,10 @@ import {
   X,
 } from 'lucide-react';
 import {AnimatePresence, motion} from 'motion/react';
+import {AmbientFireWaterLayer} from './components/AmbientFireWaterLayer.tsx';
+import {AnnouncementsTab} from './components/AnnouncementsTab.tsx';
 import {ClientsTab} from './components/ClientsTab.tsx';
-import {AnnouncementsTab, AnnouncementSpotlight, CommunityTab, ProjectSupportTab} from './components/BrandPages.tsx';
 import {CloudflareDeployTab} from './components/CloudflareDeployTab.tsx';
-import {CommunityDock} from './components/CommunityDock.tsx';
 import {LoginScreen} from './components/LoginScreen.tsx';
 import {NodesTab} from './components/NodesTab.tsx';
 import {OverviewTab} from './components/OverviewTab.tsx';
@@ -30,6 +29,7 @@ import {PompNetBrand} from './components/PompNetBrand.tsx';
 import {QrModal} from './components/QrModal.tsx';
 import {ReadmeTab} from './components/ReadmeTab.tsx';
 import {SettingsTab} from './components/SettingsTab.tsx';
+import {SupportTab} from './components/SupportTab.tsx';
 import {TelegramBotTab} from './components/TelegramBotTab.tsx';
 import {TuningTab} from './components/TuningTab.tsx';
 import {TRANSLATIONS, type PanelLang} from './i18n/translations.ts';
@@ -51,19 +51,20 @@ type ActiveTab =
   | 'tuning'
   | 'bot'
   | 'cloudflare'
-  | 'settings'
-  | 'readme'
-  | 'community'
+  | 'announcements'
   | 'support'
-  | 'announcements';
+  | 'settings'
+  | 'readme';
+
+const HERO_ARTWORK = '/assets/aistudio/file_00000000bfb88210997f12d65063ae40_110f0c26.png';
 
 const INITIAL_BRAND: PublicBrandInfo = {
-  brandName: 'POMP NET MOHAMMAD',
-  telegramChannel: '@NovaTunneli',
-  telegramGroup: '@NovaTunneli',
+  brandName: 'Pomp Net Mohammad',
+  telegramChannel: '@pompnet',
+  telegramGroup: '@pompnett',
   telegramSupport: '@NovaTunneli',
   githubUrl: 'https://github.com/PompNetMohammadOfficial/Pomp-Net-Mohammad-Nexus-Cloudflare',
-  xrayVersion: 'Cloudflare Workers Edge Gateway',
+  xrayVersion: '1.8.24',
 };
 
 export default function App() {
@@ -72,7 +73,8 @@ export default function App() {
 
   const [brandInfo, setBrandInfo] = useState<PublicBrandInfo>(INITIAL_BRAND);
   const [authToken, setAuthToken] = useState<string | null>(null);
-  const [adminUsername, setAdminUsername] = useState('admin');
+  const [sessionChecked, setSessionChecked] = useState(false);
+  const [adminUsername, setAdminUsername] = useState('ADMIN_tanel9990');
   const [usingDefaultCredentials, setUsingDefaultCredentials] = useState(true);
 
   const [panelData, setPanelData] = useState<PanelBootstrapData | null>(null);
@@ -101,11 +103,49 @@ export default function App() {
         // Fallback
       });
 
+    fetch('/api/auth/session', {credentials: 'include'})
+      .then((res) => (res.ok ? res.json() : null))
+      .then(
+        (
+          data: {
+            authenticated?: boolean;
+            token?: string;
+            username?: string;
+            usingDefaultCredentials?: boolean;
+          } | null,
+        ) => {
+          if (data?.authenticated && data.token) {
+            setAuthToken(data.token);
+            setAdminUsername(data.username || 'ADMIN_tanel9990');
+            setUsingDefaultCredentials(Boolean(data.usingDefaultCredentials));
+          }
+        },
+      )
+      .catch(() => {
+        // Not signed in
+      })
+      .finally(() => {
+        setSessionChecked(true);
+      });
+
     const params = new URLSearchParams(window.location.search);
     const p = params.get('p');
     if (p) {
       const clean = p.replace(/^\//, '') as ActiveTab;
-      if (['overview', 'clients', 'nodes', 'tuning', 'bot', 'cloudflare', 'settings', 'readme', 'community', 'support', 'announcements'].includes(clean)) {
+      if (
+        [
+          'overview',
+          'clients',
+          'nodes',
+          'tuning',
+          'bot',
+          'cloudflare',
+          'announcements',
+          'support',
+          'settings',
+          'readme',
+        ].includes(clean)
+      ) {
         setActiveTab(clean);
       }
     }
@@ -115,6 +155,7 @@ export default function App() {
     setLoadingPanel(true);
     try {
       const res = await fetch('/api/panel/bootstrap', {
+        credentials: 'include',
         headers: {Authorization: `Bearer ${token}`},
       });
       if (res.status === 401) {
@@ -150,6 +191,7 @@ export default function App() {
     try {
       const res = await fetch(url, {
         ...options,
+        credentials: 'include',
         headers: {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${authToken}`,
@@ -170,6 +212,26 @@ export default function App() {
     } catch {
       showError('Network error communicating with server');
       return null;
+    }
+  };
+
+  const handleToggleXray = async () => {
+    if (!panelData) return;
+    const res = await apiRequest<{
+      settings: PanelSettings;
+      logs?: ActivityLogEntry[];
+      metrics: SystemMetrics;
+    }>('/api/settings', {
+      method: 'PATCH',
+      body: JSON.stringify({xrayRunning: !panelData.settings.xrayRunning}),
+    });
+    if (res) {
+      setPanelData({
+        ...panelData,
+        settings: res.settings,
+        logs: res.logs || panelData.logs,
+        metrics: res.metrics,
+      });
     }
   };
 
@@ -366,6 +428,27 @@ export default function App() {
 
   const toggleLang = () => setLang((prev) => (prev === 'fa' ? 'en' : 'fa'));
 
+  const handleSignOut = () => {
+    fetch('/api/auth/logout', {
+      method: 'POST',
+      credentials: 'include',
+      headers: authToken ? {Authorization: `Bearer ${authToken}`} : undefined,
+    }).catch(() => {});
+    setAuthToken(null);
+    setPanelData(null);
+    setMobileMenuOpen(false);
+  };
+
+  if (!sessionChecked) {
+    return (
+      <div className="min-h-screen bg-[#03050c] flex items-center justify-center">
+        <div className="px-6 py-4 rounded-2xl neon-panel-surface flex items-center gap-3">
+          <PompNetBrand brandName="POMP NET" size="sm" showEcg={false} />
+        </div>
+      </div>
+    );
+  }
+
   if (!authToken) {
     return (
       <LoginScreen
@@ -394,11 +477,10 @@ export default function App() {
     {id: 'tuning', label: t.nav.tuning, icon: Sparkles},
     {id: 'bot', label: t.nav.bot, icon: Bot},
     {id: 'cloudflare', label: t.nav.cloudflare, icon: CloudLightning, simple: true},
+    {id: 'announcements', label: t.nav.announcements, icon: Megaphone, simple: true},
+    {id: 'support', label: t.nav.support, icon: LifeBuoy, simple: true},
     {id: 'settings', label: t.nav.settings, icon: Settings, simple: true},
     {id: 'readme', label: t.nav.readme, icon: FileText},
-    {id: 'community', label: 'ارتباط با ما', icon: Contact, simple: true},
-    {id: 'support', label: 'حمایت از پروژه', icon: HeartHandshake, simple: true},
-    {id: 'announcements', label: 'اطلاعیه‌ها', icon: Megaphone, simple: true},
   ];
   const navItems = panelMode === 'simple' ? allNavItems.filter((n) => n.simple) : allNavItems;
 
@@ -417,18 +499,18 @@ export default function App() {
   const activeTitle = allNavItems.find((n) => n.id === activeTab)?.label || t.nav.overview;
   const sidebarPosition =
     lang === 'fa'
-      ? 'lg:right-0 border-l border-slate-500/20'
-      : 'lg:left-0 border-r border-slate-500/20';
+      ? 'lg:right-0 border-l border-white/20'
+      : 'lg:left-0 border-r border-white/20';
   const mobileDrawerPosition =
     lang === 'fa'
-      ? 'right-0 border-l border-slate-500/25'
-      : 'left-0 border-r border-slate-500/25';
-  const mainPadding = lang === 'fa' ? 'lg:pr-68' : 'lg:pl-68';
+      ? 'right-0 border-l border-white/25'
+      : 'left-0 border-r border-white/25';
+  const mainPadding = lang === 'fa' ? 'lg:pr-56' : 'lg:pl-56';
 
   const renderSidebarContent = (isMobile = false) => (
     <>
-      <div className="space-y-5">
-        <div className="space-y-3 pb-4 border-b border-slate-500/15">
+      <div className="space-y-3.5">
+        <div className="space-y-2.5 pb-3 border-b border-white/15">
           <div className="flex items-center justify-between gap-2" dir="ltr">
             <PompNetBrand
               brandName={panelData?.settings.brandName || brandInfo.brandName}
@@ -439,25 +521,25 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setMobileMenuOpen(false)}
-                className="p-2 rounded-xl bg-slate-950/80 border border-slate-500/25 text-slate-200 shrink-0"
+                className="p-1.5 rounded-lg bg-[#070b18]/50 border border-white/20 text-sky-100 shrink-0"
                 aria-label="Close navigation menu"
               >
-                <X className="w-4 h-4" />
+                <X className="w-3.5 h-3.5" />
               </button>
             )}
           </div>
-          <div className="rounded-xl bg-[#11161d]/90 border border-slate-500/15 px-3 py-2.5 space-y-1">
-            <div className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-200">
-              <Heart className="w-3 h-3 text-[#ff234b] fill-[#ff234b] shrink-0" />
+        <div className="rounded-lg bg-[#030614]/42 border border-white/40 px-2.5 py-2 space-y-0.5 crystal-text-shadow">
+            <div className="flex items-center gap-1.5 text-[10px] font-bold text-amber-300">
+              <Flame className="w-3 h-3 text-amber-300 shrink-0" />
               <span className="truncate">{t.teamBanner.badge}</span>
             </div>
-            <p className="text-[10.5px] leading-relaxed text-slate-300/65 line-clamp-2">
+            <p className="text-[10px] leading-relaxed text-sky-50 line-clamp-2">
               {t.teamBanner.quote}
             </p>
           </div>
         </div>
 
-        <nav className="space-y-1" aria-label="Panel Navigation">
+        <nav className="space-y-0.5" aria-label="Panel Navigation">
           {navItems.map((item) => {
             const Icon = item.icon;
             const isActive = activeTab === item.id;
@@ -469,22 +551,22 @@ export default function App() {
                   setActiveTab(item.id);
                   if (isMobile) setMobileMenuOpen(false);
                 }}
-                className={`relative w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+                className={`relative w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-[11.5px] font-semibold transition-colors whitespace-nowrap cursor-pointer crystal-text-shadow ${
                   isActive
                     ? 'text-white'
-                    : 'text-slate-200/70 hover:text-white hover:bg-slate-500/10'
+                    : 'text-sky-50 hover:text-amber-200 hover:bg-white/12'
                 }`}
               >
                 {isActive && (
                   <motion.span
                     layoutId={isMobile ? 'activeNavMobile' : 'activeNavDesktop'}
                     transition={{type: 'spring', stiffness: 420, damping: 34}}
-                    className="absolute inset-0 rounded-xl bg-gradient-to-r from-slate-600/35 via-red-600/20 to-[#ff234b]/25 border border-slate-400/40 shadow-[0_6px_22px_rgba(148,163,184,0.12),inset_0_1px_0_rgba(255,255,255,0.12)]"
+                    className="absolute inset-0 rounded-lg bg-gradient-to-r from-amber-500/45 via-orange-500/35 to-sky-500/35 border border-amber-400/80 shadow-[0_4px_16px_rgba(249,115,22,0.34),inset_0_1px_0_rgba(255,255,255,0.42)]"
                   />
                 )}
                 <Icon
-                  className={`relative z-10 w-4 h-4 shrink-0 ${
-                    isActive ? 'text-[#ff234b]' : 'text-slate-400/80'
+                  className={`relative z-10 w-3.5 h-3.5 shrink-0 ${
+                    isActive ? 'text-amber-200' : 'text-sky-200'
                   }`}
                 />
                 <span className="relative z-10 truncate">{item.label}</span>
@@ -494,15 +576,15 @@ export default function App() {
         </nav>
       </div>
 
-      <div className="pt-4 border-t border-slate-500/15 space-y-2.5">
-        <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-[#090d12] border border-slate-500/20">
+      <div className="pt-3 border-t border-white/30 space-y-2">
+        <div className="grid grid-cols-2 gap-1 p-0.5 rounded-lg bg-[#030614]/42 border border-white/38">
           <button
             type="button"
             onClick={() => switchPanelMode('simple')}
-            className={`py-1.5 px-2 rounded-lg text-[11px] font-semibold transition-all cursor-pointer truncate ${
+            className={`py-1 px-1.5 rounded-md text-[10px] font-semibold transition-all cursor-pointer truncate ${
               panelMode === 'simple'
-                ? 'bg-slate-600/80 text-white shadow'
-                : 'text-slate-300/70 hover:text-white'
+                ? 'bg-sky-500/50 border border-sky-400/75 text-white shadow'
+                : 'text-white/90 hover:text-white'
             }`}
           >
             {t.nav.simpleMode}
@@ -510,10 +592,10 @@ export default function App() {
           <button
             type="button"
             onClick={() => switchPanelMode('advanced')}
-            className={`py-1.5 px-2 rounded-lg text-[11px] font-semibold transition-all cursor-pointer truncate ${
+            className={`py-1 px-1.5 rounded-md text-[10px] font-semibold transition-all cursor-pointer truncate ${
               panelMode === 'advanced'
-                ? 'bg-gradient-to-r from-slate-600 to-[#ff234b] text-white shadow'
-                : 'text-slate-300/70 hover:text-white'
+                ? 'bg-gradient-to-r from-amber-500 to-orange-600 text-white shadow'
+                : 'text-white/90 hover:text-white'
             }`}
           >
             {t.nav.advancedMode}
@@ -522,14 +604,10 @@ export default function App() {
 
         <button
           type="button"
-          onClick={() => {
-            setAuthToken(null);
-            setPanelData(null);
-            if (isMobile) setMobileMenuOpen(false);
-          }}
-          className="w-full flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl bg-[#171c24] hover:bg-red-500/15 border border-slate-500/25 hover:border-red-400/40 text-xs font-semibold text-slate-100 transition-colors cursor-pointer"
+          onClick={handleSignOut}
+          className="w-full flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-[#030614]/42 hover:bg-red-500/35 border border-white/38 hover:border-red-400/70 text-[11px] font-semibold text-white crystal-text-shadow transition-colors cursor-pointer"
         >
-          <LogOut className="w-4 h-4 text-[#ff4769]" />
+          <LogOut className="w-3.5 h-3.5 text-amber-300" />
           <span className="truncate">
             {t.nav.signOut} ({adminUsername})
           </span>
@@ -539,17 +617,20 @@ export default function App() {
   );
 
   return (
-    <div dir={t.dir} className="min-h-screen bg-[#07090d] text-slate-100 flex">
-      {/* Precision Architectural Grid + Ambient Neon Purple & Crimson Glow */}
-      <div aria-hidden="true" className="pointer-events-none fixed inset-0 cyber-grid-bg opacity-70" />
-      <div
+    <div dir={t.dir} className="min-h-screen bg-[#03050c] text-sky-50 flex relative">
+      {/* Pure Clean Un-Zoomed Cosmic Orb + Galaxy Artwork + Calm Fire/Water Motion */}
+      <img
+        src={HERO_ARTWORK}
+        alt=""
         aria-hidden="true"
-        className="pointer-events-none fixed inset-0 bg-[radial-gradient(ellipse_at_top_right,rgba(148,163,184,0.08),transparent_50%),radial-gradient(circle_at_bottom_left,rgba(255,35,75,0.1),transparent_44%)]"
+        referrerPolicy="no-referrer"
+        className="pointer-events-none fixed inset-0 w-full h-full object-contain object-center select-none"
       />
+      <AmbientFireWaterLayer />
 
-      {/* Desktop Sidebar */}
+      {/* Desktop Clear High-Contrast Crystal Sidebar */}
       <aside
-        className={`hidden lg:flex lg:w-68 lg:flex-col lg:fixed lg:inset-y-0 z-30 bg-[#0b0618]/92 backdrop-blur-xl ${sidebarPosition} px-4 py-5 justify-between overflow-y-auto`}
+        className={`hidden lg:flex lg:w-56 lg:flex-col lg:fixed lg:inset-y-0 z-30 bg-[#030614]/38 ${sidebarPosition} px-3 py-3.5 justify-between overflow-y-auto shadow-[inset_0_1px_0_rgba(255,255,255,0.45)]`}
       >
         {renderSidebarContent(false)}
       </aside>
@@ -563,14 +644,14 @@ export default function App() {
               animate={{opacity: 1}}
               exit={{opacity: 0}}
               onClick={() => setMobileMenuOpen(false)}
-              className="lg:hidden fixed inset-0 z-40 bg-black/75 backdrop-blur-xs"
+              className="lg:hidden fixed inset-0 z-40 bg-black/45"
             />
             <motion.aside
-              initial={{x: lang === 'fa' ? 280 : -280}}
+              initial={{x: lang === 'fa' ? 250 : -250}}
               animate={{x: 0}}
-              exit={{x: lang === 'fa' ? 280 : -280}}
+              exit={{x: lang === 'fa' ? 250 : -250}}
               transition={{type: 'spring', stiffness: 360, damping: 34}}
-              className={`lg:hidden fixed inset-y-0 z-50 w-72 bg-[#0b0618] ${mobileDrawerPosition} px-4 py-5 flex flex-col justify-between overflow-y-auto shadow-2xl`}
+              className={`lg:hidden fixed inset-y-0 z-50 w-60 bg-[#030614]/88 ${mobileDrawerPosition} px-3 py-3.5 flex flex-col justify-between overflow-y-auto shadow-2xl`}
             >
               {renderSidebarContent(true)}
             </motion.aside>
@@ -580,47 +661,59 @@ export default function App() {
 
       {/* Main Content Shell */}
       <div className={`flex-1 ${mainPadding} flex flex-col min-w-0 relative z-10`}>
-        {/* Clean Single-Row Top Bar */}
-        <header className="sticky top-0 z-20 h-14 bg-[#090d12]/85 backdrop-blur-xl border-b border-slate-500/20 px-4 sm:px-8 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3 min-w-0">
-            <button
-              type="button"
-              onClick={() => setMobileMenuOpen(true)}
-              className="lg:hidden p-2 rounded-xl bg-slate-950/75 border border-slate-500/25 text-slate-200 shrink-0"
-              aria-label="Open navigation menu"
-            >
-              <Menu className="w-4 h-4" />
-            </button>
-            <div className="flex items-center gap-2 text-xs sm:text-sm font-semibold text-white min-w-0">
-              <span className="text-slate-300/75 hidden sm:inline whitespace-nowrap">
-                {panelData?.settings.brandName || brandInfo.brandName}
-              </span>
-              <span className="text-slate-500/60 hidden sm:inline">/</span>
-              <span className="truncate">{activeTitle}</span>
+        {/* Full-Width Top Attribution Ribbon + Compact Nav Header */}
+        <div className="sticky top-0 z-20 bg-[#030614]/42 border-b border-white/38 shadow-[inset_0_1px_0_rgba(255,255,255,0.42)] crystal-text-shadow">
+          <div
+            dir="ltr"
+            className="w-full py-1 px-2 border-b border-amber-400/45 bg-[#030614]/48 flex items-center justify-center gap-1.5"
+          >
+            <Flame className="w-3 h-3 text-amber-300 shrink-0" />
+            <span className="font-display text-[9px] sm:text-[10.5px] font-extrabold uppercase tracking-[0.08em] sm:tracking-[0.14em] brand-gradient-text whitespace-nowrap">
+              Coded by Pomp Net Mohammad Team
+            </span>
+          </div>
+
+          <header className="h-10 px-3 sm:px-5 flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0">
+              <button
+                type="button"
+                onClick={() => setMobileMenuOpen(true)}
+                className="lg:hidden p-1.5 rounded-lg bg-[#030614]/48 border border-white/40 text-white shrink-0"
+                aria-label="Open navigation menu"
+              >
+                <Menu className="w-3.5 h-3.5" />
+              </button>
+              <div className="flex items-center gap-1.5 text-[11px] sm:text-xs font-semibold text-white min-w-0">
+                <span className="text-amber-300 whitespace-nowrap">
+                  {panelData?.settings.brandName || brandInfo.brandName}
+                </span>
+                <span className="text-sky-200 hidden sm:inline">/</span>
+                <span className="truncate text-white hidden sm:inline">{activeTitle}</span>
+              </div>
             </div>
-          </div>
 
-          <div className="flex items-center gap-2.5 shrink-0">
-            <button
-              type="button"
-              onClick={() => setActiveTab('cloudflare')}
-              className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-slate-600 via-red-600/85 to-[#ff234b]/90 hover:brightness-110 text-xs font-semibold text-white shadow-[0_6px_18px_rgba(255,35,75,0.14)] transition-all whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              <Rocket className="w-3.5 h-3.5" />
-              {t.nav.cloudflare}
-            </button>
-            <button
-              type="button"
-              onClick={toggleLang}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#171c24] hover:bg-[#242b35] border border-slate-500/30 text-xs font-semibold text-slate-100 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              <Languages className="w-3.5 h-3.5 text-[#ff234b]" />
-              {t.switchLangLabel}
-            </button>
-          </div>
-        </header>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => setActiveTab('cloudflare')}
+                className="hidden sm:inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-gradient-to-r from-amber-500 via-orange-500 to-amber-600 hover:brightness-110 text-[10.5px] font-semibold text-white shadow-[0_4px_14px_rgba(249,115,22,0.34)] transition-all whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <Rocket className="w-3 h-3" />
+                {t.nav.cloudflare}
+              </button>
+              <button
+                type="button"
+                onClick={toggleLang}
+                className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#030614]/45 hover:bg-white/15 border border-white/40 text-[10.5px] font-semibold text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <Languages className="w-3 h-3 text-amber-300" />
+                {t.switchLangLabel}
+              </button>
+            </div>
+          </header>
+        </div>
 
-        <main className="flex-1 px-4 sm:px-8 py-6 max-w-7xl w-full mx-auto">
+        <main className="flex-1 px-3 sm:px-5 py-4 max-w-6xl w-full mx-auto">
           {toastError && (
             <div
               role="alert"
@@ -652,8 +745,6 @@ export default function App() {
                 exit={{opacity: 0, y: -4}}
                 transition={{duration: 0.16}}
               >
-                {activeTab === 'overview' && <AnnouncementSpotlight onOpen={() => setActiveTab('announcements')} />}
-
                 {activeTab === 'overview' && (
                   <OverviewTab
                     settings={panelData.settings}
@@ -661,6 +752,7 @@ export default function App() {
                     clients={panelData.clients}
                     logs={panelData.logs || []}
                     t={t}
+                    onToggleXray={handleToggleXray}
                     onNavigateTab={(tab) => setActiveTab(tab)}
                   />
                 )}
@@ -668,7 +760,6 @@ export default function App() {
                 {activeTab === 'clients' && (
                   <ClientsTab
                     clients={panelData.clients}
-                    authToken={authToken || ''}
                     t={t}
                     lang={lang}
                     onCreateClient={handleCreateClient}
@@ -725,6 +816,24 @@ export default function App() {
                   />
                 )}
 
+                {activeTab === 'announcements' && (
+                  <AnnouncementsTab
+                    settings={panelData.settings}
+                    lang={lang}
+                    onSaveAnnouncement={handleSaveSettings}
+                    onNavigateTab={(tab) => setActiveTab(tab)}
+                  />
+                )}
+
+                {activeTab === 'support' && (
+                  <SupportTab
+                    settings={panelData.settings}
+                    lang={lang}
+                    t={t}
+                    onNavigateTab={(tab) => setActiveTab(tab)}
+                  />
+                )}
+
                 {activeTab === 'settings' && (
                   <SettingsTab
                     settings={panelData.settings}
@@ -742,19 +851,9 @@ export default function App() {
                 )}
 
                 {activeTab === 'readme' && <ReadmeTab settings={panelData.settings} />}
-                {activeTab === 'community' && <CommunityTab />}
-                {activeTab === 'support' && <ProjectSupportTab />}
-                {activeTab === 'announcements' && <AnnouncementsTab />}
               </motion.div>
             </AnimatePresence>
           ) : null}
-
-          <CommunityDock brand={panelData?.settings || brandInfo} t={t} />
-
-          <footer dir="rtl" className="mt-8 pt-5 border-t border-slate-400/15 text-center">
-            <div className="text-xs font-semibold text-slate-100/85">کدنویسی و توسعه توسط تیم <span className="text-[#ff234b]">POMP NET MOHAMMAD</span></div>
-            <div className="mt-1 text-[10px] tracking-[0.18em] text-slate-400/60">POMP NET MOHAMMAD · EDGE MANAGEMENT</div>
-          </footer>
         </main>
       </div>
 

@@ -7,7 +7,7 @@ interface PompNetBrandProps {
 }
 
 export const PompNetBrand: React.FC<PompNetBrandProps> = ({
-  brandName = 'POMP NET MOHAMMAD',
+  brandName = 'POMP NET',
   size = 'md',
   showEcg = true,
 }) => {
@@ -15,59 +15,60 @@ export const PompNetBrand: React.FC<PompNetBrandProps> = ({
   const dimensions =
     size === 'lg'
       ? {
-          box: 'w-14 h-14 rounded-2xl',
-          heart: 'w-7 h-7',
-          title: 'text-2xl sm:text-3xl font-extrabold tracking-tight',
-          ecgWidth: 132,
-          gap: 'gap-3.5',
+          box: 'w-11 h-11 rounded-xl',
+          emblem: 'w-6 h-6',
+          title: 'text-lg sm:text-xl font-extrabold tracking-wide',
+          waveWidth: 104,
+          gap: 'gap-2.5',
         }
       : size === 'sm'
         ? {
-            box: 'w-9 h-9 rounded-xl',
-            heart: 'w-4 h-4',
-            title: 'text-sm sm:text-base font-extrabold tracking-tight',
-            ecgWidth: 68,
-            gap: 'gap-2.5',
+            box: 'w-7 h-7 rounded-lg',
+            emblem: 'w-4 h-4',
+            title: 'text-xs sm:text-[13px] font-extrabold tracking-wide',
+            waveWidth: 54,
+            gap: 'gap-2',
           }
         : {
-            box: 'w-11 h-11 rounded-xl',
-            heart: 'w-5 h-5',
-            title: 'text-lg font-extrabold tracking-tight',
-            ecgWidth: 88,
-            gap: 'gap-3',
+            box: 'w-9 h-9 rounded-xl',
+            emblem: 'w-5 h-5',
+            title: 'text-sm sm:text-base font-extrabold tracking-wide',
+            waveWidth: 72,
+            gap: 'gap-2.5',
           };
 
   return (
     <div className={`inline-flex items-center ${dimensions.gap} select-none min-w-0`}>
       <div
-        className={`relative ${dimensions.box} bg-gradient-to-br from-[#231044] via-[#15092b] to-[#1a081b] border border-slate-400/35 flex items-center justify-center shrink-0 shadow-[0_0_26px_rgba(168,85,247,0.34),inset_0_1px_0_rgba(255,255,255,0.14)]`}
+        className={`relative ${dimensions.box} bg-[#030614]/44 border border-amber-400/55 flex items-center justify-center shrink-0 shadow-[0_0_18px_rgba(249,115,22,0.34),inset_0_1px_0_rgba(255,255,255,0.3)]`}
       >
-        {/* Outer expanding crimson heartbeat halo */}
         <span
           aria-hidden="true"
-          className="absolute inset-0 rounded-[inherit] border border-[#ff234b]/65 animate-heartbeat-ring pointer-events-none"
+          className="absolute inset-[2px] rounded-[inherit] border border-sky-400/15 pointer-events-none"
         />
-        {/* Subtle inner violet corner sheen */}
-        <span
-          aria-hidden="true"
-          className="absolute inset-[3px] rounded-[inherit] border border-slate-300/10 pointer-events-none"
-        />
-        {/* Animated Red Heart */}
-        <svg
-          viewBox="0 0 24 24"
-          className={`${dimensions.heart} animate-heartbeat drop-shadow-[0_0_12px_rgba(255,35,75,0.85)]`}
-          aria-hidden="true"
-        >
+        {/* Molten Flame-Shield Emblem matching Pomp Net Crest */}
+        <svg viewBox="0 0 48 48" className={`${dimensions.emblem} animate-heartbeat`} fill="none" aria-hidden="true">
           <defs>
-            <linearGradient id={`heart-grad-${uid}`} x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" stopColor="#ff476a" />
-              <stop offset="55%" stopColor="#ff1f4b" />
-              <stop offset="100%" stopColor="#be123c" />
+            <linearGradient id={`shield-rim-${uid}`} x1="6" y1="3" x2="42" y2="46">
+              <stop offset="0%" stopColor="#fde68a" />
+              <stop offset="50%" stopColor="#f97316" />
+              <stop offset="100%" stopColor="#38bdf8" />
+            </linearGradient>
+            <linearGradient id={`flame-core-${uid}`} x1="24" y1="11" x2="24" y2="34">
+              <stop offset="0%" stopColor="#fef08a" />
+              <stop offset="52%" stopColor="#fb923c" />
+              <stop offset="100%" stopColor="#ea580c" />
             </linearGradient>
           </defs>
           <path
-            fill={`url(#heart-grad-${uid})`}
-            d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"
+            d="M24 3L6 10.5V23.5C6 34.4 13.7 43.3 24 46C34.3 43.3 42 34.4 42 23.5V10.5L24 3Z"
+            fill="#070B16"
+            stroke={`url(#shield-rim-${uid})`}
+            strokeWidth="2.4"
+          />
+          <path
+            d="M24.2 11.5C24.2 11.5 32 18.1 32 25.3C32 29.8 28.4 33.5 24 33.5C19.6 33.5 16 29.8 16 25.3C16 22 18 18.8 20.1 16.8C20.2 19.2 21.5 20.3 22.3 20.5C21.6 17.3 22.7 14 24.2 11.5Z"
+            fill={`url(#flame-core-${uid})`}
           />
         </svg>
       </div>
@@ -78,33 +79,31 @@ export const PompNetBrand: React.FC<PompNetBrandProps> = ({
         </span>
         {showEcg && (
           <svg
-            width={dimensions.ecgWidth}
-            height="14"
-            viewBox="0 0 140 20"
+            width={dimensions.waveWidth}
+            height="12"
+            viewBox="0 0 140 16"
             fill="none"
             className="mt-0.5 overflow-visible"
             aria-hidden="true"
           >
             <defs>
-              <linearGradient id={`ecg-grad-${uid}`} x1="0%" y1="0%" x2="100%" y2="0%">
-                <stop offset="0%" stopColor="#a855f7" />
-                <stop offset="50%" stopColor="#ff234b" />
-                <stop offset="100%" stopColor="#f43f5e" />
+              <linearGradient id={`wave-grad-${uid}`} x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%" stopColor="#38bdf8" />
+                <stop offset="50%" stopColor="#f59e0b" />
+                <stop offset="100%" stopColor="#f97316" />
               </linearGradient>
             </defs>
             <path
-              d="M0 11 L30 11 L37 4 L44 17 L52 2 L60 18 L66 11 L92 11 L99 6 L105 11 L140 11"
-              stroke="rgba(168, 85, 247, 0.22)"
+              d="M0 9 Q 28 3, 56 9 T 112 9 L 140 9"
+              stroke="rgba(245, 158, 11, 0.25)"
               strokeWidth="1.4"
               strokeLinecap="round"
-              strokeLinejoin="round"
             />
             <path
-              d="M0 11 L30 11 L37 4 L44 17 L52 2 L60 18 L66 11 L92 11 L99 6 L105 11 L140 11"
-              stroke={`url(#ecg-grad-${uid})`}
-              strokeWidth="1.9"
+              d="M0 9 Q 28 3, 56 9 T 112 9 L 140 9"
+              stroke={`url(#wave-grad-${uid})`}
+              strokeWidth="2"
               strokeLinecap="round"
-              strokeLinejoin="round"
               className="animate-ecg-line"
             />
           </svg>

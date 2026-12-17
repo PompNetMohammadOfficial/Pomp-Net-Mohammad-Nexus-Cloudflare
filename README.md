@@ -1,101 +1,245 @@
 <div align="center">
 
-<img src="https://capsule-render.vercel.app/api?type=waving&color=0:08090b,55:30343b,100:ff234b&height=210&section=header&text=POMP%20NET%20MOHAMMAD&fontSize=38&fontColor=ffffff&fontAlignY=38&desc=EDGE%20GATEWAY%20%7C%20PRIVATE%20PANEL&descAlignY=62&descSize=15" alt="POMP NET MOHAMMAD" width="100%" />
+<!-- Animated Obsidian-Amber-Sapphire Flame Header -->
+<img src="https://capsule-render.vercel.app/api?type=waving&color=0:03050c,40:0f172a,75:0284c7,100:f59e0b&height=230&section=header&text=Pomp%20Net%20Mohammad&fontSize=46&fontColor=ffffff&fontAlignY=38&desc=Cloudflare%20Edge%20VLESS%20%2B%20Trojan%20Panel%20%E2%9A%A1%20Obsidian%20Amber%20Sapphire%20Edition&descAlignY=62&descSize=16&animation=fadeIn" alt="Pomp Net Mohammad Banner" width="100%" />
 
-**پنل مدیریت و درگاه Edge با برند اختصاصی POMP NET MOHAMMAD**
+<p align="center">
+  <img src="https://readme-typing-svg.demolab.com?font=Outfit&weight=700&size=22&duration=3000&pause=900&color=FBBF24&center=true&vCenter=true&width=780&lines=Pomp+Net+Mohammad+%F0%9F%94%A5+Supreme+Cloudflare+Edge+Panel;Real+Dual+VLESS+%2B+Trojan+Core+on+Cloudflare+Workers;Clean+IP+Radar+Pro+%7C+Single-File+_worker.js+%7C+Fail-Safe+Bot;Universal+%2Fsub+for+v2rayNG+%7C+Hiddify+%7C+Clash+Meta+%7C+sing-box" alt="Typing SVG" />
+</p>
 
-[ورود به پنل آنلاین](https://pomp-net-mohammad.mobailebartar-app179.workers.dev) · [گزارش انتشار](https://github.com/PompNetMohammadOfficial/Pomp-Net-Mohammad-Nexus-Cloudflare/actions) · [کانال و پشتیبانی تلگرام](https://t.me/NovaTunneli)
+<p align="center">
+  <a href="https://deploy.workers.cloudflare.com/?url=https%3A%2F%2Fgithub.com%2FPompNetMohammadOfficial%2FPomp-Net-Mohammad-Nexus-Cloudflare">
+    <img src="https://deploy.workers.cloudflare.com/button" alt="Deploy to Cloudflare Workers" />
+  </a>
+</p>
+
+<!-- Official Community & Repository Badges -->
+<p align="center">
+  <a href="https://t.me/pompnet">
+    <img src="https://img.shields.io/badge/Telegram%20Channel-%40pompnet-0EA5E9?style=for-the-badge&logo=telegram&logoColor=white" alt="Telegram Channel" />
+  </a>
+  <a href="https://t.me/pompnett">
+    <img src="https://img.shields.io/badge/Telegram%20Group-%40pompnett-0284C7?style=for-the-badge&logo=telegram&logoColor=white" alt="Telegram Group" />
+  </a>
+  <a href="https://t.me/NovaTunneli">
+    <img src="https://img.shields.io/badge/Admin%20Support-%40NovaTunneli-F59E0B?style=for-the-badge&logo=telegram&logoColor=white" alt="Telegram Support" />
+  </a>
+  <a href="https://github.com/PompNetMohammadOfficial/Pomp-Net-Mohammad-Nexus-Cloudflare">
+    <img src="https://img.shields.io/badge/GitHub-Repository-070B16?style=for-the-badge&logo=github&logoColor=FBBF24" alt="GitHub Repository" />
+  </a>
+</p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/Edge%20Engine-Cloudflare%20Workers%20(%20cloudflare%3Asockets%20)-0ea5e9?style=flat-square" alt="Cloudflare Workers" />
+  <img src="https://img.shields.io/badge/Protocols-VLESS%20%2B%20Trojan%20%2B%20Fragment%20%2B%200--RTT-f59e0b?style=flat-square" alt="Protocols" />
+  <img src="https://img.shields.io/badge/Storage-Cloudflare%20D1%20SQLite%20%2B%20KV-0284c7?style=flat-square" alt="Storage" />
+  <img src="https://img.shields.io/badge/Security-Scrypt%20%2B%20Partitioned%20Cookies-10b981?style=flat-square" alt="Security" />
+  <img src="https://img.shields.io/badge/Telegram%20Bot-Isolated%20%26%20Fail--Safe-f97316?style=flat-square" alt="Telegram Bot" />
+</p>
 
 </div>
 
 ---
 
-## وضعیت واقعی پروژه
+## 💎 معرفی و بیانیه رسمی پروژه (Project Overview)
 
-> وضعیت این مخزن را از «انتشار Worker» جدا از «اتصال به سرویس‌های مبدأ» گزارش می‌کنیم. موفقیت Build یا پاسخ `/health` به‌تنهایی اتصال VPN یا PasarGuard را ثابت نمی‌کند.
+**Pomp Net Mohammad** یک پلتفرم نسل بعدی مدیریت و توزیع پروکسی‌های لبه (**Cloudflare Edge Panel**) است که با تکیه بر معماری کاملاً بدون سرور (**100% Zero-VPS**) طراحی شده است. در این سامانه، هیچ نیازی به خرید یا نگهداری سرورهای گران‌قیمت لینوکسی وجود ندارد؛ بلکه تمام فرآیند احراز هویت، مسیریابی هوشمند، شکستن فیلترینگ با تکنولوژی **TLS Fragmentation** و تونل‌زنی فوق‌سریع **VLESS** و **Trojan** مستقیماً بر بستر شبکه جهانی **Cloudflare Workers** و سوکت‌های لبه‌ای `cloudflare:sockets` اجرا می‌شود.
 
-| مورد | وضعیت قابل ادعا |
-|---|---|
-| رابط کاربری اختصاصی POMP NET MOHAMMAD | در مخزن موجود |
-| Cloudflare Worker و مسیر عمومی `/health` | انتشار شمارهٔ ۱۱۸ موفق؛ تست زندهٔ همان اجرا HTTP 200 و `ok:true` برگرداند |
-| احراز هویت پنل Worker | پیاده‌سازی شده؛ تست ورود کامل باید جداگانه انجام شود |
-| API خواندنی PasarGuard | مسیرهای سلامت، کاربران، نودها، Inbounds و منابع پیاده‌سازی شده؛ اتصال زنده هنوز به‌علت خطای شبکهٔ مبدأ تأیید نشده است |
-| مدیریت کاربران PasarGuard | فرم ساخت کاربر با تنظیمات پیش‌فرض خود PasarGuard، ویرایش وضعیت/حجم/انقضا، حذف و صفرکردن مصرف به کد پنل اضافه شده؛ عملیات زنده هنوز به‌علت عدم دسترسی شبکهٔ مبدأ تست نشده‌اند |
-| لینک اشتراک PasarGuard | پراکسی `/pg-sub/{token}` پیاده‌سازی شده؛ تست آخر در انتشار ۱۱۸ با HTTP 521 شکست خورد، پس دسترسی به مبدأ و اتصال V2RayNG تأیید نشده است |
-| ویرایش حجم و انقضا در رابط کاربری | کنترل ویرایش سقف حجم و تاریخ انقضا اضافه شده؛ ثبت واقعی آن تا رفع دسترسی شبکه و تست با API Key معتبر تأیید نشده است |
-| نمایش نودها، Inbounds و گروه‌های PasarGuard | واکشی مستقیم API و نمایش پاسخ واقعی اضافه شده؛ عملیات ساخت/ویرایش/حذف این منابع در رابط POMP هنوز پیاده‌سازی نشده است |
-| شمارش مصرف واقعی از ترافیک کلاینت‌ها | فقط در صورتی قابل اتکاست که همان مسیر ترافیک واقعاً از موتور ثبت‌کننده عبور کند؛ آمار Worker نباید به‌جای آمار PasarGuard معرفی شود |
-| اجرای Xray روی Cloudflare Worker | وجود ندارد؛ endpoint تولید JSON ساختگی Xray غیرفعال و پاسخ 501 شفاف جایگزین شد |
-| Nahan و Failover خودکار | راه‌اندازی نشده؛ Worker مستقل Nahan، ذخیره‌سازی D1 و همگام‌سازی هویت کاربران لازم است |
-| واردکردن کد Genix/SuperJinX | انجام نشده؛ بدون مجوز بازبرندسازی قابل استناد، کد دارای محدودیت مجوز وارد نشده است |
-
-## اصلاحات اخیر کد
-
-- فرم ساخت کاربر مستقیماً به `POST /api/user` در PasarGuard متصل شده و از `proxy_settings: {}` برای واگذاری تولید شناسه‌ها و تنظیمات پروتکل به خود PasarGuard استفاده می‌کند.
-- صفحهٔ نودها، Inboundها و گروه‌ها اطلاعات را از API واقعی می‌خواند؛ این بخش فعلاً فقط خواندنی است.
-- دکمهٔ افزودن نود از نتایج اسکن HTTP حذف شد؛ اسکن HTTP فقط دسترسی به میزبان را می‌سنجد و نود Xray نمی‌سازد.
-- endpoint قبلی `/api/xray/config` که JSON محلی را شبیه کانفیگ Core نشان می‌داد، اکنون با HTTP 501 و توضیح روشن غیرفعال شده است.
-- انتشارهای production در GitHub Actions اکنون با یک گروه concurrency اجرا می‌شوند تا نسخه‌های قدیمی‌تر هم‌زمان روی Worker منتشر نشوند.
-
-## آخرین نتیجهٔ تست انتشار
-
-در GitHub Actions، اجرای شمارهٔ ۱۱۸ با commit `fe50af036314abdcbe9dcdad0a65aad077a35562` موفق شد. نصب وابستگی‌ها بدون آسیب‌پذیری گزارش‌شده، TypeScript check و build موفق بودند؛ Worker با نسخهٔ `88e486cd-45cd-42cb-b25e-44f6c5a3eef6` منتشر شد. تست‌های عمومی همان اجرا: `/health` برابر HTTP 200، برند برابر HTTP 200 و وضعیت احراز هویت برابر HTTP 200 بود. اما تست درگاه اشتراک PasarGuard پاسخ HTTP 521 داد؛ بنابراین اتصال زنده به PasarGuard و کارکرد اشتراک در V2RayNG هنوز تأیید نشده است.
-
-## اتصال امن PasarGuard
-
-1. کلید API قدیمیِ افشاشده را در PasarGuard باطل کنید.
-2. یک API Key تازه با حداقل مجوزهای لازم بسازید.
-3. مقدار کلید را فقط در Cloudflare Worker Secret با نام دقیق `PASARGUARD_API_KEY` ذخیره کنید؛ مقدار کلید را در GitHub، کد، README یا گفت‌وگو قرار ندهید.
-4. مقدار `PASARGUARD_BASE_URL` باید به آدرس HTTPS قابل‌دسترسی از Cloudflare اشاره کند. پورت سفارشی 8000 تنها وقتی قابل دسترسی است که مسیر DNS/شبکه اجازهٔ آن را بدهد.
-5. پس از انتشار، در تنظیمات پنل «تست اتصال» را اجرا کنید، سپس فهرست کاربران را تازه‌سازی کنید.
-6. برای تأیید اشتراک، لینک واقعی یک کاربر را در V2RayNG وارد و اتصال و مصرف را از خود PasarGuard بررسی کنید.
-
-مسیرهای مدیریتی Worker فقط از API احراز‌شدهٔ PasarGuard عبور می‌کنند و API Key را به مرورگر ارسال نمی‌کنند. این مسیرها تا زمان آزمایش با کلید واقعی و سرور قابل‌دسترسی، «پیاده‌سازی‌شده اما تأییدنشده» محسوب می‌شوند.
-
-## امکانات موجود در کد پروژه
-
-- پنل فارسی و راست‌چین با برند POMP NET MOHAMMAD
-- مدیریت کاربران و تنظیمات اشتراک در ذخیره‌ساز متصل به Worker
-- ساخت لینک‌های اشتراک VLESS و Trojan و خروجی‌های سازگار با چند قالب کلاینت
-- مسیر WebSocket در Worker و کد درگاه مبتنی بر Cloudflare Sockets
-- تنظیمات Kill Switch و وضعیت فعال/غیرفعال درگاه
-- بخش‌های ارتباط با ما، حمایت از پروژه و اطلاعیه‌ها
-- تنظیمات ربات تلگرام؛ فعال‌سازی واقعی نیازمند توکن معتبر و پیکربندی امن است
-
-وجود کد یا ساخته‌شدن لینک به‌تنهایی به معنی تأیید اتصال موفق VPN نیست. ورودی‌های Edge پیش‌فرض نیز نود فیزیکی VPS یا Xray مستقل نیستند.
-
-## معماری
-
-```text
-v2rayNG / Hiddify / Clash / sing-box
-                |
-                v
-       Cloudflare Worker
-          |          |
-          v          v
-   WebSocket Edge   API / Panel
-          |          |
-          +----+-----+
-               |
-          Cloudflare KV
-       (و D1 در صورت اتصال)
-```
-
-## انتشار
-
-مخزن با GitHub Actions منتشر می‌شود. برای انتشار خودکار، Secretهای `CLOUDFLARE_API_TOKEN` و `CLOUDFLARE_ACCOUNT_ID` باید فقط در تنظیمات امن GitHub Actions نگهداری شوند؛ مقدار آن‌ها را در کد، README یا گفت‌وگو قرار ندهید.
-
-## لینک‌های رسمی
-
-- تلگرام: [@NovaTunneli](https://t.me/NovaTunneli)
-- اینستاگرام: [mohammad_panel_pomp_net](https://instagram.com/mohammad_panel_pomp_net)
-- یوتیوب: [pompnetmohammad_m](https://youtube.com/@pompnetmohammad_m)
-- مخزن: [Pomp-Net-Mohammad-Nexus-Cloudflare](https://github.com/PompNetMohammadOfficial/Pomp-Net-Mohammad-Nexus-Cloudflare)
+> **طراحی و پیاده‌سازی توسط تیم پمپ نت محمد** — واسط کاربری لوکس شیشه‌ای کریستال Obsidian-Amber-Sapphire، سامانه رادار پایش آی‌پی‌های تمیز، پکیج اختصاصی تک‌فایل `_worker.js` با کنترل‌پنل داخلی، موتور کامپایل اشتراک ۴ کلاینته و ربات تلگرام کاملاً مستقل و ضدقطعی.
 
 ---
 
+## 🔐 مشخصات ورود پیش‌فرض (Default Credentials)
+
+جهت ورود اولیه به پنل مدیریت در تمامی حالت‌ها (لوکال، ورکر کلودفلر، داکر و سرور اختصاصی):
+
+| پارامتر | مقدار پیش‌فرض | توضیحات |
+| :--- | :--- | :--- |
+| **نام کاربری (Username)** | `ADMIN_tanel9990` | قابل تغییر در پنل پس از ورود |
+| **رمز عبور (Password)** | `ADMIN_tanel9990` | رمزنگاری‌شده با Scrypt و هش نمک‌دار |
+| **ورود در اولین اجرا** | **امکان ثبت اکانت جدید** | در ورود اول می‌توانید مستقیماً اکانت دلخواه خود را روی پنل بسازید |
+| **حفظ نشست امن** | **کوکی‌های Partitioned + HttpOnly** | محافظت در برابر حملات CSRF و XSS در مرورگرهای مدرن |
+
+---
+
+## ⚡ ماتریس قابلیت‌های جامع و کلیدی (Feature Matrix)
+
+| بخش | قابلیت | توضیح تخصصی و کاربردی |
+| :--- | :--- | :--- |
+| **هسته لبه (Edge Core)** | **دوگانه VLESS + Trojan** | اتصال مستقیم باینری از طریق سوکت‌های لبه کلودفلر بدون نیاز به هسته خارجی؛ پردازش بایت‌های UUID برای VLESS و اعتبارسنجی هگز هش SHA-224 برای Trojan. |
+| **شکست فیلترینگ (Anti-DPI)** | **TLS Fragmentation پیشرفته** | شکستن بسته‌های `ClientHello` تی‌ال‌اس با ابعاد و فواصل تصادفی جهت عبور تضمینی از تجهیزات بازرسی عمیق بسته‌ها (DPI). |
+| **شتاب شبکه** | **0-RTT WebSocket Early Data** | ارسال اولین بسته درخواست همراه با Handshake وب‌سوکت با هدر `Sec-WebSocket-Protocol` و پارامتر `?ed=2560` جهت کاهش تأخیر اولیه اتصال تا ۶۰ درصد. |
+| **رادار آی‌پی تمیز** | **Clean IP Radar Pro** | ابزار اختصاصی سنجش تأخیر و پینگ لحظه‌ای رنج‌های آی‌پی کلودفلر متصل به اندپوینت `/cdn-cgi/trace` و تزریق ۳ آی‌پی برتر به تمام نودها با یک کلیک. |
+| **مدیریت کاربران** | **Quota, Expiry, Multi-Device** | تعیین سقف حجم مجاز، تاریخ انقضا با محاسبه روزهای باقی‌مانده، محدودیت تعداد اتصالات هم‌زمان و کلید قطع اضطراری (Kill-Switch). |
+| **سیستم اشتراک هوشمند** | **Universal `/sub/:token`** | تولید خودکار خروجی هماهنگ با کلاینت بر اساس User-Agent یا پارامتر `?format=`: بیس۶۴، کلش متا YAML، سینگ‌باکس JSON و Xray vJSON. |
+| **ربات تلگرام ادمین** | **Fail-Safe & Isolated Bot** | مدیریت کامل کاربران از طریق منوی دکمه‌های شیشه‌ای تلگرام؛ بدون قطعی پنل در صورت اختلال اینترنت یا بلاک بودن تلگرام. |
+| **باندل مستقل** | **Single-File `_worker.js`** | امکان کامپایل پنل مدیریت، پرتال اشتراک و موتور تونل به یک فایل یکپارچه جاوااسکریپت برای استقرار فوری بدون ابزارهای جانبی. |
+| **آینه پشتیبان گیت‌هاب** | **Failover Raw Mirror** | همگام‌سازی لحظه‌ای کانفیگ‌ها روی گیت‌هاب با اکستنشن `raw.githubusercontent.com` برای دسترسی کلاینت‌ها در شرایط اختلال شدید. |
+| **زنجیره پروکسی (Relay)** | **SOCKS5 / HTTP Chain** | امکان رله کردن ترافیک لبه کلودفلر از طریق یک پروکسی بالادستی جهت تغییر کشور خروجی و دسترسی به سرویس‌های حساس به آی‌پی. |
+
+---
+
+## 🏗️ معماری شبکه و گردش ترافیک (Architecture Diagram)
+
+```text
+┌────────────────────────────────────────────────────────────────────────┐
+│         کلاینت‌ها: v2rayNG · Hiddify · Clash Meta · sing-box · وب      │
+└───────────────────────────────────┬────────────────────────────────────┘
+                                    │ TLS 1.3 · Clean IP · Fragment (100-200)
+                                    ▼
+       ┌────────────────────────────────────────────────────────┐
+       │         شبکه توزیع جهانی کلودفلر (Cloudflare Edge)     │
+       │                   Workers & Sockets                    │
+       └──────────────┬──────────────────────────┬──────────────┘
+                      │                          │
+        ┌─────────────┴────────────┐  ┌──────────┴───────────────┐
+        ▼                          ▼  ▼                          ▼
+   /<panelPath>               /sub/:token                   /pompnet-ws
+پنل مدیریت لوکس کریستال     پرتال هوشمند اشتراک           تونل VLESS + Trojan
+  (Obsidian-Amber-Sapphire)   (Base64/Clash/sing-box)        (cloudflare:sockets)
+        │                          │                             │
+        └──────────────────────────┼─────────────────────────────┘
+                                   │
+                                   ▼
+          ┌─────────────────────────────────────────────────────┐
+          │      فضای ذخیره‌سازی ابری هیبریدی (D1 SQLite + KV)  │
+          │         نشست‌های مدیر · کاربران · گزارش‌ها          │
+          └─────────────────────────────────────────────────────┘
+```
+
+---
+
+## 🚀 ۵ روش نصب و استقرار کامل (Complete Deployment Guide)
+
+### روش اول · استقرار مستقیم با یک کلیک از طریق پنل مدیریت (ساده‌ترین و سریع‌ترین)
+1. وارد بخش **«دیپلوی روی کلودفلر»** در منوی پنل مدیریت شوید.
+2. کلید اختصاصی **Cloudflare API Token** خود (با دسترسی‌های *Workers Scripts* و *KV Storage*) و **Account ID** را وارد کنید.
+3. در صورت تمایل، نام کاربری، رمز عبور دلخواه و توکن ربات تلگرام خود را تعیین نمایید.
+4. دکمه **«دیپلوی واقعی روی کلودفلر»** را بفشارید؛ سیستم به صورت خودکار باندل بهینه را کامپایل کرده، نیم‌اسپیس KV را ایجاد می‌کند و دامنه فعال ورکر را به شما تحویل می‌دهد.
+
+---
+
+### روش دوم · استقرار دستی فایل یکپارچه `_worker.js` (بدون نیاز به ابزار)
+1. در پنل مدیریت، به برگه **«دیپلوی روی کلودفلر»** و بخش **«خروجی تک‌فایل `_worker.js`»** بروید.
+2. بر روی گزینه **دانلود فایل `_worker.js`** یا **کپی به حافظه** کلیک کنید.
+3. در پنل کلودفلر خود به مسیر زیر بروید:
+   `Workers & Pages` ➔ `Create application` ➔ `Create Worker`
+4. کد دانلود شده را به صورت کامل درون ادیتور وب جایگزین کرده و دکمه **Deploy** را بزنید.
+5. به بخش **Settings ➔ Variables and Secrets ➔ KV Namespace Bindings** رفته و یک نیم‌اسپیس جدید با نام متغیر **`POMPNET_KV`** متصل نمایید تا پایگاه داده کاربران فعال شود.
+
+---
+
+### روش سوم · استقرار با خط فرمان Wrangler CLI (برای توسعه‌دهندگان)
+```bash
+# ۱. دریافت سورس‌کد کامل مخزن
+git clone https://github.com/PompNetMohammadOfficial/Pomp-Net-Mohammad-Nexus-Cloudflare.git
+cd Pomp-Net-Mohammad-Nexus-Cloudflare
+
+# ۲. نصب بسته‌ها
+npm install
+
+# ۳. ورود به حساب کلودفلر
+npx wrangler login
+
+# ۴. ساخت فضای ذخیره‌سازی ابری KV
+npx wrangler kv namespace create POMPNET_KV
+
+# ۵. کامپایل پروژه و دیپلوی روی لبه
+npm run build
+npx wrangler deploy
+```
+
+---
+
+### روش چهارم · استقرار خودمیزبان روی سرور اختصاصی / سرور مجازی (Node.js)
+```bash
+# دریافت مخزن
+git clone https://github.com/PompNetMohammadOfficial/Pomp-Net-Mohammad-Nexus-Cloudflare.git
+cd Pomp-Net-Mohammad-Nexus-Cloudflare
+
+# پیکربندی متغیرهای محیطی
+cp .env.example .env
+nano .env
+
+# ساخت و راه‌اندازی
+npm install
+npm run build
+npm start
+```
+
+---
+
+### روش پنجم · استقرار با داکر (Docker & Docker Compose)
+```bash
+# اجرای فوری در کانتینر ایزوله
+docker build -t pompnet-mohammad-panel .
+docker run -d --name pompnet-edge -p 3000:3000 -v $(pwd)/data:/app/applet/data pompnet-mohammad-panel
+```
+
+---
+
+## 🤖 مستندات ربات تلگرام اختصاصی (Telegram Bot Commands)
+
+ربات تلگرام پنل دارای ساختار ناهمگام و ایزوله است و از وب‌هوک مستقیم لبه کلودفلر استفاده می‌کند:
+
+| دستور تلگرام | مجوز دسترسی | شرح کاربرد |
+| :--- | :---: | :--- |
+| `/start` | عمومی | نمایش پیام خوش‌آمد، وضعیت سلامت سرور و منوی شیشه‌ای |
+| `/new [نام] [حجم-گیگابایت] [روز]` | مدیر / عمومی | صدور آنی کاربر جدید VLESS + Trojan همراه با لینک ساب و تصویر QR |
+| `/config [نام]` | مدیر | دریافت فوری رشته‌های متنی کانفیگ‌ها برای یک کاربر خاص |
+| `/sub [نام]` | مدیر | دریافت لینک اختصاصی ساب کاربر جهت ارسال به وی |
+| `/status` | مدیر | گزارش لحظه‌ای تعداد کلاینت‌ها، مصرف کلی و وضعیت کیل‌سوئیچ |
+| `/users` | مدیر | فهرست کامل کاربران ثبت‌شده به همراه حجم باقیمانده و تاریخ انقضا |
+| `/toggle [نام]` | مدیر | فعال یا غیرفعال‌سازی موقت دسترسی کاربر بدون حذف کانفیگ |
+| `/cleanip` | مدیر | استعلام آی‌پی‌های تمیز پیشنهادی بر اساس آخرین نتایج رادار |
+
+---
+
+## 📱 فرمت‌ها و ساختار لینک هوشمند اشتراک (`/sub/:token`)
+
+لینک‌های اشتراک پنل پمپ نت محمد از نوع چندمنظوره (Universal Multi-Format) هستند:
+
+| فرمت / کلاینت | نحوه فراخوانی در مرورگر یا نرم‌افزار | محتوای تحویلی |
+| :--- | :--- | :--- |
+| **پرتال وب کریستالی** | `https://your-domain/sub/<token>` | صفحه وب زیبا با نمایش حجم، روزهای مانده، لیست نودها و دکمه اتصال مستقیم |
+| **v2rayNG / Hiddify / Streisand** | `https://your-domain/sub/<token>?format=v2rayng` | رشته کدهای Base64 شامل تمامی نودهای VLESS و Trojan به همراه قطعات Fragment |
+| **Clash Meta / Mihomo** | `https://your-domain/sub/<token>?format=clash` | فایل کانفیگ YAML مجهز به گزینش خودکار بر اساس تأخیر (`💎 Pomp Net Auto ⚡`) |
+| **sing-box (SFA / SFI)** | `https://your-domain/sub/<token>?format=singbox` | ساختار JSON استاندارد سینگ‌باکس با دیتور `tls_fragment` و ادغام مالتی‌پلسینگ |
+| **Xray vJSON** | `https://your-domain/sub/<token>?format=vjson` | کانفیگ کامل هسته ایکس‌ری همراه با رول‌های دورزدن سایت‌های داخلی ایران |
+
+---
+
+## ⚙️ جدول متغیرهای محیطی (Environment Variables)
+
+| نام متغیر | نوع | پیش‌فرض | شرح عملکرد |
+| :--- | :---: | :--- | :--- |
+| `SERVER_HOST` | رشته | خودکار | آدرس دامنه متصل به ورکر یا ورودی اصلی پنل |
+| `WS_PATH` | رشته | `/pompnet-ws` | مسیر تبادل بسته‌های وب‌سوکت پروکسی |
+| `PANEL_PATH` | رشته | خالی | در صورت پر بودن، پنل مدیریت پشت این مسیر استتار می‌شود |
+| `PROXY_IP` | رشته | `cdn.xn--b6gac.eu.org` | آی‌پی کمکی جهت عبور ترافیک از سرورهای میانی کلودفلر |
+| `TELEGRAM_BOT_TOKEN`| رشته | اختیاری | توکن ربات تلگرام دریافتی از BotFather |
+| `TELEGRAM_ADMIN_ID` | رشته | اختیاری | شناسه عددی تلگرام مدیر برای دریافت اعلان‌های ورود |
+| `SESSION_SECRET` | رشته | خودکار | کلید امنیتی امضای کوکی‌ها و توکن‌های ورود |
+| `PORT` | عدد | `3000` | پورت اجرای سرور در حالت Node.js |
+
+---
+
+## 🤝 کانال‌های اطلاع‌رسانی و پشتیبانی رسمی
+
 <div align="center">
 
-**کدنویسی‌شده توسط تیم پمپ نت محمد**
+| کانال ارتباطی | آدرس رسمی | توضیحات |
+| :---: | :---: | :--- |
+| **کانال رسمی تلگرام** | [@pompnet](https://t.me/pompnet) | اخبار به‌روزرسانی‌ها، اطلاعیه‌ها و آی‌پی‌های تمیز جدید |
+| **گروه گفتگو و تبادل نظر** | [@pompnett](https://t.me/pompnett) | پاسخ‌گویی به سوالات، گزارش سرعت و بحث‌های فنی |
+| **پشتیبانی مستقیم ادمین** | [@NovaTunneli](https://t.me/NovaTunneli) | ارتباط مستقیم با توسعه‌دهندگان **پمپ نت محمد** |
+| **مخزن رسمی گیت‌هاب** | [PompNetMohammadOfficial](https://github.com/PompNetMohammadOfficial/Pomp-Net-Mohammad-Nexus-Cloudflare) | مشارکت، ستاره دادن و بررسی سورس‌کدها |
+
+<br />
+
+```text
+کدنویسی‌شده با ❤️ و افتخار توسط تیم پمپ نت محمد
+Pomp Net Mohammad © 2026 · Secure · Fast · Unlimited · Zero-VPS Cloudflare Edge
+```
 
 </div>

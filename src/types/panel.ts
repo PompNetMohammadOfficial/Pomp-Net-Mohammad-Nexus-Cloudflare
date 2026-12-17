@@ -49,6 +49,7 @@ export interface RoutingSettings {
   remoteDns: string;
   bypassIran: boolean;
   blockAds: boolean;
+  aiRouting?: boolean;
   warpEnabled: boolean;
   warpLicenseKey: string;
   egressRegion?: string;
@@ -104,6 +105,8 @@ export interface PanelSettings {
   muxEnabled?: boolean;
   muxConcurrency?: number;
   defaultFingerprint?: TlsFingerprint;
+  defaultAlpn?: string;
+  tlsMask?: string;
   fragment: FragmentSettings;
   routing: RoutingSettings;
   telegramBot?: TelegramBotSettings;
@@ -117,6 +120,9 @@ export interface PanelSettings {
   githubUrl: string;
   xrayVersion: string;
   xrayRunning: boolean;
+  announcementTitle?: string;
+  announcementBody?: string;
+  announcementUpdatedAt?: string;
 }
 
 export interface LiveDeployResult {

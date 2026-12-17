@@ -40,6 +40,12 @@ export function getRemainingDaysLabel(expiresAt: string | null, lang: 'fa' | 'en
   return lang === 'fa' ? `${days} روز` : `${days}d left`;
 }
 
+function formatConfigRemark(nodeName: string, protoLabel: string, clientName: string): string {
+  const normalized = nodeName.toLowerCase();
+  const base = normalized.includes('pomp net') ? nodeName : `💎 Pomp Net Mohammad ⚡ ${nodeName}`;
+  return `${base} [${protoLabel}] · ${clientName}`;
+}
+
 export function buildVlessLink(
   client: VpnClient,
   node: ProxyNode,
@@ -66,7 +72,7 @@ export function buildVlessLink(
     params.set('mode', 'gun');
   }
 
-  const remark = encodeURIComponent(`${node.name} [VLESS] · ${client.name}`);
+  const remark = encodeURIComponent(formatConfigRemark(node.name, '⚡ VLESS', client.name));
   return `vless://${client.uuid}@${node.address}:${node.port}?${params.toString()}#${remark}`;
 }
 
@@ -94,7 +100,7 @@ export function buildTrojanLink(
     params.set('serviceName', (node.path || '/pompnet-grpc').replace(/^\//, ''));
   }
 
-  const remark = encodeURIComponent(`${node.name} [Trojan] · ${client.name}`);
+  const remark = encodeURIComponent(formatConfigRemark(node.name, '🛡️ Trojan', client.name));
   return `trojan://${encodeURIComponent(client.uuid)}@${node.address}:${node.port}?${params.toString()}#${remark}`;
 }
 

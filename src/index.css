@@ -5,10 +5,20 @@
     color-scheme: dark;
   }
 
+  html {
+    font-size: 13px;
+  }
+
+  @media (min-width: 1024px) {
+    html {
+      font-size: 13.5px;
+    }
+  }
+
   body {
     font-family: 'Plus Jakarta Sans', 'Vazirmatn', system-ui, -apple-system, sans-serif;
-    background-color: #07090d;
-    color: #f4effc;
+    background-color: #03050c;
+    color: #f0f9ff;
     overflow-x: hidden;
   }
 
@@ -26,43 +36,24 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Precision Architectural Grid Backdrop */
+/* Precision Obsidian-Amber-Sapphire Grid Backdrop */
 .cyber-grid-bg {
   background-image:
-    linear-gradient(to right, rgba(148, 163, 184, 0.055) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(148, 163, 184, 0.055) 1px, transparent 1px);
-  background-size: 44px 44px;
+    linear-gradient(to right, rgba(56, 189, 248, 0.04) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(245, 158, 11, 0.035) 1px, transparent 1px);
+  background-size: 40px 40px;
   mask-image: radial-gradient(ellipse 85% 75% at 50% 25%, black 30%, transparent 100%);
   -webkit-mask-image: radial-gradient(ellipse 85% 75% at 50% 25%, black 30%, transparent 100%);
 }
 
-/* Neon Purple & Red Heartbeat Animations */
-@keyframes heartbeat-lubdub {
+@keyframes flame-pulse {
   0%, 100% {
     transform: scale(1);
+    filter: drop-shadow(0 0 8px rgba(249, 115, 22, 0.72));
   }
-  12% {
-    transform: scale(1.22);
-  }
-  24% {
-    transform: scale(0.95);
-  }
-  36% {
-    transform: scale(1.14);
-  }
-  52% {
-    transform: scale(1);
-  }
-}
-
-@keyframes heartbeat-ring {
-  0% {
-    transform: scale(0.86);
-    opacity: 0.72;
-  }
-  70%, 100% {
-    transform: scale(1.75);
-    opacity: 0;
+  50% {
+    transform: scale(1.06);
+    filter: drop-shadow(0 0 14px rgba(251, 191, 36, 0.92));
   }
 }
 
@@ -94,92 +85,125 @@
 }
 
 .animate-heartbeat {
-  animation: heartbeat-lubdub 1.35s cubic-bezier(0.22, 1, 0.36, 1) infinite;
-  transform-origin: center;
-}
-
-.animate-heartbeat-ring {
-  animation: heartbeat-ring 1.35s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+  animation: flame-pulse 2.4s ease-in-out infinite;
   transform-origin: center;
 }
 
 .animate-ecg-line {
   stroke-dasharray: 220;
-  animation: ecg-sweep 2.5s linear infinite;
+  animation: ecg-sweep 3s linear infinite;
 }
 
 .brand-gradient-text {
-  background: linear-gradient(110deg, #ffffff 0%, #e2e8f0 30%, #cbd5e1 54%, #ff3358 78%, #ffffff 100%);
+  background: linear-gradient(110deg, #ffffff 0%, #bae6fd 32%, #fde68a 58%, #fb923c 82%, #ffffff 100%);
   background-size: 220% auto;
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
-  animation: brand-shimmer 5.5s ease-in-out infinite;
+  filter: drop-shadow(0 1px 6px rgba(2, 6, 18, 0.85));
+  animation: brand-shimmer 6s ease-in-out infinite;
 }
 
-/* Obsidian-Violet Architectural Panel Surfaces */
+/* Signature Readable Text & Icon Halo over Crystal Glass */
+.crystal-text-shadow {
+  text-shadow:
+    0 1px 1px rgba(0, 0, 0, 1),
+    0 0 4px rgba(0, 0, 0, 0.98),
+    0 0 10px rgba(2, 6, 18, 0.95);
+}
+
+/* Razor-Clear Crystal Glass Surfaces (Zero Matte Blur, High Contrast) */
 .neon-panel-surface {
   position: relative;
-  background: linear-gradient(168deg, rgba(22, 12, 42, 0.88) 0%, rgba(11, 6, 22, 0.96) 100%);
-  border: 1px solid rgba(148, 163, 184, 0.22);
+  background: linear-gradient(155deg, rgba(3, 6, 18, 0.08) 0%, rgba(2, 5, 14, 0.12) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.52);
   box-shadow:
-    inset 0 1px 0 rgba(233, 213, 255, 0.08),
-    0 12px 32px -18px rgba(0, 0, 0, 0.72);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
+    inset 0 1px 0 rgba(255, 255, 255, 0.65),
+    inset 0 -1px 0 rgba(245, 158, 11, 0.35),
+    0 16px 36px -10px rgba(0, 0, 0, 0.25);
+  backdrop-filter: blur(1px);
+  -webkit-backdrop-filter: blur(1px);
+  text-shadow:
+    0 1px 1px rgba(0, 0, 0, 1),
+    0 0 4px rgba(0, 0, 0, 0.98),
+    0 0 10px rgba(0, 0, 0, 0.94);
+}
+
+.neon-panel-surface svg {
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.9));
 }
 
 .neon-panel-hero {
   position: relative;
   background:
-    radial-gradient(circle at 92% 12%, rgba(255, 35, 75, 0.12), transparent 42%),
-    radial-gradient(circle at 12% 90%, rgba(100, 116, 139, 0.18), transparent 48%),
-    linear-gradient(165deg, rgba(26, 13, 49, 0.94) 0%, rgba(11, 6, 23, 0.98) 100%);
-  border: 1px solid rgba(203, 213, 225, 0.28);
+    radial-gradient(circle at 92% 14%, rgba(249, 115, 22, 0.08), transparent 44%),
+    radial-gradient(circle at 10% 88%, rgba(14, 165, 233, 0.08), transparent 48%),
+    linear-gradient(155deg, rgba(4, 8, 22, 0.1) 0%, rgba(2, 5, 15, 0.14) 100%);
+  border: 1px solid rgba(251, 191, 36, 0.82);
   box-shadow:
-    inset 0 1px 0 rgba(245, 243, 255, 0.11),
-    0 20px 48px -20px rgba(100, 116, 139, 0.42);
+    inset 0 1px 0 rgba(255, 255, 255, 0.7),
+    0 16px 38px -12px rgba(249, 115, 22, 0.2);
+  backdrop-filter: blur(1px);
+  -webkit-backdrop-filter: blur(1px);
+  text-shadow:
+    0 1px 1px rgba(0, 0, 0, 1),
+    0 0 4px rgba(0, 0, 0, 0.98),
+    0 0 10px rgba(0, 0, 0, 0.94);
+}
+
+.neon-panel-surface svg,
+.neon-panel-hero svg {
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.92));
+}
+
+.neon-panel-surface input,
+.neon-panel-surface select,
+.neon-panel-surface textarea,
+.neon-panel-hero input,
+.neon-panel-hero select,
+.neon-panel-hero textarea {
+  color: #ffffff;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.98);
+}
+
+/* Ensure all text inside crystal panels has strong readable contrast and halo */
+.neon-panel-surface p,
+.neon-panel-surface span,
+.neon-panel-surface div,
+.neon-panel-hero p,
+.neon-panel-hero span,
+.neon-panel-hero div {
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.96), 0 0 6px rgba(0, 0, 0, 0.9);
 }
 
 .neon-panel-glow {
   box-shadow:
-    inset 0 1px 0 rgba(233, 213, 255, 0.12),
-    0 0 0 1px rgba(148, 163, 184, 0.25),
-    0 24px 56px -18px rgba(100, 116, 139, 0.48),
-    0 12px 32px -16px rgba(255, 35, 75, 0.22);
+    inset 0 1px 0 rgba(255, 255, 255, 0.56),
+    0 0 0 1px rgba(251, 191, 36, 0.62),
+    0 16px 38px -12px rgba(249, 115, 22, 0.38),
+    0 8px 24px -10px rgba(14, 165, 233, 0.28);
 }
 
 @media (prefers-reduced-motion: reduce) {
   .animate-heartbeat,
-  .animate-heartbeat-ring,
   .animate-ecg-line,
   .brand-gradient-text {
     animation: none !important;
   }
 }
 
-/* Custom sleek dark-purple scrollbars */
+/* Custom sleek amber-sapphire scrollbars */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
 }
 ::-webkit-scrollbar-track {
-  background: #07090d;
+  background: #03050c;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(148, 163, 184, 0.32);
+  background: rgba(245, 158, 11, 0.34);
   border-radius: 999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 35, 75, 0.52);
+  background: rgba(56, 189, 248, 0.55);
 }
-
-
-/* POMP NET MOHAMMAD — original obsidian / steel / crimson visual system */
-:root { color-scheme: dark; }
-body { background-color: #07090d !important; color: #eef1f5; }
-.cyber-grid-bg { background-image: linear-gradient(to right, rgba(148,163,184,.035) 1px, transparent 1px), linear-gradient(to bottom, rgba(148,163,184,.035) 1px, transparent 1px); }
-.neon-panel-surface { background: linear-gradient(165deg, rgba(25,29,36,.94), rgba(11,14,19,.98)); border-color: rgba(148,163,184,.16); box-shadow: inset 0 1px 0 rgba(255,255,255,.055), 0 16px 38px -22px rgba(0,0,0,.9); }
-.neon-panel-hero { background: radial-gradient(circle at 92% 12%, rgba(255,35,75,.12), transparent 42%), linear-gradient(155deg, rgba(28,32,40,.98), rgba(10,13,18,.99)); border-color: rgba(255,255,255,.13); box-shadow: inset 0 1px 0 rgba(255,255,255,.08), 0 20px 48px -20px rgba(0,0,0,.75); }
-.neon-panel-glow { box-shadow: inset 0 1px 0 rgba(255,255,255,.08), 0 0 0 1px rgba(148,163,184,.14), 0 24px 56px -18px rgba(0,0,0,.8), 0 12px 32px -16px rgba(255,35,75,.15); }
-.brand-gradient-text { background: linear-gradient(110deg,#fff 0%,#e2e8f0 45%,#ff647e 78%,#fff 100%); background-size:220% auto; -webkit-background-clip:text; background-clip:text; color:transparent; }

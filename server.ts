@@ -7,6 +7,7 @@ import path from 'node:path';
 import dotenv from 'dotenv';
 import express from 'express';
 import type {Request, Response, NextFunction} from 'express';
+import QRCode from 'qrcode';
 import {WebSocketServer, WebSocket} from 'ws';
 import {
   buildSingleWorkerBundle,
@@ -34,6 +35,22 @@ const DB_PATH = path.join(DATA_DIR, 'panel-db.json');
 const SESSION_SECRET = process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex');
 const SERVER_START_TIME = Date.now();
 let runtimeTelegramBotToken = (process.env.TELEGRAM_BOT_TOKEN || '').trim();
+
+const AI_ROUTING_DOMAINS = [
+  'openai.com',
+  'chatgpt.com',
+  'oaistatic.com',
+  'oaiusercontent.com',
+  'anthropic.com',
+  'claude.ai',
+  'gemini.google.com',
+  'generativelanguage.googleapis.com',
+  'aistudio.google.com',
+  'perplexity.ai',
+  'copilot.microsoft.com',
+  'x.ai',
+  'grok.com',
+];
 
 interface StoredAdmin {
   username: string;
@@ -112,7 +129,7 @@ function sanitizePanelPath(raw?: string): string {
 }
 
 function createInitialDatabase(): PanelDatabase {
-  const defaultCreds = hashPassword('admin');
+  const defaultCreds = hashPassword('ADMIN_tanel9990');
   const now = Date.now();
   const dayMs = 24 * 60 * 60 * 1000;
   const hostFromEnv = sanitizeServerHost(process.env.SERVER_HOST);
@@ -121,7 +138,7 @@ function createInitialDatabase(): PanelDatabase {
 
   return {
     admin: {
-      username: 'admin',
+      username: 'ADMIN_tanel9990',
       salt: defaultCreds.salt,
       passwordHash: defaultCreds.hash,
       isDefault: true,
@@ -141,6 +158,8 @@ function createInitialDatabase(): PanelDatabase {
       muxEnabled: false,
       muxConcurrency: 8,
       defaultFingerprint: 'chrome',
+      defaultAlpn: 'h2,http/1.1',
+      tlsMask: 'modern',
       fragment: {
         enabled: true,
         packets: 'tlshello',
@@ -151,6 +170,7 @@ function createInitialDatabase(): PanelDatabase {
         remoteDns: 'https://1.1.1.1/dns-query',
         bypassIran: true,
         blockAds: true,
+        aiRouting: true,
         warpEnabled: false,
         warpLicenseKey: '',
       },
@@ -167,7 +187,7 @@ function createInitialDatabase(): PanelDatabase {
         trialDays: 7,
       },
       githubMirror: {
-        repo: 'uxurx7rh7e7xr73uue73e8/pompnet-subs',
+        repo: 'PompNetMohammadOfficial/pompnet-subs',
         branch: 'main',
         lastSyncedAt: null,
       },
@@ -184,7 +204,7 @@ function createInitialDatabase(): PanelDatabase {
       telegramChannel: '@pompnet',
       telegramGroup: '@pompnett',
       telegramSupport: '@NovaTunneli',
-      githubUrl: 'https://github.com/uxurx7rh7e7xr73uue73e8/Pomp-Net-Mohammad-Nexus-Cloudflare',
+      githubUrl: 'https://github.com/PompNetMohammadOfficial/Pomp-Net-Mohammad-Nexus-Cloudflare',
       xrayVersion: '1.8.24',
       xrayRunning: true,
     },
@@ -261,7 +281,7 @@ function createInitialDatabase(): PanelDatabase {
     nodes: [
       {
         id: 'node_cf_edge_443',
-        name: 'PompNet-CF-Turbo-443',
+        name: '🔥 Pomp Net Mohammad · ⚡ Turbo Edge 443',
         address: '104.16.132.229',
         port: 443,
         tls: true,
@@ -277,7 +297,7 @@ function createInitialDatabase(): PanelDatabase {
       },
       {
         id: 'node_cf_clean_2053',
-        name: 'PompNet-CF-Clean-2053',
+        name: '🌊 Pomp Net Mohammad · ⚡ Clean Edge 2053',
         address: '104.17.24.18',
         port: 2053,
         tls: true,
@@ -293,7 +313,7 @@ function createInitialDatabase(): PanelDatabase {
       },
       {
         id: 'node_cf_trojan_8443',
-        name: 'PompNet-Trojan-Edge-8443',
+        name: '🛡️ Pomp Net Mohammad · 💎 Trojan 8443',
         address: '172.64.155.12',
         port: 8443,
         tls: true,
@@ -309,7 +329,7 @@ function createInitialDatabase(): PanelDatabase {
       },
       {
         id: 'node_worker_origin',
-        name: 'PompNet-Worker-Domain',
+        name: '🚀 Pomp Net Mohammad · 🌐 Worker Direct',
         address: hostFromEnv,
         port: 443,
         tls: true,
@@ -414,16 +434,63 @@ function appendLog(type: ActivityLogEntry['type'], message: string): void {
   }
 }
 
-function signToken(username: string): string {
+function signToken(username: string, ttlMs = 30 * 24 * 60 * 60 * 1000): string {
   const payload = Buffer.from(
     JSON.stringify({
       sub: username,
       iat: Date.now(),
-      exp: Date.now() + 24 * 60 * 60 * 1000,
+      exp: Date.now() + ttlMs,
     }),
   ).toString('base64url');
   const sig = crypto.createHmac('sha256', SESSION_SECRET).update(payload).digest('base64url');
   return `${payload}.${sig}`;
+}
+
+function isRequestHttps(req: Request): boolean {
+  const fwd = String(req.headers['x-forwarded-proto'] || '').toLowerCase();
+  return req.secure || fwd.includes('https');
+}
+
+function readCookieNode(req: Request, name: string): string {
+  const raw = req.headers.cookie || '';
+  for (const part of raw.split(';')) {
+    const idx = part.indexOf('=');
+    if (idx === -1) continue;
+    if (part.slice(0, idx).trim() === name) {
+      return decodeURIComponent(part.slice(idx + 1).trim());
+    }
+  }
+  return '';
+}
+
+function makeSessionCookieHeader(token: string, isHttps: boolean, remember = true): string {
+  const parts = [
+    `pompnet_session=${encodeURIComponent(token)}`,
+    'Path=/',
+    'HttpOnly',
+    isHttps ? 'SameSite=None' : 'SameSite=Lax',
+  ];
+  if (remember) parts.push('Max-Age=2592000');
+  if (isHttps) {
+    parts.push('Secure');
+    parts.push('Partitioned');
+  }
+  return parts.join('; ');
+}
+
+function makeClearCookieHeader(isHttps: boolean): string {
+  const parts = [
+    'pompnet_session=',
+    'Path=/',
+    'HttpOnly',
+    isHttps ? 'SameSite=None' : 'SameSite=Lax',
+    'Max-Age=0',
+  ];
+  if (isHttps) {
+    parts.push('Secure');
+    parts.push('Partitioned');
+  }
+  return parts.join('; ');
 }
 
 function verifyToken(token: string): {sub: string; exp: number} | null {
@@ -471,6 +538,12 @@ function isClientActive(client: VpnClient): {active: boolean; reason: string} {
   return {active: true, reason: 'active'};
 }
 
+function formatConfigRemark(nodeName: string, protoLabel: string, clientName: string): string {
+  const normalized = nodeName.toLowerCase();
+  const base = normalized.includes('pomp net') ? nodeName : `💎 Pomp Net Mohammad ⚡ ${nodeName}`;
+  return `${base} [${protoLabel}] · ${clientName}`;
+}
+
 function buildClientUris(client: VpnClient, nodes: ProxyNode[], defaultHost: string): string[] {
   const uris: string[] = [];
   const allowVless = db.settings.enableVless && client.protocol !== 'trojan';
@@ -489,7 +562,8 @@ function buildClientUris(client: VpnClient, nodes: ProxyNode[], defaultHost: str
     if (node.tls) {
       params.set('sni', node.sni || defaultHost);
       params.set('fp', node.fingerprint || db.settings.defaultFingerprint || 'chrome');
-      if (node.alpn) params.set('alpn', node.alpn);
+      const effectiveAlpn = node.alpn || db.settings.defaultAlpn || 'h2,http/1.1';
+      if (effectiveAlpn) params.set('alpn', effectiveAlpn);
     }
 
     if (node.transport === 'ws' || node.transport === 'xhttp') {
@@ -509,10 +583,10 @@ function buildClientUris(client: VpnClient, nodes: ProxyNode[], defaultHost: str
     }
 
     if (nodeProto === 'vless' && allowVless) {
-      const remark = encodeURIComponent(`${node.name} [VLESS] · ${client.name}`);
+      const remark = encodeURIComponent(formatConfigRemark(node.name, '⚡ VLESS', client.name));
       uris.push(`vless://${client.uuid}@${node.address}:${node.port}?${params.toString()}#${remark}`);
     } else if (nodeProto === 'trojan' && allowTrojan) {
-      const remark = encodeURIComponent(`${node.name} [Trojan] · ${client.name}`);
+      const remark = encodeURIComponent(formatConfigRemark(node.name, '🛡️ Trojan', client.name));
       uris.push(
         `trojan://${encodeURIComponent(client.uuid)}@${node.address}:${node.port}?${params.toString()}#${remark}`,
       );
@@ -528,9 +602,20 @@ function buildClashYaml(client: VpnClient, nodes: ProxyNode[], defaultHost: stri
 
   const proxies = nodes.map((node) => {
     const nodeProto = node.protocol || 'vless';
-    const safeName = `${node.name}-${nodeProto}-${client.name}`.replace(/[^a-zA-Z0-9._-]/g, '_');
+    const protoLabel = nodeProto === 'trojan' ? '🛡️ Trojan' : '⚡ VLESS';
+    const safeName = formatConfigRemark(node.name, protoLabel, client.name).replace(/"/g, "'");
     const host = node.host || defaultHost;
     const sni = node.sni || defaultHost;
+    const alpnLines = node.tls
+      ? [
+          `    alpn:`,
+          ...(node.alpn || db.settings.defaultAlpn || 'h2,http/1.1')
+            .split(',')
+            .map((a) => a.trim())
+            .filter(Boolean)
+            .map((a) => `      - ${a}`),
+        ]
+      : [];
     const lines = [
       `  - name: "${safeName}"`,
       `    type: ${nodeProto}`,
@@ -540,9 +625,10 @@ function buildClashYaml(client: VpnClient, nodes: ProxyNode[], defaultHost: stri
       `    udp: true`,
       `    tls: ${node.tls}`,
       nodeProto === 'trojan' ? `    sni: ${sni}` : `    servername: ${sni}`,
-      `    client-fingerprint: ${node.fingerprint || 'chrome'}`,
+      `    client-fingerprint: ${node.fingerprint || db.settings.defaultFingerprint || 'chrome'}`,
+      ...alpnLines,
       `    network: ${node.transport === 'xhttp' ? 'ws' : node.transport}`,
-      ...(useChain ? [`    dialer-proxy: "PompNet-Relay"`] : []),
+      ...(useChain ? [`    dialer-proxy: "💎 Pomp Net Relay"`] : []),
     ];
     if (node.transport === 'ws' || node.transport === 'xhttp') {
       lines.push(`    ws-opts:`);
@@ -562,7 +648,7 @@ function buildClashYaml(client: VpnClient, nodes: ProxyNode[], defaultHost: stri
 
   const relayBlock = useChain && chain
     ? [
-        `  - name: "PompNet-Relay"`,
+        `  - name: "💎 Pomp Net Relay"`,
         `    type: ${chain.type}`,
         `    server: ${chain.server.trim()}`,
         `    port: ${chain.port}`,
@@ -577,11 +663,16 @@ function buildClashYaml(client: VpnClient, nodes: ProxyNode[], defaultHost: stri
   if (db.settings.routing.blockAds) {
     rules.push(`  - GEOSITE,category-ads-all,REJECT`);
   }
+  if (db.settings.routing.aiRouting !== false) {
+    for (const d of AI_ROUTING_DOMAINS) {
+      rules.push(`  - DOMAIN-SUFFIX,${d},💎 Pomp Net Auto ⚡`);
+    }
+  }
   if (db.settings.routing.bypassIran) {
     rules.push(`  - GEOSITE,ir,DIRECT`);
     rules.push(`  - GEOIP,IR,DIRECT,no-resolve`);
   }
-  rules.push(`  - MATCH,PompNet-Select`);
+  rules.push(`  - MATCH,🔥 Pomp Net Mohammad`);
 
   return [
     `# ${db.settings.brandName} — Universal Clash Meta Config (VLESS + Trojan)`,
@@ -598,16 +689,16 @@ function buildClashYaml(client: VpnClient, nodes: ProxyNode[], defaultHost: stri
     ...(relayBlock ? [relayBlock] : []),
     proxies.map((p) => p.yaml).join('\n'),
     `proxy-groups:`,
-    `  - name: "PompNet-Auto"`,
+    `  - name: "💎 Pomp Net Auto ⚡"`,
     `    type: url-test`,
     `    url: "https://www.gstatic.com/generate_204"`,
     `    interval: 300`,
     `    proxies:`,
     namesList,
-    `  - name: "PompNet-Select"`,
+    `  - name: "🔥 Pomp Net Mohammad"`,
     `    type: select`,
     `    proxies:`,
-    `      - "PompNet-Auto"`,
+    `      - "💎 Pomp Net Auto ⚡"`,
     namesList,
     `rules:`,
     ...rules,
@@ -622,17 +713,22 @@ function buildSingBoxJson(client: VpnClient, nodes: ProxyNode[], defaultHost: st
     const nodeProto = node.protocol || 'vless';
     const out: Record<string, unknown> = {
       type: nodeProto,
-      tag: `${node.name} [${nodeProto.toUpperCase()}] · ${client.name}`,
+      tag: formatConfigRemark(node.name, nodeProto.toUpperCase(), client.name),
       server: node.address,
       server_port: node.port,
       ...(nodeProto === 'trojan' ? {password: client.uuid} : {uuid: client.uuid}),
       ...(useChain ? {detour: 'chain-relay'} : {}),
     };
     if (node.tls) {
+      const alpnList = (node.alpn || db.settings.defaultAlpn || 'h2,http/1.1')
+        .split(',')
+        .map((a) => a.trim())
+        .filter(Boolean);
       out.tls = {
         enabled: true,
         server_name: node.sni || defaultHost,
-        utls: {enabled: true, fingerprint: node.fingerprint || 'chrome'},
+        alpn: alpnList,
+        utls: {enabled: true, fingerprint: node.fingerprint || db.settings.defaultFingerprint || 'chrome'},
       };
     }
     if (node.transport === 'ws' || node.transport === 'xhttp') {
@@ -682,6 +778,9 @@ function buildSingBoxJson(client: VpnClient, nodes: ProxyNode[], defaultHost: st
   if (db.settings.routing.blockAds) {
     routeRules.push({geosite: 'category-ads-all', outbound: 'block'});
   }
+  if (db.settings.routing.aiRouting !== false) {
+    routeRules.push({domain_suffix: AI_ROUTING_DOMAINS, outbound: '💎 Pomp Net Mohammad'});
+  }
   if (db.settings.routing.bypassIran) {
     routeRules.push({geosite: 'ir', outbound: 'direct'});
     routeRules.push({geoip: 'ir', outbound: 'direct'});
@@ -694,7 +793,7 @@ function buildSingBoxJson(client: VpnClient, nodes: ProxyNode[], defaultHost: st
       outbounds: [
         {
           type: 'selector',
-          tag: 'PompNet-Mohammad',
+          tag: '💎 Pomp Net Mohammad',
           outbounds: outbounds.map((o) => o.tag),
         },
         ...outbounds,
@@ -703,6 +802,138 @@ function buildSingBoxJson(client: VpnClient, nodes: ProxyNode[], defaultHost: st
         {type: 'block', tag: 'block'},
       ],
       route: {rules: routeRules},
+    },
+    null,
+    2,
+  );
+}
+
+function resolveCipherSuiteMask(mask?: string): string | undefined {
+  if (mask === 'tls13') {
+    return 'TLS_AES_128_GCM_SHA256:TLS_CHACHA20_POLY1305_SHA256:TLS_AES_256_GCM_SHA384';
+  }
+  if (mask === 'chrome') {
+    return 'TLS_AES_128_GCM_SHA256:TLS_AES_256_GCM_SHA384:TLS_CHACHA20_POLY1305_SHA256:TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256:TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256';
+  }
+  if (mask === 'firefox') {
+    return 'TLS_AES_128_GCM_SHA256:TLS_CHACHA20_POLY1305_SHA256:TLS_AES_256_GCM_SHA384:TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256';
+  }
+  return undefined;
+}
+
+function buildVjsonConfig(client: VpnClient, nodes: ProxyNode[], defaultHost: string): string {
+  const earlyDataSuffix = db.settings.wsEarlyData !== false ? '?ed=2560' : '';
+  const cipherSuites = resolveCipherSuiteMask(db.settings.tlsMask);
+
+  const proxyOutbounds = nodes.map((node, idx) => {
+    const nodeProto = node.protocol || 'vless';
+    const tag = idx === 0 ? 'proxy' : `proxy-${idx + 1}`;
+    const sni = node.sni || defaultHost;
+    const host = node.host || defaultHost;
+    const basePath = node.path || db.settings.wsPath;
+    const wsPath = earlyDataSuffix && !basePath.includes('ed=') ? `${basePath}${earlyDataSuffix}` : basePath;
+    const alpnList = (node.alpn || db.settings.defaultAlpn || 'h2,http/1.1')
+      .split(',')
+      .map((a) => a.trim())
+      .filter(Boolean);
+
+    const streamSettings: Record<string, unknown> = {
+      network: node.transport === 'xhttp' ? 'ws' : node.transport,
+      security: node.tls ? 'tls' : 'none',
+    };
+    if (node.tls) {
+      streamSettings.tlsSettings = {
+        serverName: sni,
+        fingerprint: node.fingerprint || db.settings.defaultFingerprint || 'chrome',
+        alpn: alpnList,
+        ...(cipherSuites ? {cipherSuites} : {}),
+      };
+    }
+    if (node.transport === 'ws' || node.transport === 'xhttp') {
+      streamSettings.wsSettings = {
+        path: wsPath,
+        headers: {Host: host},
+      };
+    } else if (node.transport === 'grpc') {
+      streamSettings.grpcSettings = {
+        serviceName: (node.path || 'pompnet-grpc').replace(/^\//, ''),
+      };
+    }
+    if (db.settings.fragment.enabled) {
+      streamSettings.sockopt = {
+        dialerProxy: 'fragment',
+        tcpKeepAliveIdle: 100,
+      };
+    }
+
+    return {
+      tag,
+      protocol: nodeProto,
+      settings:
+        nodeProto === 'trojan'
+          ? {servers: [{address: node.address, port: node.port, password: client.uuid}]}
+          : {
+              vnext: [
+                {
+                  address: node.address,
+                  port: node.port,
+                  users: [{id: client.uuid, encryption: 'none'}],
+                },
+              ],
+            },
+      streamSettings,
+      mux: {
+        enabled: Boolean(db.settings.muxEnabled),
+        concurrency: db.settings.muxEnabled ? db.settings.muxConcurrency || 8 : -1,
+      },
+    };
+  });
+
+  const outbounds: Array<Record<string, unknown>> = [...proxyOutbounds];
+  if (db.settings.fragment.enabled) {
+    outbounds.push({
+      tag: 'fragment',
+      protocol: 'freedom',
+      settings: {
+        domainStrategy: 'AsIs',
+        fragment: {
+          packets: db.settings.fragment.packets || 'tlshello',
+          length: db.settings.fragment.length || '100-200',
+          interval: db.settings.fragment.interval || '10-20',
+        },
+      },
+    });
+  }
+  outbounds.push({tag: 'direct', protocol: 'freedom'});
+  outbounds.push({tag: 'block', protocol: 'blackhole'});
+
+  const rules: Array<Record<string, unknown>> = [];
+  if (db.settings.routing.blockAds) {
+    rules.push({type: 'field', domain: ['geosite:category-ads-all'], outboundTag: 'block'});
+  }
+  if (db.settings.routing.aiRouting !== false && proxyOutbounds.length > 0) {
+    rules.push({
+      type: 'field',
+      domain: AI_ROUTING_DOMAINS.map((d) => `domain:${d}`),
+      outboundTag: 'proxy',
+    });
+  }
+  if (db.settings.routing.bypassIran) {
+    rules.push({type: 'field', domain: ['geosite:ir'], outboundTag: 'direct'});
+    rules.push({type: 'field', ip: ['geoip:ir', 'geoip:private'], outboundTag: 'direct'});
+  }
+
+  return JSON.stringify(
+    {
+      remarks: `🔥 ${db.settings.brandName} · ${client.name} (Xray vJSON)`,
+      log: {loglevel: 'warning'},
+      dns: {servers: [db.settings.routing.remoteDns || 'https://1.1.1.1/dns-query', 'localhost']},
+      inbounds: [
+        {tag: 'socks-in', port: 10808, listen: '127.0.0.1', protocol: 'socks', settings: {udp: true}},
+        {tag: 'http-in', port: 10809, listen: '127.0.0.1', protocol: 'http'},
+      ],
+      outbounds,
+      routing: {domainStrategy: 'IPIfNonMatch', rules},
     },
     null,
     2,
@@ -751,12 +982,18 @@ function renderClientSubscriptionHtml(
   client: VpnClient,
   uris: string[],
   baseSubUrl: string,
+  qrDataUrl = '',
 ): string {
   const status = isClientActive(client);
   const usedLabel = formatBytes(client.usedBytes);
-  const quotaLabel = client.quotaBytes > 0 ? formatBytes(client.quotaBytes) : 'نامحدود / Unlimited';
+  const remainingBytes = client.quotaBytes > 0 ? Math.max(0, client.quotaBytes - client.usedBytes) : 0;
+  const quotaLabel = client.quotaBytes > 0 ? formatBytes(client.quotaBytes) : 'Unlimited';
+  const remainingLabel = client.quotaBytes > 0 ? formatBytes(remainingBytes) : 'Unlimited';
   const pct =
     client.quotaBytes > 0 ? Math.min(100, Math.round((client.usedBytes / client.quotaBytes) * 100)) : 12;
+  const daysLeft = client.expiresAt
+    ? Math.max(0, Math.ceil((new Date(client.expiresAt).getTime() - Date.now()) / 86400000))
+    : null;
   const expiryLabel = client.expiresAt
     ? new Date(client.expiresAt).toLocaleDateString('en-US', {
         year: 'numeric',
@@ -774,13 +1011,31 @@ function renderClientSubscriptionHtml(
   const safeGroupHandle = escapeHtml(db.settings.telegramGroup.replace(/^@/, ''));
   const safeSupportHandle = escapeHtml(db.settings.telegramSupport.replace(/^@/, ''));
   const safeBaseUrl = escapeHtml(baseSubUrl);
+  const encodedSubUrl = encodeURIComponent(baseSubUrl);
+  const v2rayNgDeepLink = `v2rayng://install-sub?url=${encodedSubUrl}&name=${encodeURIComponent(`${db.settings.brandName} · ${client.name}`)}`;
+  const hiddifyDeepLink = `hiddify://import/${encodedSubUrl}#${encodeURIComponent(client.name)}`;
+  const allConfigsEncoded = escapeHtml(uris.join('\n'));
 
   const nodeBlocks = uris
     .map((uri, i) => {
       const safeUri = escapeHtml(uri);
+      const proto = uri.startsWith('trojan://') ? 'TROJAN' : 'VLESS';
+      const hashIdx = uri.indexOf('#');
+      let remark = `Edge Node #${i + 1}`;
+      if (hashIdx >= 0) {
+        try {
+          remark = decodeURIComponent(uri.slice(hashIdx + 1));
+        } catch {
+          remark = uri.slice(hashIdx + 1);
+        }
+      }
       return `<div class="node-row">
         <span class="node-index">#${i + 1}</span>
-        <code class="node-uri">${safeUri}</code>
+        <span class="proto-tag ${proto === 'TROJAN' ? 'proto-trojan' : 'proto-vless'}">${proto}</span>
+        <div class="node-meta">
+          <div class="node-name">${escapeHtml(remark)}</div>
+          <code class="node-uri">${safeUri}</code>
+        </div>
         <button class="copy-btn" data-uri="${safeUri}" onclick="copyUri(this)">Copy</button>
       </div>`;
     })
@@ -796,73 +1051,206 @@ function renderClientSubscriptionHtml(
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
       font-family: system-ui, -apple-system, sans-serif;
-      background: radial-gradient(circle at top right, rgba(168, 85, 247, 0.22), transparent 45%), #080510;
-      color: #f3effc; min-height: 100vh; padding: 32px 16px;
+      background: #03050c;
+      color: #f8fafc; min-height: 100vh; padding: 14px 12px; position: relative; overflow-x: hidden;
+      text-shadow: 0 1px 1px rgba(0, 0, 0, 1), 0 0 4px rgba(0, 0, 0, 0.98), 0 0 10px rgba(0, 0, 0, 0.92);
     }
-    .container { max-width: 780px; margin: 0 auto; }
+    .bg-stage { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
+    .bg-art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; object-position: center; }
+    #fwCanvas { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; mix-blend-mode: screen; opacity: 0.78; }
+    .container { max-width: 720px; margin: 0 auto; position: relative; z-index: 1; }
     .card {
-      background: #120b22; border: 1px solid rgba(168, 85, 247, 0.28);
-      border-radius: 16px; padding: 28px; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
+      background: linear-gradient(155deg, rgba(3, 6, 18, 0.36) 0%, rgba(2, 5, 14, 0.46) 100%);
+      backdrop-filter: none;
+      -webkit-backdrop-filter: none;
+      border: 1px solid rgba(255, 255, 255, 0.42);
+      border-radius: 16px; padding: 16px 18px;
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.52), 0 0 24px rgba(245, 158, 11, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.52);
     }
-    .header { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; margin-bottom: 24px; }
-    .brand { display: flex; align-items: center; gap: 12px; }
-    .heart { width: 28px; height: 28px; color: #ff2a4b; animation: beat 1.25s infinite ease-in-out; }
-    @keyframes beat { 0%, 100% { transform: scale(1); } 18% { transform: scale(1.22); } 36% { transform: scale(1); } 54% { transform: scale(1.14); } }
-    h1 { font-size: 22px; font-weight: 700; }
-    .sub-meta { font-size: 13px; color: #a799c9; margin-top: 4px; }
-    .status { font-size: 13px; font-weight: 600; color: ${status.active ? '#4ade80' : '#f87171'}; }
-    .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 14px; margin-bottom: 22px; }
-    .stat { background: #19112d; border: 1px solid rgba(168, 85, 247, 0.16); border-radius: 12px; padding: 14px; }
-    .stat-label { font-size: 12px; color: #9c8ec0; margin-bottom: 6px; }
-    .stat-value { font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; }
-    .bar-bg { height: 8px; background: #1e1538; border-radius: 999px; overflow: hidden; margin-bottom: 24px; }
-    .bar-fill { height: 100%; width: ${pct}%; background: linear-gradient(90deg, #9333ea, #c084fc, #ff2a4b); }
-    .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 24px; }
-    .btn { padding: 10px 16px; border-radius: 10px; border: 1px solid rgba(168, 85, 247, 0.35); background: #1d1336; color: #f3effc; text-decoration: none; font-size: 13px; font-weight: 600; cursor: pointer; }
-    .btn-primary { background: #9333ea; border-color: #a855f7; color: #fff; }
-    .nodes { display: flex; flex-direction: column; gap: 10px; }
-    .node-row { display: flex; align-items: center; gap: 12px; background: #0d0818; border: 1px solid rgba(168, 85, 247, 0.18); border-radius: 10px; padding: 10px 12px; }
-    .node-index { font-size: 12px; color: #c084fc; font-weight: 600; }
-    .node-uri { flex: 1; font-size: 12px; color: #c7bce2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .copy-btn { background: rgba(168, 85, 247, 0.18); border: 1px solid rgba(168, 85, 247, 0.35); color: #e9d5ff; padding: 6px 12px; border-radius: 8px; font-size: 12px; font-weight: 600; cursor: pointer; }
-    .footer { margin-top: 22px; padding-top: 16px; border-top: 1px solid rgba(168, 85, 247, 0.16); font-size: 13px; color: #a799c9; display: flex; flex-wrap: wrap; gap: 16px; }
-    .footer a { color: #d8b4fe; text-decoration: none; }
+    .card svg { filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.9)); }
+    .top-ribbon {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+      padding-bottom: 10px; margin-bottom: 12px; border-bottom: 1px solid rgba(255, 255, 255, 0.28);
+    }
+    .ribbon-text {
+      font-size: 10px; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase;
+      background: linear-gradient(90deg, #ffffff 0%, #bae6fd 40%, #fde68a 75%, #fb923c 100%);
+      -webkit-background-clip: text; color: transparent;
+    }
+    .header { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+    .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .shield { width: 34px; height: 34px; flex-shrink: 0; filter: drop-shadow(0 0 10px rgba(249, 115, 22, 0.6)); }
+    h1 {
+      font-size: 16px; font-weight: 800; letter-spacing: 0.05em;
+      background: linear-gradient(90deg, #ffffff 0%, #bae6fd 38%, #fde68a 70%, #fb923c 100%);
+      -webkit-background-clip: text; color: transparent;
+    }
+    .sub-meta { font-size: 11px; color: #e0f2fe; margin-top: 2px; font-weight: 600; }
+    .status {
+      font-size: 11px; font-weight: 700; padding: 4px 10px; border-radius: 8px; white-space: nowrap;
+      background: ${status.active ? 'rgba(6, 78, 59, 0.45)' : 'rgba(127, 29, 29, 0.48)'};
+      border: 1px solid ${status.active ? 'rgba(52, 211, 153, 0.72)' : 'rgba(248, 113, 113, 0.72)'};
+      color: ${status.active ? '#6ee7b7' : '#fca5a5'};
+    }
+    .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 9px; margin-bottom: 12px; }
+    .stat {
+      background: rgba(3, 6, 18, 0.42); border: 1px solid rgba(255, 255, 255, 0.38);
+      backdrop-filter: none;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.36);
+      border-radius: 11px; padding: 9px 11px;
+    }
+    .stat-label { font-size: 10px; color: #fde68a; margin-bottom: 3px; font-weight: 700; }
+    .stat-value { font-size: 13.5px; font-weight: 800; color: #ffffff; font-variant-numeric: tabular-nums; }
+    .stat-sub { font-size: 10px; color: #e0f2fe; margin-top: 2px; font-variant-numeric: tabular-nums; }
+    .bar-bg { height: 7px; background: rgba(3, 6, 18, 0.48); border: 1px solid rgba(255,255,255,0.34); border-radius: 999px; overflow: hidden; margin-bottom: 14px; }
+    .bar-fill { height: 100%; width: ${pct}%; background: linear-gradient(90deg, #38bdf8, #fbbf24, #f97316); box-shadow: 0 0 12px rgba(249, 115, 22, 0.65); }
+    .section-title { font-size: 10.5px; font-weight: 800; color: #fde68a; text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 7px; }
+    .actions { display: flex; flex-wrap: wrap; gap: 7px; margin-bottom: 14px; }
+    .btn {
+      padding: 6px 10px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.4);
+      background: rgba(3, 6, 18, 0.42); color: #f8fafc; text-decoration: none;
+      backdrop-filter: none;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.34);
+      font-size: 11px; font-weight: 700; cursor: pointer; transition: all 0.15s ease; white-space: nowrap;
+    }
+    .btn:hover { border-color: rgba(245, 158, 11, 0.9); background: rgba(245, 158, 11, 0.32); color: #ffffff; }
+    .btn-primary {
+      background: linear-gradient(90deg, #f59e0b, #ea580c);
+      border-color: rgba(253, 224, 71, 0.8); color: #fff;
+      box-shadow: 0 6px 18px rgba(249, 115, 22, 0.42);
+    }
+    .btn-sky {
+      background: rgba(14, 165, 233, 0.32); border-color: rgba(56, 189, 248, 0.72); color: #f0f9ff;
+    }
+    .qr-panel {
+      display: none; margin-bottom: 14px; padding: 12px; border-radius: 12px;
+      background: rgba(3, 6, 18, 0.45); border: 1px solid rgba(251, 191, 36, 0.62);
+      align-items: center; gap: 14px; flex-wrap: wrap;
+    }
+    .qr-panel.open { display: flex; }
+    .qr-img { width: 152px; height: 152px; border-radius: 10px; border: 2px solid rgba(251, 191, 36, 0.72); background: #f8fafc; padding: 4px; }
+    .nodes { display: flex; flex-direction: column; gap: 7px; }
+    .node-row {
+      display: flex; align-items: center; gap: 9px;
+      background: rgba(3, 6, 18, 0.40); border: 1px solid rgba(255, 255, 255, 0.38);
+      backdrop-filter: none;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.34);
+      border-radius: 10px; padding: 8px 11px;
+    }
+    .node-index { font-size: 10.5px; color: #fde68a; font-weight: 800; font-variant-numeric: tabular-nums; flex-shrink: 0; }
+    .proto-tag {
+      font-size: 9.5px; font-weight: 800; padding: 2px 6px; border-radius: 5px; flex-shrink: 0; letter-spacing: 0.04em;
+    }
+    .proto-vless { background: rgba(14, 165, 233, 0.32); border: 1px solid rgba(56, 189, 248, 0.68); color: #e0f2fe; }
+    .proto-trojan { background: rgba(245, 158, 11, 0.32); border: 1px solid rgba(251, 191, 36, 0.68); color: #fef3c7; }
+    .node-meta { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+    .node-name { font-size: 11px; font-weight: 700; color: #ffffff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .node-uri { font-size: 10px; color: #e0f2fe; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .copy-btn {
+      background: rgba(245, 158, 11, 0.32); border: 1px solid rgba(251, 191, 36, 0.72);
+      color: #fef3c7; padding: 4px 10px; border-radius: 6px; font-size: 10.5px; font-weight: 700; cursor: pointer; flex-shrink: 0;
+    }
+    .copy-btn:hover { background: rgba(245, 158, 11, 0.48); color: #ffffff; }
+    .footer {
+      margin-top: 14px; padding-top: 12px; border-top: 1px solid rgba(255, 255, 255, 0.3);
+      font-size: 11px; color: #e0f2fe; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px;
+    }
+    .footer-links { display: flex; flex-wrap: wrap; gap: 12px; }
+    .footer a { color: #fde68a; text-decoration: none; font-weight: 700; }
   </style>
 </head>
 <body>
+  <div class="bg-stage">
+    <img class="bg-art" src="/assets/aistudio/file_00000000bfb88210997f12d65063ae40_110f0c26.png" alt="" referrerpolicy="no-referrer" />
+  </div>
+  <canvas id="fwCanvas"></canvas>
   <div class="container">
     <div class="card">
+      <div class="top-ribbon">
+        <span class="ribbon-text">Coded by Pomp Net Mohammad Team</span>
+        <span style="font-size:10px;color:#bae6fd;font-weight:700;">Advanced Crystal Subscription</span>
+      </div>
+
       <div class="header">
         <div class="brand">
-          <svg class="heart" viewBox="0 0 24 24" fill="currentColor">
-            <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
+          <svg class="shield" viewBox="0 0 48 48" fill="none">
+            <path d="M24 3L6 10.5V23.5C6 34.4 13.7 43.3 24 46C34.3 43.3 42 34.4 42 23.5V10.5L24 3Z" fill="#090D18" stroke="url(#subGold)" stroke-width="2.4"/>
+            <path d="M24.2 12C24.2 12 31.8 18.4 31.8 25.4C31.8 29.8 28.4 33.4 24 33.4C19.6 33.4 16.2 29.8 16.2 25.4C16.2 22.1 18.1 19 20.1 17C20.2 19.3 21.5 20.4 22.3 20.6C21.6 17.5 22.7 14.3 24.2 12Z" fill="url(#subFlame)"/>
+            <defs>
+              <linearGradient id="subGold" x1="6" y1="3" x2="42" y2="46"><stop stop-color="#FDE68A"/><stop offset="0.5" stop-color="#F97316"/><stop offset="1" stop-color="#38BDF8"/></linearGradient>
+              <linearGradient id="subFlame" x1="24" y1="12" x2="24" y2="33.4"><stop stop-color="#FEF08A"/><stop offset="0.5" stop-color="#FB923C"/><stop offset="1" stop-color="#EA580C"/></linearGradient>
+            </defs>
           </svg>
-          <div>
+          <div style="min-width:0;">
             <h1>${safeBrand}</h1>
-            <div class="sub-meta">Client: ${safeName} · VLESS + Trojan Edge Portal</div>
+            <div class="sub-meta">${safeName} · VLESS + Trojan Edge Portal · ${uris.length} Nodes</div>
           </div>
         </div>
-        <div class="status">${status.active ? 'Active Subscription' : `Inactive (${escapeHtml(status.reason)})`}</div>
+        <div class="status">${status.active ? '● Active Subscription' : `○ Inactive (${escapeHtml(status.reason)})`}</div>
       </div>
+
       <div class="stats">
-        <div class="stat"><div class="stat-label">Traffic Used</div><div class="stat-value">${escapeHtml(usedLabel)}</div></div>
-        <div class="stat"><div class="stat-label">Traffic Limit</div><div class="stat-value">${escapeHtml(quotaLabel)}</div></div>
-        <div class="stat"><div class="stat-label">Device Limit</div><div class="stat-value">${client.maxConnections || 2} Devices</div></div>
-        <div class="stat"><div class="stat-label">Expiration</div><div class="stat-value">${escapeHtml(expiryLabel)}</div></div>
+        <div class="stat">
+          <div class="stat-label">Traffic Used · مصرف</div>
+          <div class="stat-value">${escapeHtml(usedLabel)}</div>
+          <div class="stat-sub">Remaining: ${escapeHtml(remainingLabel)}</div>
+        </div>
+        <div class="stat">
+          <div class="stat-label">Traffic Limit · سقف</div>
+          <div class="stat-value">${escapeHtml(quotaLabel)}</div>
+          <div class="stat-sub">${client.quotaBytes > 0 ? `${pct}% used` : 'Fair unlimited'}</div>
+        </div>
+        <div class="stat">
+          <div class="stat-label">Device Limit · دستگاه</div>
+          <div class="stat-value">${client.maxConnections || 2} Devices</div>
+          <div class="stat-sub">Multi-CDN Edge</div>
+        </div>
+        <div class="stat">
+          <div class="stat-label">Expiration · انقضا</div>
+          <div class="stat-value">${escapeHtml(expiryLabel)}</div>
+          <div class="stat-sub">${daysLeft !== null ? `${daysLeft} days left` : 'No expiry'}</div>
+        </div>
       </div>
+
       <div class="bar-bg"><div class="bar-fill"></div></div>
+
+      <div class="section-title">One-Click App Import &amp; Formats</div>
       <div class="actions">
-        <a class="btn btn-primary" href="${safeBaseUrl}?format=v2rayng">v2rayNG / Base64</a>
+        <a class="btn btn-primary" href="${escapeHtml(v2rayNgDeepLink)}">Open in v2rayNG</a>
+        <a class="btn btn-primary" href="${escapeHtml(hiddifyDeepLink)}">Open in Hiddify</a>
+        <a class="btn" href="${safeBaseUrl}?format=v2rayng">Base64 Sub</a>
+        <a class="btn" href="${safeBaseUrl}?format=vjson">Xray JSON (vJSON)</a>
         <a class="btn" href="${safeBaseUrl}?format=clash">Clash Meta YAML</a>
         <a class="btn" href="${safeBaseUrl}?format=singbox">sing-box JSON</a>
-        <a class="btn" style="background:#229ed9;border-color:#229ed9;color:#fff;" href="https://t.me/proxy?server=${encodeURIComponent(db.settings.serverHost || 'pompnet.workers.dev')}&port=443&secret=ee${'0'.repeat(30)}1" target="_blank" rel="noreferrer">Telegram Proxy ✈️</a>
-        <button class="btn" onclick="navigator.clipboard.writeText('${safeBaseUrl}'); this.textContent='Copied';">Copy Sub URL</button>
+        <a class="btn btn-sky" href="https://t.me/proxy?server=${encodeURIComponent(db.settings.serverHost || 'pompnet.workers.dev')}&port=443&secret=ee${'0'.repeat(30)}1" target="_blank" rel="noreferrer">Telegram Proxy ✈️</a>
+        <button class="btn" type="button" onclick="copyTextBtn(this, '${safeBaseUrl}', 'Copy Sub URL')">Copy Sub URL</button>
+        <button class="btn" type="button" id="copyAllBtn" data-all="${allConfigsEncoded}" onclick="copyAllNodes(this)">Copy All Nodes</button>
+        ${qrDataUrl ? '<button class="btn btn-sky" type="button" onclick="toggleQr()">QR Code</button>' : ''}
       </div>
-      <div class="nodes">${nodeBlocks}</div>
+
+      ${
+        qrDataUrl
+          ? `<div id="qrPanel" class="qr-panel">
+        <img class="qr-img" src="${qrDataUrl}" alt="Subscription QR Code" />
+        <div style="flex:1;min-width:180px;">
+          <div style="font-size:12px;font-weight:700;color:#fde68a;margin-bottom:4px;">Scan Universal Subscription QR</div>
+          <div style="font-size:11px;color:#e0f2fe;line-height:1.5;margin-bottom:6px;">Scan with v2rayNG, Hiddify, Streisand, or Shadowrocket to import all ${uris.length} live endpoints automatically.</div>
+          <code style="font-size:10px;color:#bae6fd;word-break:break-all;">${safeBaseUrl}</code>
+        </div>
+      </div>`
+          : ''
+      }
+
+      <div class="section-title">Active Edge Configurations (${uris.length})</div>
+      <div class="nodes">${nodeBlocks || '<div class="stat" style="font-size:11px;color:#fca5a5;">No active configurations available for this subscription.</div>'}</div>
+
       <div class="footer">
-        <span>Channel: <a href="https://t.me/${safeChannelHandle}" target="_blank" rel="noreferrer">${safeChannel}</a></span>
-        <span>Group: <a href="https://t.me/${safeGroupHandle}" target="_blank" rel="noreferrer">${safeGroup}</a></span>
-        <span>Support: <a href="https://t.me/${safeSupportHandle}" target="_blank" rel="noreferrer">${safeSupport}</a></span>
+        <div class="footer-links">
+          <span>Channel: <a href="https://t.me/${safeChannelHandle}" target="_blank" rel="noreferrer">${safeChannel}</a></span>
+          <span>Group: <a href="https://t.me/${safeGroupHandle}" target="_blank" rel="noreferrer">${safeGroup}</a></span>
+          <span>Support: <a href="https://t.me/${safeSupportHandle}" target="_blank" rel="noreferrer">${safeSupport}</a></span>
+        </div>
+        <span style="color:#fde68a;font-weight:700;">POMP NET MOHAMMAD</span>
       </div>
     </div>
   </div>
@@ -870,8 +1258,67 @@ function renderClientSubscriptionHtml(
     function copyUri(btn) {
       navigator.clipboard.writeText(btn.getAttribute('data-uri') || '');
       btn.textContent = 'Copied';
-      setTimeout(() => { btn.textContent = 'Copy'; }, 1500);
+      setTimeout(function () { btn.textContent = 'Copy'; }, 1500);
     }
+    function copyTextBtn(btn, val, label) {
+      navigator.clipboard.writeText(val);
+      btn.textContent = 'Copied';
+      setTimeout(function () { btn.textContent = label; }, 1500);
+    }
+    function copyAllNodes(btn) {
+      navigator.clipboard.writeText(btn.getAttribute('data-all') || '');
+      btn.textContent = 'Copied All';
+      setTimeout(function () { btn.textContent = 'Copy All Nodes'; }, 1500);
+    }
+    function toggleQr() {
+      var el = document.getElementById('qrPanel');
+      if (el) el.classList.toggle('open');
+    }
+    (function initFireWater() {
+      var c = document.getElementById('fwCanvas');
+      if (!c || (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
+      var ctx = c.getContext('2d');
+      if (!ctx) return;
+      var w = 0, h = 0, t = 0;
+      function resize() { w = c.width = window.innerWidth; h = c.height = window.innerHeight; }
+      resize(); window.addEventListener('resize', resize);
+      var embers = Array.from({length: 20}, function (_, i) {
+        return { x: (i / 20) * 0.72 + Math.random() * 0.14, y: 0.35 + Math.random() * 0.55, vx: (Math.random() - 0.5) * 0.00025, vy: 0.00035 + Math.random() * 0.0005, r: 1.2 + Math.random() * 2.2, a: 0.35 + Math.random() * 0.4, p: Math.random() * 6.28 };
+      });
+      var drops = Array.from({length: 14}, function (_, i) {
+        return { x: 0.1 + (i / 14) * 0.8 + Math.random() * 0.05, y: 0.72 + Math.random() * 0.25, vy: 0.00045 + Math.random() * 0.0005, r: 1 + Math.random() * 1.8, a: 0.28 + Math.random() * 0.3 };
+      });
+      function draw() {
+        requestAnimationFrame(draw);
+        t += 0.014;
+        ctx.clearRect(0, 0, w, h);
+        for (var i = 0; i < 3; i++) {
+          var y0 = h * (0.81 + i * 0.055);
+          ctx.beginPath();
+          for (var x = 0; x <= w; x += 28) {
+            var y = y0 + Math.sin(x * 0.006 + t * (0.8 + i * 0.25) + i) * (3 + i * 1.2);
+            if (x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+          }
+          ctx.strokeStyle = i === 1 ? 'rgba(251, 191, 36, 0.24)' : 'rgba(56, 189, 248, 0.26)';
+          ctx.lineWidth = 1.4;
+          ctx.stroke();
+        }
+        embers.forEach(function (e) {
+          e.y -= e.vy; e.x += e.vx + Math.sin(t + e.p) * 0.00018;
+          if (e.y < 0.08) { e.y = 0.82; e.x = 0.12 + Math.random() * 0.6; }
+          var px = e.x * w, py = e.y * h;
+          ctx.fillStyle = 'rgba(251, 146, 60, ' + (e.a * (0.7 + 0.3 * Math.sin(t * 2 + e.p))).toFixed(2) + ')';
+          ctx.beginPath(); ctx.arc(px, py, e.r, 0, 6.28); ctx.fill();
+        });
+        drops.forEach(function (d) {
+          d.y += d.vy;
+          if (d.y > 0.99) { d.y = 0.68; d.x = 0.1 + Math.random() * 0.8; }
+          ctx.fillStyle = 'rgba(125, 211, 252, ' + d.a.toFixed(2) + ')';
+          ctx.beginPath(); ctx.arc(d.x * w, d.y * h, d.r, 0, 6.28); ctx.fill();
+        });
+      }
+      draw();
+    })();
   </script>
 </body>
 </html>`;
@@ -1085,6 +1532,49 @@ async function startServer(): Promise<void> {
     });
   });
 
+  app.get('/api/auth/session', (req: Request, res: Response) => {
+    const cookieToken = readCookieNode(req, 'pompnet_session');
+    if (!cookieToken) {
+      res.status(401).json({authenticated: false});
+      return;
+    }
+    const verified = verifyToken(cookieToken);
+    const https = isRequestHttps(req);
+    if (!verified) {
+      res.setHeader('Set-Cookie', makeClearCookieHeader(https));
+      res.status(401).json({authenticated: false});
+      return;
+    }
+    const envUser = (process.env.ADMIN_USER || '').trim();
+    const freshToken = signToken(verified.sub);
+    res.setHeader('Set-Cookie', makeSessionCookieHeader(freshToken, https, true));
+    res.json({
+      authenticated: true,
+      token: freshToken,
+      username: envUser || verified.sub,
+      usingDefaultCredentials: !envUser && db.admin.isDefault,
+    });
+  });
+
+  app.post('/api/auth/logout', (req: Request, res: Response) => {
+    const originHeader = String(req.headers.origin || '');
+    const hasBearer = String(req.headers.authorization || '').startsWith('Bearer ');
+    const expectedHost = req.get('x-forwarded-host') || req.get('host') || '';
+    if (!hasBearer && originHeader && expectedHost) {
+      try {
+        if (new URL(originHeader).host !== expectedHost) {
+          res.status(403).json({error: 'Forbidden'});
+          return;
+        }
+      } catch {
+        res.status(403).json({error: 'Forbidden'});
+        return;
+      }
+    }
+    res.setHeader('Set-Cookie', makeClearCookieHeader(isRequestHttps(req)));
+    res.json({loggedOut: true});
+  });
+
   app.post('/api/auth/setup', (req: Request, res: Response) => {
     const envUser = (process.env.ADMIN_USER || '').trim();
     const envPass = (process.env.ADMIN_PASS || '').trim();
@@ -1093,9 +1583,10 @@ async function startServer(): Promise<void> {
       return;
     }
 
-    const body = req.body as {username?: unknown; password?: unknown};
+    const body = req.body as {username?: unknown; password?: unknown; rememberMe?: unknown};
     const username = typeof body.username === 'string' ? body.username.trim() : '';
     const password = typeof body.password === 'string' ? body.password : '';
+    const remember = body.rememberMe !== false;
 
     if (username.length < 3 || username.length > 32) {
       res.status(400).json({error: 'Username must be between 3 and 32 characters'});
@@ -1117,6 +1608,7 @@ async function startServer(): Promise<void> {
     saveDatabase(db);
 
     const token = signToken(username);
+    res.setHeader('Set-Cookie', makeSessionCookieHeader(token, isRequestHttps(req), remember));
     res.json({
       token,
       username,
@@ -1125,9 +1617,10 @@ async function startServer(): Promise<void> {
   });
 
   app.post('/api/auth/login', (req: Request, res: Response) => {
-    const body = req.body as {username?: unknown; password?: unknown};
+    const body = req.body as {username?: unknown; password?: unknown; rememberMe?: unknown};
     const username = typeof body.username === 'string' ? body.username.trim() : '';
     const password = typeof body.password === 'string' ? body.password : '';
+    const remember = body.rememberMe !== false;
 
     if (!username || !password) {
       res.status(400).json({error: 'Username and password are required'});
@@ -1164,6 +1657,11 @@ async function startServer(): Promise<void> {
     }
 
     const token = signToken(effectiveUser);
+    const https = isRequestHttps(req);
+    res.setHeader(
+      'Set-Cookie',
+      remember ? makeSessionCookieHeader(token, https, true) : makeClearCookieHeader(https),
+    );
     res.json({
       token,
       username: effectiveUser,
@@ -1219,12 +1717,13 @@ async function startServer(): Promise<void> {
       username: newUsername,
       salt: nextCreds.salt,
       passwordHash: nextCreds.hash,
-      isDefault: newUsername === 'admin' && newPassword === 'admin',
+      isDefault: newUsername === 'ADMIN_tanel9990' && newPassword === 'ADMIN_tanel9990',
     };
     appendLog('auth', `Admin credentials updated to "${newUsername}"`);
     saveDatabase(db);
 
     const token = signToken(db.admin.username);
+    res.setHeader('Set-Cookie', makeSessionCookieHeader(token, isRequestHttps(req), true));
     res.json({
       token,
       username: db.admin.username,
@@ -1397,7 +1896,10 @@ async function startServer(): Promise<void> {
     const body = req.body as {ips?: unknown; port?: unknown; prefix?: unknown; protocol?: unknown};
     const rawIps = typeof body.ips === 'string' ? body.ips : '';
     const port = typeof body.port === 'number' && body.port > 0 && body.port <= 65535 ? body.port : 443;
-    const prefix = typeof body.prefix === 'string' && body.prefix.trim() ? body.prefix.trim() : 'PompNet-CF';
+    const prefix =
+      typeof body.prefix === 'string' && body.prefix.trim()
+        ? body.prefix.trim()
+        : '🔥 Pomp Net Mohammad · CF';
     const proto: ProxyProtocol = body.protocol === 'trojan' ? 'trojan' : 'vless';
 
     const addresses = rawIps
@@ -1501,6 +2003,12 @@ async function startServer(): Promise<void> {
     if (allowedFps.includes(body.defaultFingerprint as TlsFingerprint)) {
       db.settings.defaultFingerprint = body.defaultFingerprint as TlsFingerprint;
     }
+    if (typeof body.defaultAlpn === 'string' && body.defaultAlpn.trim()) {
+      db.settings.defaultAlpn = body.defaultAlpn.trim().slice(0, 48);
+    }
+    if (typeof body.tlsMask === 'string' && body.tlsMask.trim()) {
+      db.settings.tlsMask = body.tlsMask.trim().slice(0, 32);
+    }
     if (body.fragment && typeof body.fragment === 'object') {
       db.settings.fragment = {
         enabled: Boolean(body.fragment.enabled),
@@ -1514,6 +2022,7 @@ async function startServer(): Promise<void> {
         remoteDns: String(body.routing.remoteDns || 'https://1.1.1.1/dns-query').slice(0, 128),
         bypassIran: Boolean(body.routing.bypassIran),
         blockAds: Boolean(body.routing.blockAds),
+        aiRouting: body.routing.aiRouting !== false,
         warpEnabled: Boolean(body.routing.warpEnabled),
         warpLicenseKey: String(body.routing.warpLicenseKey || '').slice(0, 64),
         egressRegion: String(body.routing.egressRegion || 'auto').slice(0, 32),
@@ -1560,6 +2069,14 @@ async function startServer(): Promise<void> {
     }
     if (typeof body.railwayUsedCreditUsd === 'number' && body.railwayUsedCreditUsd >= 0) {
       db.settings.railwayUsedCreditUsd = body.railwayUsedCreditUsd;
+    }
+    if (typeof body.announcementTitle === 'string') {
+      db.settings.announcementTitle = body.announcementTitle.trim().slice(0, 140);
+      db.settings.announcementUpdatedAt = new Date().toISOString();
+    }
+    if (typeof body.announcementBody === 'string') {
+      db.settings.announcementBody = body.announcementBody.trim().slice(0, 2000);
+      db.settings.announcementUpdatedAt = new Date().toISOString();
     }
 
     appendLog('system', 'Updated panel / Fragment / routing settings');
@@ -2043,7 +2560,7 @@ async function startServer(): Promise<void> {
     }
   });
 
-  app.get('/sub/:token', (req: Request, res: Response) => {
+  app.get('/sub/:token', async (req: Request, res: Response) => {
     const token = String(req.params.token || '').trim();
     if (!/^[a-zA-Z0-9_-]{8,64}$/.test(token)) {
       res.status(404).send('Subscription not found');
@@ -2070,15 +2587,24 @@ async function startServer(): Promise<void> {
     res.setHeader('Profile-Title', `base64:${Buffer.from(`${db.settings.brandName} · ${client.name}`).toString('base64')}`);
     res.setHeader('Profile-Update-Interval', '6');
 
-    const format = String(req.query.format || '').toLowerCase();
+    const format = String(req.query.format || req.query.flag || '').toLowerCase();
     const ua = String(req.headers['user-agent'] || '').toLowerCase();
+
+    if (format === 'vjson' || format === 'xray' || format === 'xray-json') {
+      res.type('application/json; charset=utf-8').send(buildVjsonConfig(client, enabledNodes, db.settings.serverHost));
+      return;
+    }
 
     if (format === 'clash' || (!format && (ua.includes('clash') || ua.includes('mihomo') || ua.includes('stash')))) {
       res.type('text/yaml; charset=utf-8').send(buildClashYaml(client, enabledNodes, db.settings.serverHost));
       return;
     }
 
-    if (format === 'singbox' || (!format && (ua.includes('sing-box') || ua.includes('sfa') || ua.includes('sfi')))) {
+    if (
+      format === 'singbox' ||
+      format === 'sing-box' ||
+      (!format && (ua.includes('sing-box') || ua.includes('sfa') || ua.includes('sfi')))
+    ) {
       res.type('application/json; charset=utf-8').send(buildSingBoxJson(client, enabledNodes, db.settings.serverHost));
       return;
     }
@@ -2090,6 +2616,7 @@ async function startServer(): Promise<void> {
 
     if (
       format === 'v2rayng' ||
+      format === 'base64' ||
       (!format &&
         (ua.includes('v2ray') ||
           ua.includes('nekoray') ||
@@ -2106,7 +2633,12 @@ async function startServer(): Promise<void> {
     const proto = req.protocol || 'https';
     const host = req.get('host') || db.settings.serverHost;
     const baseSubUrl = `${proto}://${host}/sub/${encodeURIComponent(client.subToken)}`;
-    res.type('text/html; charset=utf-8').send(renderClientSubscriptionHtml(client, uris, baseSubUrl));
+    const qrDataUrl = await QRCode.toDataURL(baseSubUrl, {
+      width: 220,
+      margin: 1,
+      color: {dark: '#070b16', light: '#f8fafc'},
+    }).catch(() => '');
+    res.type('text/html; charset=utf-8').send(renderClientSubscriptionHtml(client, uris, baseSubUrl, qrDataUrl));
   });
 
   if (process.env.NODE_ENV !== 'production') {

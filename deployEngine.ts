@@ -241,7 +241,7 @@ async function provisionCloudflareResources(
       username: adminUser,
       salt: adminCreds.salt,
       passwordHash: adminCreds.hash,
-      isDefault: adminUser === 'admin' && adminPass === 'admin',
+      isDefault: adminUser === 'ADMIN_tanel9990' && adminPass === 'ADMIN_tanel9990',
     },
     settings: {
       ...currentSettings,
@@ -552,10 +552,10 @@ export async function deployToCloudflareLive(input: DirectDeployInput): Promise<
 function collectSourceFilesForGitHub(
   rootDir: string,
   wranglerTomlOverride: string,
-): Array<{path: string; content: string}> {
+): Array<{path: string; contentB64: string}> {
   const skipDirs = new Set(['node_modules', 'dist', '.git', 'data', '.aistudio']);
   const skipFiles = new Set(['.env', 'package-lock.json']);
-  const files: Array<{path: string; content: string}> = [];
+  const files: Array<{path: string; contentB64: string}> = [];
 
   const walk = (dir: string) => {
     const entries = fs.readdirSync(dir, {withFileTypes: true});
@@ -567,11 +567,17 @@ function collectSourceFilesForGitHub(
       } else if (entry.isFile()) {
         const rel = path.relative(rootDir, full).replaceAll(path.sep, '/');
         if (rel === 'wrangler.toml') {
-          files.push({path: rel, content: wranglerTomlOverride});
+          files.push({
+            path: rel,
+            contentB64: Buffer.from(wranglerTomlOverride, 'utf8').toString('base64'),
+          });
         } else {
           const stat = fs.statSync(full);
-          if (stat.size <= 512 * 1024) {
-            files.push({path: rel, content: fs.readFileSync(full, 'utf8')});
+          if (stat.size <= 5 * 1024 * 1024) {
+            files.push({
+              path: rel,
+              contentB64: fs.readFileSync(full).toString('base64'),
+            });
           }
         }
       }
@@ -728,7 +734,7 @@ PROXY_IP = "${proxyIp}"
         const blob = await ghFetch<{sha: string}>(`/repos/${owner}/${repoName}/git/blobs`, ghToken, {
           method: 'POST',
           body: JSON.stringify({
-            content: Buffer.from(f.content, 'utf8').toString('base64'),
+            content: f.contentB64,
             encoding: 'base64',
           }),
         });

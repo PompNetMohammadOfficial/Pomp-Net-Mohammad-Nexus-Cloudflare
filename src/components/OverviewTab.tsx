@@ -6,12 +6,11 @@ import {
   Check,
   Copy,
   Cpu,
-  ExternalLink,
+  Flame,
   Gauge,
-  Github,
   Globe,
   HardDrive,
-  HeartPulse,
+  Power,
   Rocket,
   Send,
   Server,
@@ -22,7 +21,7 @@ import {
 import {motion} from 'motion/react';
 import type {Translations} from '../i18n/translations.ts';
 import type {ActivityLogEntry, PanelSettings, SystemMetrics, VpnClient} from '../types/panel.ts';
-import {formatBytes, formatUptime, getClientStatus, telegramUrl} from '../utils/format.ts';
+import {formatBytes, formatUptime, getClientStatus} from '../utils/format.ts';
 
 interface OverviewTabProps {
   settings: PanelSettings;
@@ -30,8 +29,9 @@ interface OverviewTabProps {
   clients: VpnClient[];
   logs: ActivityLogEntry[];
   t: Translations;
+  onToggleXray: () => Promise<void>;
   onNavigateTab: (
-    tab: 'clients' | 'nodes' | 'tuning' | 'bot' | 'cloudflare' | 'settings' | 'readme',
+    tab: 'clients' | 'nodes' | 'tuning' | 'bot' | 'cloudflare' | 'settings' | 'announcements' | 'support' | 'readme',
   ) => void;
 }
 
@@ -41,8 +41,10 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
   clients,
   logs,
   t,
+  onToggleXray,
   onNavigateTab,
 }) => {
+  const [togglingXray, setTogglingXray] = useState(false);
   const [copiedEndpoint, setCopiedEndpoint] = useState(false);
   const [hoveredDayIdx, setHoveredDayIdx] = useState<number | null>(null);
   const [edgePingMs, setEdgePingMs] = useState<number | null>(null);
@@ -61,7 +63,6 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
   const series = metrics.trafficSeries;
   const maxChartGb = Math.max(1, ...series.map((d) => d.downloadGb + d.uploadGb));
 
-  // Build smooth SVG Bezier path for Download + Upload telemetry lines
   const chartW = 560;
   const chartH = 160;
   const padX = 24;
@@ -97,6 +98,15 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
       : '';
   const uploadLinePath = buildSmoothPath(points.map((p) => ({x: p.x, y: p.yUpload})));
 
+  const handleToggle = async () => {
+    setTogglingXray(true);
+    try {
+      await onToggleXray();
+    } finally {
+      setTogglingXray(false);
+    }
+  };
+
   const handleCopyEndpoint = async () => {
     const endpoint = `https://${settings.serverHost}${settings.wsPath}`;
     try {
@@ -131,91 +141,91 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
   const inspectedPoint = hoveredDayIdx !== null ? points[hoveredDayIdx] : null;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       {settings.killSwitch && (
-        <div className="rounded-2xl bg-red-500/15 border border-[#ff234b] px-5 py-3.5 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-2.5 text-xs font-semibold text-red-100">
-            <AlertTriangle className="w-4 h-4 text-[#ff234b] shrink-0" />
+        <div className="rounded-xl bg-red-500/20 border border-red-400/60 px-4 py-2.5 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2 text-[11px] font-semibold text-red-100">
+            <AlertTriangle className="w-3.5 h-3.5 text-red-400 shrink-0" />
             <span>{t.overview.killSwitchActive}</span>
           </div>
           <button
             type="button"
             onClick={() => onNavigateTab('tuning')}
-            className="px-3.5 py-1.5 rounded-xl bg-[#ff234b] text-white text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer"
+            className="px-3 py-1 rounded-lg bg-red-600 hover:bg-red-500 text-white text-[11px] font-semibold whitespace-nowrap shrink-0 cursor-pointer"
           >
             {t.nav.tuning}
           </button>
         </div>
       )}
 
-      {/* Signature Focal Anchor: Edge Heartbeat Command Strip */}
-      <section className="neon-panel-hero rounded-2xl overflow-hidden">
+      {/* Signature Focal Anchor: Compact Crystal Edge Beacon Strip */}
+      <section className="neon-panel-hero rounded-xl overflow-hidden">
         <div
           aria-hidden="true"
-          className="h-[2px] w-full bg-gradient-to-r from-slate-500/15 via-[#ff234b] to-slate-500/15"
+          className="h-[1.5px] w-full bg-gradient-to-r from-sky-400/30 via-amber-400 to-sky-400/30"
         />
-        <div className="p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-5">
-          <div className="space-y-2.5 min-w-0">
-            <div className="flex flex-wrap items-center gap-2 text-xs text-slate-200/80">
-              <HeartPulse className="w-4 h-4 text-[#ff234b] animate-heartbeat shrink-0" />
-              <span className="font-semibold text-white">{settings.brandName}</span>
-              <span aria-hidden="true" className="text-slate-400/50">·</span>
-              <span>
+        <div className="p-3.5 sm:p-4 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3.5">
+          <div className="space-y-1.5 min-w-0">
+            <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-sky-100">
+              <Flame className="w-3.5 h-3.5 text-amber-400 animate-heartbeat shrink-0" />
+              <span className="font-bold text-amber-200">{settings.brandName}</span>
+              <span aria-hidden="true" className="text-amber-400/60">·</span>
+              <span className="text-sky-200">
                 {[settings.enableVless && 'VLESS', settings.enableTrojan && 'Trojan']
                   .filter(Boolean)
                   .join(' + ')}
               </span>
               {settings.fragment.enabled && (
                 <>
-                  <span aria-hidden="true" className="text-slate-400/50">·</span>
-                  <span>TLS Fragment</span>
+                  <span aria-hidden="true" className="text-amber-400/60">·</span>
+                  <span className="text-amber-200">TLS Fragment</span>
                 </>
               )}
               {settings.routing.warpEnabled && (
                 <>
-                  <span aria-hidden="true" className="text-slate-400/50">·</span>
-                  <span>WARP</span>
+                  <span aria-hidden="true" className="text-amber-400/60">·</span>
+                  <span className="text-sky-200">WARP</span>
                 </>
               )}
             </div>
 
-            <div className="flex flex-wrap items-center gap-3">
-              <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-white font-mono truncate" dir="ltr">
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="text-xs sm:text-sm font-bold tracking-tight text-white font-mono break-all" dir="ltr">
                 {settings.serverHost}
               </h1>
               <button
                 type="button"
                 onClick={handleCopyEndpoint}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#11161d]/90 hover:bg-[#222a34] border border-slate-500/30 text-[11px] font-mono text-slate-200 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#030614]/44 hover:bg-white/15 border border-amber-400/50 text-[10.5px] font-mono text-amber-200 transition-colors cursor-pointer whitespace-nowrap shrink-0"
                 dir="ltr"
               >
                 {copiedEndpoint ? (
                   <>
-                    <Check className="w-3 h-3 text-emerald-400" />
+                    <Check className="w-3 h-3 text-emerald-300" />
                     <span className="text-emerald-300">Copied</span>
                   </>
                 ) : (
                   <>
-                    <Copy className="w-3 h-3 text-slate-400" />
+                    <Copy className="w-3 h-3 text-amber-400" />
                     <span>{settings.wsPath}</span>
                   </>
                 )}
               </button>
             </div>
 
-            <p className="text-xs text-slate-300/75 max-w-2xl leading-relaxed">
+            <p className="text-[11px] text-sky-50 max-w-xl leading-relaxed">
               {t.teamBanner.quote}
             </p>
           </div>
 
-          <div className="flex flex-wrap sm:flex-nowrap items-center gap-2.5 shrink-0">
+          <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 shrink-0">
             <button
               type="button"
               disabled={pingingEdge}
               onClick={handleEdgePing}
-              className="inline-flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl bg-[#11161d]/90 hover:bg-[#222a34] border border-slate-500/30 text-xs font-semibold text-slate-100 transition-all cursor-pointer whitespace-nowrap shrink-0"
+              className="inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#030614]/45 hover:bg-white/15 border border-sky-400/55 text-[11px] font-semibold text-white transition-all cursor-pointer whitespace-nowrap shrink-0"
             >
-              <Gauge className={`w-3.5 h-3.5 text-slate-300 ${pingingEdge ? 'animate-spin' : ''}`} />
+              <Gauge className={`w-3 h-3 text-sky-300 ${pingingEdge ? 'animate-spin' : ''}`} />
               <span>
                 {pingingEdge
                   ? t.overview.pinging
@@ -225,56 +235,77 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
               </span>
             </button>
 
-            <div
-              className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs font-semibold bg-slate-500/10 border border-slate-400/25 text-slate-200 whitespace-nowrap shrink-0"
-              title="این پروژه روی Cloudflare Workers اجرا می‌شود و Xray daemon روی VPS متصل نیست"
+            <button
+              type="button"
+              disabled={togglingXray}
+              onClick={handleToggle}
+              className={`inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-semibold transition-all cursor-pointer whitespace-nowrap shrink-0 ${
+                metrics.xrayRunning
+                  ? 'bg-emerald-500/20 border border-emerald-400/45 text-emerald-200 hover:bg-emerald-500/30'
+                  : 'bg-red-500/20 border border-red-400/45 text-red-200 hover:bg-red-500/30'
+              }`}
             >
-              <Server className="w-3.5 h-3.5" />
-              Cloudflare Edge • No VPS Xray
-            </div>
+              <Power className="w-3 h-3" />
+              {togglingXray
+                ? t.overview.updating
+                : metrics.xrayRunning
+                  ? t.overview.running
+                  : t.overview.stopped}
+            </button>
+
+            <a
+              href={`https://t.me/proxy?server=${encodeURIComponent(settings.serverHost)}&port=443&secret=ee${'0'.repeat(30)}1`}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-sky-500/20 hover:bg-sky-500/35 border border-sky-400/40 text-[11px] font-semibold text-sky-200 transition-all cursor-pointer whitespace-nowrap shrink-0"
+              title="اتصال مستقیم پروکسی تلگرام"
+            >
+              <Send className="w-3 h-3" />
+              <span>پروکسی تلگرام</span>
+            </a>
 
             <button
               type="button"
               onClick={() => onNavigateTab('cloudflare')}
-              className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-slate-600 via-red-600 to-[#ff234b] hover:brightness-110 text-white text-xs font-bold shadow-[0_8px_24px_rgba(255,35,75,0.22)] transition-all cursor-pointer whitespace-nowrap shrink-0"
+              className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-gradient-to-r from-amber-500 via-orange-500 to-amber-600 hover:brightness-110 text-white text-[11px] font-bold shadow-[0_6px_18px_rgba(245,158,11,0.34)] transition-all cursor-pointer whitespace-nowrap shrink-0"
             >
-              <Rocket className="w-3.5 h-3.5" />
+              <Rocket className="w-3 h-3" />
               {t.nav.cloudflare}
             </button>
           </div>
         </div>
       </section>
 
-      {/* 4-Column KPI Strip */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+      {/* 4-Column Compact KPI Strip */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
         <motion.div
           whileHover={{y: -2}}
           transition={{duration: 0.16}}
-          className="neon-panel-surface rounded-2xl p-5 flex flex-col justify-between"
+          className="neon-panel-surface rounded-xl p-3.5 flex flex-col justify-between"
         >
-          <div className="flex items-center justify-between text-xs text-slate-200/75">
+          <div className="flex items-center justify-between text-[11px] text-sky-200">
             <span>{t.overview.activeClients}</span>
-            <span className="w-7 h-7 rounded-lg bg-slate-500/15 border border-slate-400/25 flex items-center justify-center">
-              <Users className="w-3.5 h-3.5 text-slate-300" />
+            <span className="w-6 h-6 rounded-md bg-sky-500/20 border border-sky-400/35 flex items-center justify-center">
+              <Users className="w-3 h-3 text-sky-300" />
             </span>
           </div>
-          <div className="mt-3 flex items-baseline gap-2">
-            <span className="text-2xl font-extrabold text-white tabular-nums">{metrics.activeClients}</span>
-            <span className="text-xs text-slate-300/70 tabular-nums">
+          <div className="mt-2 flex items-baseline gap-1.5">
+            <span className="text-lg font-extrabold text-white tabular-nums">{metrics.activeClients}</span>
+            <span className="text-[11px] text-sky-100 tabular-nums">
               {t.overview.totalOf} {metrics.totalClients}
             </span>
           </div>
-          <div className="mt-3 space-y-2">
-            <div className="h-1 w-full rounded-full bg-slate-950/90 overflow-hidden">
+          <div className="mt-2.5 space-y-1.5">
+            <div className="h-1 w-full rounded-full bg-white/15 overflow-hidden">
               <div
-                className="h-full rounded-full bg-gradient-to-r from-slate-500 to-red-400"
+                className="h-full rounded-full bg-gradient-to-r from-sky-400 to-amber-400"
                 style={{width: `${activeClientRatio}%`}}
               />
             </div>
             <button
               type="button"
               onClick={() => onNavigateTab('clients')}
-              className="text-xs font-medium text-slate-300 hover:text-white transition-colors cursor-pointer"
+              className="text-[11px] font-medium text-sky-300 hover:text-amber-300 transition-colors cursor-pointer"
             >
               {t.overview.manageSubs}
             </button>
@@ -284,22 +315,22 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
         <motion.div
           whileHover={{y: -2}}
           transition={{duration: 0.16}}
-          className="neon-panel-surface rounded-2xl p-5 flex flex-col justify-between"
+          className="neon-panel-surface rounded-xl p-3.5 flex flex-col justify-between"
         >
-          <div className="flex items-center justify-between text-xs text-slate-200/75">
+          <div className="flex items-center justify-between text-[11px] text-amber-200">
             <span>{t.overview.totalBandwidth}</span>
-            <span className="w-7 h-7 rounded-lg bg-[#ff234b]/15 border border-[#ff234b]/30 flex items-center justify-center">
-              <ArrowDownUp className="w-3.5 h-3.5 text-[#ff4769]" />
+            <span className="w-6 h-6 rounded-md bg-amber-500/20 border border-amber-400/35 flex items-center justify-center">
+              <ArrowDownUp className="w-3 h-3 text-amber-300" />
             </span>
           </div>
-          <div className="mt-3 flex items-baseline gap-2">
-            <span className="text-2xl font-extrabold text-white tabular-nums" dir="ltr">
+          <div className="mt-2 flex items-baseline gap-1.5">
+            <span className="text-lg font-extrabold text-white tabular-nums" dir="ltr">
               {formatBytes(metrics.totalTrafficBytes)}
             </span>
           </div>
-          <p className="mt-4 text-xs text-slate-300/70 tabular-nums">
+          <p className="mt-2.5 text-[11px] text-sky-100 tabular-nums">
             {t.overview.allocated}{' '}
-            <span dir="ltr" className="text-slate-100/90 font-mono">
+            <span dir="ltr" className="text-amber-200 font-mono">
               {metrics.totalQuotaBytes > 0 ? formatBytes(metrics.totalQuotaBytes) : 'Mixed'}
             </span>
           </p>
@@ -308,23 +339,23 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
         <motion.div
           whileHover={{y: -2}}
           transition={{duration: 0.16}}
-          className="neon-panel-surface rounded-2xl p-5 flex flex-col justify-between"
+          className="neon-panel-surface rounded-xl p-3.5 flex flex-col justify-between"
         >
-          <div className="flex items-center justify-between text-xs text-slate-200/75">
+          <div className="flex items-center justify-between text-[11px] text-sky-200">
             <span>{t.overview.edgeNodes}</span>
-            <span className="w-7 h-7 rounded-lg bg-slate-500/15 border border-slate-400/25 flex items-center justify-center">
-              <Globe className="w-3.5 h-3.5 text-slate-300" />
+            <span className="w-6 h-6 rounded-md bg-sky-500/20 border border-sky-400/35 flex items-center justify-center">
+              <Globe className="w-3 h-3 text-sky-300" />
             </span>
           </div>
-          <div className="mt-3 flex items-baseline gap-2">
-            <span className="text-2xl font-extrabold text-white tabular-nums">{metrics.enabledNodes}</span>
-            <span className="text-xs text-slate-300/70">{t.overview.activeEndpoints}</span>
+          <div className="mt-2 flex items-baseline gap-1.5">
+            <span className="text-lg font-extrabold text-white tabular-nums">{metrics.enabledNodes}</span>
+            <span className="text-[11px] text-sky-100">{t.overview.activeEndpoints}</span>
           </div>
-          <div className="mt-4">
+          <div className="mt-2.5">
             <button
               type="button"
               onClick={() => onNavigateTab('nodes')}
-              className="text-xs font-medium text-slate-300 hover:text-white transition-colors cursor-pointer"
+              className="text-[11px] font-medium text-sky-300 hover:text-amber-300 transition-colors cursor-pointer"
             >
               {t.overview.openGenerator}
             </button>
@@ -334,30 +365,30 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
         <motion.div
           whileHover={{y: -2}}
           transition={{duration: 0.16}}
-          className="neon-panel-surface rounded-2xl p-5 flex flex-col justify-between"
+          className="neon-panel-surface rounded-xl p-3.5 flex flex-col justify-between"
         >
-          <div className="flex items-center justify-between text-xs text-slate-200/75">
+          <div className="flex items-center justify-between text-[11px] text-amber-200">
             <span>{t.overview.quotaTracker}</span>
-            <span className="w-7 h-7 rounded-lg bg-[#ff234b]/15 border border-[#ff234b]/30 flex items-center justify-center">
-              <ShieldCheck className="w-3.5 h-3.5 text-[#ff4769]" />
+            <span className="w-6 h-6 rounded-md bg-amber-500/20 border border-amber-400/35 flex items-center justify-center">
+              <ShieldCheck className="w-3 h-3 text-amber-300" />
             </span>
           </div>
-          <div className="mt-3 flex items-baseline gap-2" dir="ltr">
-            <span className="text-2xl font-extrabold text-white tabular-nums">
+          <div className="mt-2 flex items-baseline gap-1.5" dir="ltr">
+            <span className="text-lg font-extrabold text-white tabular-nums">
               ${creditRemaining.toFixed(2)}
             </span>
-            <span className="text-xs text-slate-300/70 tabular-nums">
+            <span className="text-[11px] text-amber-100 tabular-nums">
               / ${settings.railwayMonthlyCreditUsd.toFixed(2)}
             </span>
           </div>
-          <div className="mt-3 space-y-1.5">
-            <div className="h-1.5 w-full rounded-full bg-slate-950/90 overflow-hidden">
+          <div className="mt-2 space-y-1">
+            <div className="h-1 w-full rounded-full bg-white/15 overflow-hidden">
               <div
-                className="h-full rounded-full bg-gradient-to-r from-slate-500 to-[#ff234b]"
+                className="h-full rounded-full bg-gradient-to-r from-sky-400 to-amber-500"
                 style={{width: `${creditPercent}%`}}
               />
             </div>
-            <div className="text-[11px] text-slate-300/65 tabular-nums" dir="ltr">
+            <div className="text-[10px] text-sky-100 tabular-nums" dir="ltr">
               {creditPercent}% allocated
             </div>
           </div>
@@ -365,38 +396,38 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
       </div>
 
       {/* Main Split: Interactive SVG Telemetry Chart + Core & Official Hub */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
-        <div className="lg:col-span-7 neon-panel-surface rounded-2xl p-6 flex flex-col justify-between">
-          <div className="flex flex-wrap items-start justify-between gap-4 mb-4">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+        <div className="lg:col-span-7 neon-panel-surface rounded-xl p-4 flex flex-col justify-between">
+          <div className="flex flex-wrap items-start justify-between gap-3 mb-3">
             <div>
-              <h2 className="text-base font-bold text-white">{t.overview.trafficTitle}</h2>
-              <p className="text-xs text-slate-300/70 mt-0.5">{t.overview.trafficSubtitle}</p>
+              <h2 className="text-sm font-bold text-white">{t.overview.trafficTitle}</h2>
+              <p className="text-[11px] text-sky-100 mt-0.5">{t.overview.trafficSubtitle}</p>
             </div>
-            <div className="flex items-center gap-4 text-xs text-slate-200/85">
+            <div className="flex items-center gap-3 text-[11px] text-sky-100">
               <span className="inline-flex items-center gap-1.5">
-                <span className="w-2.5 h-2.5 rounded-sm bg-slate-400" />
+                <span className="w-2 h-2 rounded-sm bg-sky-400" />
                 {t.overview.download}
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <span className="w-2.5 h-2.5 rounded-sm bg-[#ff234b]" />
+                <span className="w-2 h-2 rounded-sm bg-amber-500" />
                 {t.overview.upload}
               </span>
             </div>
           </div>
 
           {/* Interactive Dual-Series SVG Area Telemetry Chart */}
-          <div className="relative rounded-xl bg-[#090d12]/75 border border-slate-500/15 p-3 sm:p-4">
+          <div className="relative rounded-lg bg-[#030614]/42 border border-white/30 p-2.5 sm:p-3">
             {inspectedPoint ? (
-              <div className="mb-2 flex items-center justify-between text-xs font-mono tabular-nums text-slate-100" dir="ltr">
-                <span className="font-semibold text-white">{inspectedPoint.day.label}</span>
+              <div className="mb-1.5 flex items-center justify-between text-[11px] font-mono tabular-nums text-sky-100" dir="ltr">
+                <span className="font-semibold text-amber-300">{inspectedPoint.day.label}</span>
                 <span>
                   DL {inspectedPoint.day.downloadGb.toFixed(1)} GB · UL {inspectedPoint.day.uploadGb.toFixed(1)} GB · Total{' '}
                   {(inspectedPoint.day.downloadGb + inspectedPoint.day.uploadGb).toFixed(1)} GB
                 </span>
               </div>
             ) : (
-              <div className="mb-2 flex items-center justify-between text-xs font-mono tabular-nums text-slate-300/70" dir="ltr">
-                <span>{metrics.telemetryAvailable ? `7D Peak: ${maxChartGb.toFixed(1)} GB` : 'تاریخچهٔ هفتگی هنوز ثبت نشده'}</span>
+              <div className="mb-1.5 flex items-center justify-between text-[10.5px] font-mono tabular-nums text-sky-100" dir="ltr">
+                <span>7D Peak: {maxChartGb.toFixed(1)} GB</span>
                 <span>Hover day for breakdown</span>
               </div>
             )}
@@ -409,18 +440,17 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
             >
               <defs>
                 <linearGradient id={`area-dl-${svgUid}`} x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#94a3b8" stopOpacity="0.48" />
-                  <stop offset="65%" stopColor="#64748b" stopOpacity="0.14" />
-                  <stop offset="100%" stopColor="#090d12" stopOpacity="0" />
+                  <stop offset="0%" stopColor="#0ea5e9" stopOpacity="0.46" />
+                  <stop offset="65%" stopColor="#0284c7" stopOpacity="0.14" />
+                  <stop offset="100%" stopColor="#040710" stopOpacity="0" />
                 </linearGradient>
                 <linearGradient id={`stroke-dl-${svgUid}`} x1="0" y1="0" x2="1" y2="0">
-                  <stop offset="0%" stopColor="#e2e8f0" />
-                  <stop offset="50%" stopColor="#94a3b8" />
-                  <stop offset="100%" stopColor="#f43f5e" />
+                  <stop offset="0%" stopColor="#38bdf8" />
+                  <stop offset="55%" stopColor="#0ea5e9" />
+                  <stop offset="100%" stopColor="#f59e0b" />
                 </linearGradient>
               </defs>
 
-              {/* Subtle Horizontal Hairline Grid */}
               {[0.25, 0.5, 0.75, 1].map((ratio) => {
                 const gy = padY + usableH * (1 - ratio);
                 return (
@@ -430,13 +460,12 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
                     y1={gy}
                     x2={chartW - padX}
                     y2={gy}
-                    stroke="rgba(148, 163, 184, 0.14)"
+                    stroke="rgba(56, 189, 248, 0.14)"
                     strokeDasharray="3 4"
                   />
                 );
               })}
 
-              {/* Area + Curves */}
               {totalAreaPath && <path d={totalAreaPath} fill={`url(#area-dl-${svgUid})`} />}
               {totalLinePath && (
                 <path
@@ -451,14 +480,13 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
                 <path
                   d={uploadLinePath}
                   fill="none"
-                  stroke="#ff234b"
+                  stroke="#f59e0b"
                   strokeWidth="2"
                   strokeDasharray="4 4"
                   strokeLinecap="round"
                 />
               )}
 
-              {/* Interactive Hover Guide & Data Points */}
               {points.map((pt) => {
                 const isHovered = hoveredDayIdx === pt.idx;
                 return (
@@ -481,7 +509,7 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
                         y1={padY}
                         x2={pt.x}
                         y2={chartH - padY}
-                        stroke="rgba(255, 35, 75, 0.45)"
+                        stroke="rgba(245, 158, 11, 0.45)"
                         strokeWidth="1.2"
                       />
                     )}
@@ -489,16 +517,16 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
                       cx={pt.x}
                       cy={pt.yTotal}
                       r={isHovered ? 5.5 : 3.5}
-                      fill="#e2e8f0"
-                      stroke="#090d12"
+                      fill="#38bdf8"
+                      stroke="#040710"
                       strokeWidth="2"
                     />
                     <circle
                       cx={pt.x}
                       cy={pt.yUpload}
                       r={isHovered ? 4.5 : 2.8}
-                      fill="#ff234b"
-                      stroke="#090d12"
+                      fill="#f59e0b"
+                      stroke="#040710"
                       strokeWidth="1.5"
                     />
                   </g>
@@ -506,11 +534,11 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
               })}
             </svg>
 
-            <div className="mt-1 grid grid-cols-7 text-center text-[11px] font-medium text-slate-300/75">
+            <div className="mt-1 grid grid-cols-7 text-center text-[10px] font-medium text-sky-100">
               {series.map((day, idx) => (
                 <span
                   key={day.label}
-                  className={hoveredDayIdx === idx ? 'text-white font-semibold' : ''}
+                  className={hoveredDayIdx === idx ? 'text-amber-300 font-semibold' : ''}
                 >
                   {day.label}
                 </span>
@@ -518,7 +546,7 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
             </div>
           </div>
 
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-300/75">
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-[11px] text-sky-100">
             <span>
               {t.overview.protocolsActive}:{' '}
               {[settings.enableVless && 'VLESS', settings.enableTrojan && 'Trojan']
@@ -526,144 +554,102 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
                 .join(' + ')}{' '}
               {settings.fragment.enabled ? '· Fragment ON' : ''}
             </span>
-            <span className="font-mono tabular-nums" dir="ltr">
+            <span className="font-mono tabular-nums text-amber-200" dir="ltr">
               {settings.serverHost} · {settings.wsPath}
             </span>
           </div>
         </div>
 
         {/* Engine & Official Links Card */}
-        <div className="lg:col-span-5 neon-panel-surface rounded-2xl p-6 flex flex-col justify-between gap-5">
+        <div className="lg:col-span-5 neon-panel-surface rounded-xl p-4 flex flex-col justify-between gap-3.5">
           <div>
-            <div className="flex items-center justify-between gap-3 pb-4 border-b border-slate-500/20">
-              <div className="flex items-center gap-2.5 min-w-0">
-                <div className="w-9 h-9 rounded-xl bg-slate-500/15 border border-slate-400/25 flex items-center justify-center shrink-0">
-                  <Server className="w-4 h-4 text-slate-300" />
+            <div className="flex items-center justify-between gap-2 pb-3 border-b border-white/15">
+              <div className="flex items-center gap-2 min-w-0">
+                <div className="w-7 h-7 rounded-lg bg-amber-500/20 border border-amber-400/35 flex items-center justify-center shrink-0">
+                  <Server className="w-3.5 h-3.5 text-amber-300" />
                 </div>
                 <div className="min-w-0">
-                  <h2 className="text-base font-bold text-white truncate">{t.overview.engineTitle}</h2>
-                  <p className="text-xs text-slate-300/70 font-mono truncate" dir="ltr">
-                    {settings.xrayVersion} · {settings.wsPath}
+                  <h2 className="text-sm font-bold text-white truncate">{t.overview.engineTitle}</h2>
+                  <p className="text-[10.5px] text-sky-100 font-mono truncate" dir="ltr">
+                    v{settings.xrayVersion} · {settings.wsPath}
                   </p>
                 </div>
               </div>
               <button
                 type="button"
                 onClick={() => onNavigateTab('bot')}
-                className="px-3 py-1.5 rounded-xl bg-[#121820] hover:bg-[#1b222b] border border-slate-500/25 text-xs font-semibold text-slate-100 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                className="px-2.5 py-1 rounded-lg bg-[#030614]/45 hover:bg-white/15 border border-sky-400/55 text-[11px] font-semibold text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               >
                 {t.nav.bot}
               </button>
             </div>
 
-            <dl className="mt-4 divide-y divide-slate-500/15 text-sm">
-              <div className="py-2.5 flex items-center justify-between">
-                <dt className="text-xs text-slate-300/75 inline-flex items-center gap-2">
-                  <Activity className="w-3.5 h-3.5 text-[#ff234b]" />
+            <dl className="mt-2.5 divide-y divide-white/15 text-xs">
+              <div className="py-1.5 flex items-center justify-between">
+                <dt className="text-[11px] text-sky-100 inline-flex items-center gap-1.5">
+                  <Activity className="w-3 h-3 text-amber-300" />
                   {t.overview.uptime}
                 </dt>
-                <dd className="font-mono text-xs text-white tabular-nums" dir="ltr">
-                  {metrics.uptimeSeconds === null ? '—' : formatUptime(metrics.uptimeSeconds)}
+                <dd className="font-mono text-[11px] text-white tabular-nums" dir="ltr">
+                  {formatUptime(metrics.uptimeSeconds)}
                 </dd>
               </div>
-              <div className="py-2.5 flex items-center justify-between">
-                <dt className="text-xs text-slate-300/75 inline-flex items-center gap-2">
-                  <Cpu className="w-3.5 h-3.5 text-slate-400" />
+              <div className="py-1.5 flex items-center justify-between">
+                <dt className="text-[11px] text-sky-100 inline-flex items-center gap-1.5">
+                  <Cpu className="w-3 h-3 text-sky-300" />
                   {t.overview.cpuLoad}
                 </dt>
-                <dd className="font-mono text-xs text-white tabular-nums">{metrics.cpuLoadPercent === null ? '—' : `${metrics.cpuLoadPercent}%`}</dd>
+                <dd className="font-mono text-[11px] text-white tabular-nums">{metrics.cpuLoadPercent}%</dd>
               </div>
-              <div className="py-2.5 flex items-center justify-between">
-                <dt className="text-xs text-slate-300/75 inline-flex items-center gap-2">
-                  <HardDrive className="w-3.5 h-3.5 text-slate-400" />
+              <div className="py-1.5 flex items-center justify-between">
+                <dt className="text-[11px] text-sky-100 inline-flex items-center gap-1.5">
+                  <HardDrive className="w-3 h-3 text-sky-300" />
                   {t.overview.memory}
                 </dt>
-                <dd className="font-mono text-xs text-white tabular-nums" dir="ltr">
-                  {metrics.memoryUsedMb === null || metrics.memoryTotalMb === null ? '—' : `${metrics.memoryUsedMb} MB / ${metrics.memoryTotalMb} MB`}
+                <dd className="font-mono text-[11px] text-white tabular-nums" dir="ltr">
+                  {metrics.memoryUsedMb} MB / {metrics.memoryTotalMb} MB
                 </dd>
               </div>
-              <div className="py-2.5 flex items-center justify-between">
-                <dt className="text-xs text-slate-300/75">{t.overview.runtime}</dt>
-                <dd className="font-mono text-xs text-slate-200 tabular-nums" dir="ltr">
+              <div className="py-1.5 flex items-center justify-between">
+                <dt className="text-[11px] text-sky-100">{t.overview.runtime}</dt>
+                <dd className="font-mono text-[11px] text-amber-200 tabular-nums" dir="ltr">
                   {metrics.nodeVersion}
                 </dd>
               </div>
             </dl>
           </div>
 
-          <div className="pt-4 border-t border-slate-500/20 space-y-3">
-            <h3 className="text-xs font-semibold text-slate-200/85">
-              {t.overview.officialLinks}
-            </h3>
-            <div className="grid grid-cols-2 gap-2.5 text-xs">
-              <a
-                href={telegramUrl(settings.telegramChannel)}
-                target="_blank"
-                rel="noreferrer"
-                className="flex items-center justify-between px-3 py-2 rounded-xl bg-[#10151c] hover:bg-[#252c36] border border-slate-500/20 text-slate-100 transition-colors"
-              >
-                <span className="inline-flex items-center gap-1.5 truncate" dir="ltr">
-                  <Send className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                  {settings.telegramChannel}
-                </span>
-                <ExternalLink className="w-3 h-3 text-slate-300/60 shrink-0" />
-              </a>
-
-              <a
-                href={telegramUrl(settings.telegramGroup)}
-                target="_blank"
-                rel="noreferrer"
-                className="flex items-center justify-between px-3 py-2 rounded-xl bg-[#10151c] hover:bg-[#252c36] border border-slate-500/20 text-slate-100 transition-colors"
-              >
-                <span className="inline-flex items-center gap-1.5 truncate" dir="ltr">
-                  <Send className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                  {settings.telegramGroup}
-                </span>
-                <ExternalLink className="w-3 h-3 text-slate-300/60 shrink-0" />
-              </a>
-
-              <a
-                href={telegramUrl(settings.telegramSupport)}
-                target="_blank"
-                rel="noreferrer"
-                className="flex items-center justify-between px-3 py-2 rounded-xl bg-[#10151c] hover:bg-[#252c36] border border-[#ff234b]/25 text-slate-100 transition-colors"
-              >
-                <span className="inline-flex items-center gap-1.5 truncate" dir="ltr">
-                  <Send className="w-3.5 h-3.5 text-[#ff234b] shrink-0" />
-                  {settings.telegramSupport}
-                </span>
-                <ExternalLink className="w-3 h-3 text-slate-300/60 shrink-0" />
-              </a>
-
-              <a
-                href={settings.githubUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="flex items-center justify-between px-3 py-2 rounded-xl bg-[#10151c] hover:bg-[#252c36] border border-slate-500/20 text-slate-100 transition-colors"
-              >
-                <span className="inline-flex items-center gap-1.5 truncate">
-                  <Github className="w-3.5 h-3.5 text-slate-300 shrink-0" />
-                  {t.login.github}
-                </span>
-                <ExternalLink className="w-3 h-3 text-slate-300/60 shrink-0" />
-              </a>
-            </div>
+          <div className="pt-3 border-t border-white/20 grid grid-cols-2 gap-2 text-[11px]">
+            <button
+              type="button"
+              onClick={() => onNavigateTab('announcements')}
+              className="px-3 py-2 rounded-lg bg-[#030614]/45 hover:bg-white/15 border border-amber-400/50 text-amber-200 font-semibold transition-colors cursor-pointer whitespace-nowrap"
+            >
+              {t.nav.announcements}
+            </button>
+            <button
+              type="button"
+              onClick={() => onNavigateTab('support')}
+              className="px-3 py-2 rounded-lg bg-[#030614]/45 hover:bg-white/15 border border-sky-400/50 text-sky-100 font-semibold transition-colors cursor-pointer whitespace-nowrap"
+            >
+              {t.nav.support}
+            </button>
           </div>
         </div>
       </div>
 
       {/* Bottom Split: Top Clients + Live Activity Logs */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        <div className="lg:col-span-7 neon-panel-surface rounded-2xl overflow-hidden">
-          <div className="px-6 py-4 border-b border-slate-500/20 flex items-center justify-between">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+        <div className="lg:col-span-7 neon-panel-surface rounded-xl overflow-hidden">
+          <div className="px-4 py-3 border-b border-white/15 flex items-center justify-between">
             <div>
-              <h2 className="text-base font-bold text-white">{t.overview.topClients}</h2>
-              <p className="text-xs text-slate-300/70">{t.overview.topClientsSub}</p>
+              <h2 className="text-sm font-bold text-white">{t.overview.topClients}</h2>
+              <p className="text-[11px] text-sky-100">{t.overview.topClientsSub}</p>
             </div>
             <button
               type="button"
               onClick={() => onNavigateTab('clients')}
-              className="px-3.5 py-1.5 rounded-xl bg-slate-600/25 hover:bg-slate-600/40 border border-slate-500/35 text-xs font-semibold text-slate-100 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="px-2.5 py-1 rounded-lg bg-amber-500/25 hover:bg-amber-500/40 border border-amber-400/45 text-[11px] font-semibold text-amber-100 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               {t.overview.viewAll}
             </button>
@@ -672,32 +658,32 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
           <div className="overflow-x-auto">
             <table className="w-full text-start border-collapse">
               <thead>
-                <tr className="border-b border-slate-500/15 text-[11px] font-semibold text-slate-300/70">
-                  <th className="py-3 px-6 text-start">{t.clients.colClient}</th>
-                  <th className="py-3 px-4 text-start">{t.clients.colState}</th>
-                  <th className="py-3 px-4 text-end">{t.clients.colTraffic}</th>
-                  <th className="py-3 px-6 text-end">{t.clients.colIps}</th>
+                <tr className="border-b border-white/15 text-[10.5px] font-semibold text-amber-200">
+                  <th className="py-2 px-4 text-start">{t.clients.colClient}</th>
+                  <th className="py-2 px-3 text-start">{t.clients.colState}</th>
+                  <th className="py-2 px-3 text-end">{t.clients.colTraffic}</th>
+                  <th className="py-2 px-4 text-end">{t.clients.colIps}</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-500/10 text-sm">
+              <tbody className="divide-y divide-white/10 text-xs">
                 {clients.slice(0, 4).map((client) => {
                   const st = getClientStatus(client);
                   return (
-                    <tr key={client.id} className="hover:bg-slate-500/5 transition-colors">
-                      <td className="py-3 px-6">
-                        <div className="font-semibold text-white">{client.name}</div>
-                        <div className="text-xs font-mono text-slate-300/60" dir="ltr">
+                    <tr key={client.id} className="hover:bg-white/5 transition-colors">
+                      <td className="py-2 px-4">
+                        <div className="font-semibold text-white text-xs">{client.name}</div>
+                        <div className="text-[10.5px] font-mono text-sky-100" dir="ltr">
                           {client.uuid}
                         </div>
                       </td>
-                      <td className="py-3 px-4">
+                      <td className="py-2 px-3">
                         <span
-                          className={`text-xs font-medium ${
+                          className={`text-[11px] font-semibold ${
                             st.key === 'active'
-                              ? 'text-emerald-400'
+                              ? 'text-emerald-300'
                               : st.key === 'disabled'
-                                ? 'text-slate-400'
-                                : 'text-[#ff536f]'
+                                ? 'text-sky-200/70'
+                                : 'text-red-300'
                           }`}
                         >
                           {st.key === 'active'
@@ -709,10 +695,10 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
                                 : t.clients.expiredLabel}
                         </span>
                       </td>
-                      <td className="py-3 px-4 text-end font-mono text-xs text-slate-200 tabular-nums" dir="ltr">
+                      <td className="py-2 px-3 text-end font-mono text-[11px] text-sky-100 tabular-nums" dir="ltr">
                         {formatBytes(client.usedBytes)}
                       </td>
-                      <td className="py-3 px-6 text-end font-mono text-xs text-slate-300 tabular-nums">
+                      <td className="py-2 px-4 text-end font-mono text-[11px] text-amber-200 tabular-nums">
                         {client.maxConnections}
                       </td>
                     </tr>
@@ -720,7 +706,7 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
                 })}
                 {clients.length === 0 && (
                   <tr>
-                    <td colSpan={4} className="py-8 text-center text-xs text-slate-300/60">
+                    <td colSpan={4} className="py-6 text-center text-[11px] text-sky-100">
                       {t.overview.noClients}
                     </td>
                   </tr>
@@ -731,19 +717,19 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
         </div>
 
         {/* Live Activity Log */}
-        <div className="lg:col-span-5 neon-panel-surface rounded-2xl overflow-hidden">
-          <div className="px-6 py-4 border-b border-slate-500/20 flex items-center gap-2.5">
-            <Terminal className="w-4 h-4 text-[#ff234b]" />
+        <div className="lg:col-span-5 neon-panel-surface rounded-xl overflow-hidden">
+          <div className="px-4 py-3 border-b border-white/15 flex items-center gap-2">
+            <Terminal className="w-3.5 h-3.5 text-amber-400" />
             <div>
-              <h2 className="text-base font-bold text-white">{t.overview.activityLog}</h2>
-              <p className="text-xs text-slate-300/70">{t.overview.activitySub}</p>
+              <h2 className="text-sm font-bold text-white">{t.overview.activityLog}</h2>
+              <p className="text-[11px] text-sky-100">{t.overview.activitySub}</p>
             </div>
           </div>
-          <div className="divide-y divide-slate-500/10 max-h-72 overflow-y-auto">
+          <div className="divide-y divide-white/10 max-h-60 overflow-y-auto">
             {logs.slice(0, 8).map((entry) => (
-              <div key={entry.id} className="px-5 py-3 flex items-start justify-between gap-3 text-xs">
-                <span className="text-slate-100/90 leading-relaxed">{entry.message}</span>
-                <span className="font-mono text-[11px] text-slate-300/60 shrink-0 tabular-nums" dir="ltr">
+              <div key={entry.id} className="px-4 py-2 flex items-start justify-between gap-2 text-[11px]">
+                <span className="text-sky-100 leading-relaxed">{entry.message}</span>
+                <span className="font-mono text-[10px] text-amber-100 shrink-0 tabular-nums" dir="ltr">
                   {new Date(entry.timestamp).toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'})}
                 </span>
               </div>

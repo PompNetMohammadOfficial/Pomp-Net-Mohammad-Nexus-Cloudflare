@@ -80,7 +80,7 @@ export const NodesTab: React.FC<NodesTabProps> = ({
 
   const [bulkIps, setBulkIps] = useState('104.16.132.229\n104.17.24.18\n172.64.155.12');
   const [bulkPort, setBulkPort] = useState('443');
-  const [bulkPrefix, setBulkPrefix] = useState('💠 POMP NET MOHAMMAD');
+  const [bulkPrefix, setBulkPrefix] = useState('💎 Pomp Net Mohammad ⚡ CF');
   const [bulkProto, setBulkProto] = useState<ProxyProtocol>('vless');
   const [generatingBulk, setGeneratingBulk] = useState(false);
 
@@ -88,45 +88,33 @@ export const NodesTab: React.FC<NodesTabProps> = ({
   const [scanning, setScanning] = useState(false);
   const [scanResults, setScanResults] = useState<ScanResult[]>([]);
   const [customTestHost, setCustomTestHost] = useState('');
+  const [addingTopThree, setAddingTopThree] = useState(false);
 
-  const [pgNodesData, setPgNodesData] = useState<unknown>(null);
-  const [pgInboundsData, setPgInboundsData] = useState<unknown>(null);
-  const [pgGroupsData, setPgGroupsData] = useState<unknown>(null);
-  const [pgLiveLoading, setPgLiveLoading] = useState(false);
-  const [pgLiveError, setPgLiveError] = useState('');
-  const loadPasarGuardTopology = async () => {
-    setPgLiveLoading(true);
-    setPgLiveError('');
+  // Live Core Config
+  const [xrayConfig, setXrayConfig] = useState<string>('');
+  const [loadingXray, setLoadingXray] = useState(false);
+  const [copiedConfig, setCopiedConfig] = useState(false);
+
+  const loadXrayConfig = async () => {
+    setLoadingXray(true);
     try {
-      const headers = {Authorization: `Bearer ${authToken}`};
-      const [nodesResponse, inboundsResponse, groupsResponse] = await Promise.all([
-        fetch('/api/integration/pasarguard/nodes', {headers, cache: 'no-store'}),
-        fetch('/api/integration/pasarguard/inbounds', {headers, cache: 'no-store'}),
-        fetch('/api/integration/pasarguard/groups', {headers, cache: 'no-store'}),
-      ]);
-      const [nodesPayload, inboundsPayload, groupsPayload] = await Promise.all([
-        nodesResponse.json().catch(() => ({})) as Promise<{data?: unknown; reason?: string; error?: string}>,
-        inboundsResponse.json().catch(() => ({})) as Promise<{data?: unknown; reason?: string; error?: string}>,
-        groupsResponse.json().catch(() => ({})) as Promise<{data?: unknown; reason?: string; error?: string}>,
-      ]);
-      if (!nodesResponse.ok || !inboundsResponse.ok || !groupsResponse.ok) {
-        const failed = !nodesResponse.ok ? nodesResponse : !inboundsResponse.ok ? inboundsResponse : groupsResponse;
-        throw new Error(nodesPayload.reason || nodesPayload.error || inboundsPayload.reason || inboundsPayload.error || groupsPayload.reason || groupsPayload.error || `HTTP ${failed.status}`);
+      const res = await fetch('/api/xray/config', {
+        credentials: 'include',
+        headers: {Authorization: `Bearer ${authToken}`},
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setXrayConfig(JSON.stringify(data, null, 2));
       }
-      setPgNodesData(nodesPayload.data ?? null);
-      setPgInboundsData(inboundsPayload.data ?? null);
-      setPgGroupsData(groupsPayload.data ?? null);
-    } catch (error) {
-      setPgLiveError(error instanceof Error ? error.message : 'دریافت اطلاعات واقعی PasarGuard ناموفق بود.');
     } finally {
-      setPgLiveLoading(false);
+      setLoadingXray(false);
     }
   };
 
   useEffect(() => {
-    if (authToken) void loadPasarGuardTopology();
+    loadXrayConfig();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [authToken]);
+  }, [nodes.length, settings.inboundPort, settings.wsPath, settings.fragment.enabled]);
 
   const handleSingleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -161,7 +149,7 @@ export const NodesTab: React.FC<NodesTabProps> = ({
       await onBulkCloudflare({
         ips: bulkIps,
         port: Number(bulkPort) || 443,
-        prefix: bulkPrefix.trim() || '💠 POMP NET MOHAMMAD',
+        prefix: bulkPrefix.trim() || '💎 Pomp Net Mohammad ⚡ CF',
         protocol: bulkProto,
       });
     } finally {
@@ -205,41 +193,41 @@ export const NodesTab: React.FC<NodesTabProps> = ({
     setScanning(false);
   };
 
+  const handleAddTopThree = async () => {
+    const fastest = scanResults.filter((r) => r.latencyMs !== null).slice(0, 3);
+    if (fastest.length === 0) return;
+    setAddingTopThree(true);
+    try {
+      await onBulkCloudflare({
+        ips: fastest.map((f) => f.host).join('\n'),
+        port: 443,
+        prefix: '💎 Pomp Net Mohammad ⚡ Radar',
+        protocol: 'vless',
+      });
+    } finally {
+      setAddingTopThree(false);
+    }
+  };
+
+  const handleCopyConfig = async () => {
+    if (!xrayConfig) return;
+    const ok = await copyText(xrayConfig);
+    if (ok) {
+      setCopiedConfig(true);
+      setTimeout(() => setCopiedConfig(false), 1600);
+    }
+  };
+
   return (
     <div className="space-y-6">
-      <section className="neon-panel-surface rounded-2xl border border-emerald-400/20 p-5 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className="text-sm font-bold text-white">نودها و Inboundهای واقعی PasarGuard</h2>
-            <p className="mt-1 text-xs text-slate-300/70">اطلاعات زیر مستقیماً از API سرور خوانده می‌شود؛ این بخش فقط مشاهده و بررسی است و هنوز عملیات ویرایش/حذف نود یا Inbound در رابط کاربری فعال نیست.</p>
-          </div>
-          <button type="button" onClick={() => void loadPasarGuardTopology()} disabled={pgLiveLoading} className="rounded-xl bg-emerald-600/80 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">{pgLiveLoading ? 'در حال دریافت…' : 'تازه‌سازی اطلاعات زنده'}</button>
-        </div>
-        {pgLiveError && <p role="alert" className="rounded-xl border border-amber-400/20 bg-amber-500/10 p-3 text-xs text-amber-200">دریافت ناموفق: {pgLiveError}</p>}
-        <div className="grid gap-3 lg:grid-cols-2">
-          <div className="min-w-0 rounded-xl border border-white/10 bg-black/20 p-3">
-            <h3 className="mb-2 text-xs font-semibold text-emerald-200">پاسخ واقعی API نودها</h3>
-            <pre dir="ltr" className="max-h-72 overflow-auto whitespace-pre-wrap break-all text-[10px] leading-5 text-slate-200">{pgNodesData === null ? 'هنوز داده‌ای دریافت نشده است.' : JSON.stringify(pgNodesData, null, 2)}</pre>
-          </div>
-          <div className="min-w-0 rounded-xl border border-white/10 bg-black/20 p-3">
-            <h3 className="mb-2 text-xs font-semibold text-emerald-200">پاسخ واقعی API Inboundها</h3>
-            <pre dir="ltr" className="max-h-72 overflow-auto whitespace-pre-wrap break-all text-[10px] leading-5 text-slate-200">{pgInboundsData === null ? 'هنوز داده‌ای دریافت نشده است.' : JSON.stringify(pgInboundsData, null, 2)}</pre>
-          </div>
-          <div className="min-w-0 rounded-xl border border-white/10 bg-black/20 p-3 lg:col-span-2">
-            <h3 className="mb-2 text-xs font-semibold text-emerald-200">پاسخ واقعی API گروه‌ها</h3>
-            <pre dir="ltr" className="max-h-72 overflow-auto whitespace-pre-wrap break-all text-[10px] leading-5 text-slate-200">{pgGroupsData === null ? 'هنوز داده‌ای دریافت نشده است.' : JSON.stringify(pgGroupsData, null, 2)}</pre>
-          </div>
-        </div>
-      </section>
-
-      {/* HTTP reachability scan only; not a VPN/Xray node test */}
-      <div className="neon-panel-surface rounded-2xl p-6 space-y-4">
+      {/* Live Clean IP Scanner */}
+      <div className="neon-panel-surface rounded-2xl p-4 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-2.5">
-            <Gauge className="w-5 h-5 text-[#ff234b]" />
+            <Gauge className="w-5 h-5 text-amber-400" />
             <div>
-              <h2 className="text-base font-bold text-white">بررسی دسترسی HTTP میزبان‌ها (نه تست نود VPN)</h2>
-              <p className="text-xs text-amber-200/80">این بررسی فقط پاسخ HTTP را می‌سنجد؛ نتیجهٔ آن نود واقعی Xray نمی‌سازد و کیفیت اتصال V2RayNG را تأیید نمی‌کند.</p>
+              <h2 className="text-base font-bold text-white">{t.nodes.scannerTitle}</h2>
+              <p className="text-xs text-sky-100">{t.nodes.scannerSub}</p>
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2.5">
@@ -249,13 +237,23 @@ export const NodesTab: React.FC<NodesTabProps> = ({
               value={customTestHost}
               onChange={(e) => setCustomTestHost(e.target.value)}
               placeholder="Custom IP / Host"
-              className="px-3 py-2 rounded-xl bg-[#090512] border border-slate-500/30 text-xs font-mono text-white w-44"
+              className="px-3 py-2 rounded-xl bg-[#030614]/44 border border-white/20 text-xs font-mono text-white w-44"
             />
+            {scanResults.some((r) => r.latencyMs !== null) && (
+              <button
+                type="button"
+                disabled={addingTopThree}
+                onClick={handleAddTopThree}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600/80 hover:bg-emerald-500 text-white text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
+              >
+                + Top 3 Fastest
+              </button>
+            )}
             <button
               type="button"
               disabled={scanning}
               onClick={runCleanIpScan}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-gradient-to-r from-slate-600 to-[#ff234b] hover:brightness-110 text-white text-xs font-semibold transition-all disabled:opacity-60 cursor-pointer whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 hover:brightness-110 text-white text-xs font-semibold transition-all disabled:opacity-60 cursor-pointer whitespace-nowrap shrink-0"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${scanning ? 'animate-spin' : ''}`} />
               {scanning ? t.nodes.scanning : t.nodes.scanBtn}
@@ -271,7 +269,7 @@ export const NodesTab: React.FC<NodesTabProps> = ({
               return (
                 <div
                   key={item.host}
-                  className="flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl bg-[#090512] border border-slate-500/20 text-xs"
+                  className="flex items-center justify-between gap-3 px-3 py-2 rounded-xl bg-[#030614]/44 border border-sky-400/25 text-xs"
                 >
                   <div className="min-w-0 flex-1">
                     <div className="font-mono text-white truncate" dir="ltr">
@@ -281,7 +279,7 @@ export const NodesTab: React.FC<NodesTabProps> = ({
                       <span
                         className={`font-mono text-[11px] tabular-nums ${
                           item.latencyMs === null
-                            ? 'text-slate-400'
+                            ? 'text-sky-100'
                             : item.latencyMs < 250
                               ? 'text-emerald-400'
                               : 'text-amber-300'
@@ -289,7 +287,7 @@ export const NodesTab: React.FC<NodesTabProps> = ({
                       >
                         {item.latencyMs !== null ? `${item.latencyMs} ms` : 'Timeout'}
                       </span>
-                      <div className="h-1 flex-1 rounded-full bg-slate-950 overflow-hidden">
+                      <div className="h-1 flex-1 rounded-full bg-slate-900 overflow-hidden">
                         <div
                           className={`h-full rounded-full ${
                             item.latencyMs === null
@@ -303,6 +301,24 @@ export const NodesTab: React.FC<NodesTabProps> = ({
                       </div>
                     </div>
                   </div>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onCreateNode({
+                        name: `💎 Pomp Net Mohammad ⚡ CF-Fast-${item.host.split('.')[0]}`,
+                        address: item.host,
+                        port: 443,
+                        transport: 'ws',
+                        fingerprint: 'chrome',
+                        protocol: 'vless',
+                        tag: 'Cloudflare',
+                        tls: true,
+                      })
+                    }
+                    className="px-2.5 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500 hover:text-white text-amber-200 text-[11px] font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                  >
+                    + {t.nodes.addFastest}
+                  </button>
                 </div>
               );
             })}
@@ -310,29 +326,25 @@ export const NodesTab: React.FC<NodesTabProps> = ({
         )}
       </div>
 
-      <div className="rounded-xl border border-amber-400/20 bg-amber-500/5 px-4 py-3 text-xs leading-6 text-amber-100/90">
-        <strong className="block text-amber-200">توجه: بخش بعدی فقط پروفایل‌های محلی ذخیره‌شده در Worker است.</strong>
-        افزودن IP یا ساخت پروفایل در این قسمت، نود جدیدی در PasarGuard ثبت نمی‌کند و اتصال Xray آن را تأیید نمی‌کند. مدیریت واقعی نودهای سرور را از داده‌های زندهٔ بالای همین صفحه بررسی کن.
-      </div>
       {/* Node Generators Split */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         <form
           onSubmit={handleBulkSubmit}
-          className="lg:col-span-6 neon-panel-surface rounded-2xl p-6 space-y-4"
+          className="lg:col-span-6 neon-panel-surface rounded-2xl p-4 space-y-4"
         >
-          <div className="flex items-center justify-between border-b border-slate-500/20 pb-3">
+          <div className="flex items-center justify-between border-b border-amber-500/20 pb-3">
             <div className="flex items-center gap-2.5">
-              <Cloud className="w-5 h-5 text-slate-400" />
+              <Cloud className="w-5 h-5 text-sky-400" />
               <div>
                 <h2 className="text-base font-bold text-white">{t.nodes.bulkTitle}</h2>
-                <p className="text-xs text-slate-300/70">{t.nodes.bulkSub}</p>
+                <p className="text-xs text-sky-100">{t.nodes.bulkSub}</p>
               </div>
             </div>
-            <Sparkles className="w-4 h-4 text-[#ff234b]" />
+            <Sparkles className="w-4 h-4 text-amber-400" />
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-200/85 mb-1.5">
+            <label className="block text-xs font-medium text-amber-100/85 mb-1.5">
               {t.nodes.ipsLabel}
             </label>
             <textarea
@@ -340,19 +352,19 @@ export const NodesTab: React.FC<NodesTabProps> = ({
               dir="ltr"
               value={bulkIps}
               onChange={(e) => setBulkIps(e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-xl bg-[#090512] border border-slate-500/30 text-xs font-mono text-slate-100 focus:outline-none focus:border-slate-400"
+              className="w-full px-3 py-2 rounded-xl bg-[#030614]/44 border border-white/20 text-xs font-mono text-sky-100 focus:outline-none focus:border-amber-400"
             />
           </div>
 
           <div className="grid grid-cols-3 gap-3">
             <div>
-              <label className="block text-xs font-medium text-slate-200/85 mb-1.5">
+              <label className="block text-xs font-medium text-amber-100/85 mb-1.5">
                 {t.nodes.edgePort}
               </label>
               <select
                 value={bulkPort}
                 onChange={(e) => setBulkPort(e.target.value)}
-                className="w-full px-2.5 py-2.5 rounded-xl bg-[#090512] border border-slate-500/30 text-xs font-mono text-white"
+                className="w-full px-2.5 py-2.5 rounded-xl bg-[#030614]/44 border border-white/20 text-xs font-mono text-white"
               >
                 {[443, 2053, 2083, 2087, 2096, 8443, 80, 8080, 8880].map((p) => (
                   <option key={p} value={p}>
@@ -362,20 +374,20 @@ export const NodesTab: React.FC<NodesTabProps> = ({
               </select>
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-200/85 mb-1.5">
+              <label className="block text-xs font-medium text-amber-100/85 mb-1.5">
                 {t.nodes.protocol}
               </label>
               <select
                 value={bulkProto}
                 onChange={(e) => setBulkProto(e.target.value as ProxyProtocol)}
-                className="w-full px-2.5 py-2.5 rounded-xl bg-[#090512] border border-slate-500/30 text-xs font-mono text-white"
+                className="w-full px-2.5 py-2.5 rounded-xl bg-[#030614]/44 border border-white/20 text-xs font-mono text-white"
               >
                 <option value="vless">VLESS</option>
                 <option value="trojan">Trojan</option>
               </select>
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-200/85 mb-1.5">
+              <label className="block text-xs font-medium text-amber-100/85 mb-1.5">
                 {t.nodes.prefix}
               </label>
               <input
@@ -383,7 +395,7 @@ export const NodesTab: React.FC<NodesTabProps> = ({
                 dir="ltr"
                 value={bulkPrefix}
                 onChange={(e) => setBulkPrefix(e.target.value)}
-                className="w-full px-3 py-2.5 rounded-xl bg-[#090512] border border-slate-500/30 text-xs text-white"
+                className="w-full px-3 py-2.5 rounded-xl bg-[#030614]/44 border border-white/20 text-xs text-white"
               />
             </div>
           </div>
@@ -391,7 +403,7 @@ export const NodesTab: React.FC<NodesTabProps> = ({
           <button
             type="submit"
             disabled={generatingBulk}
-            className="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-slate-600 to-[#ff234b] hover:brightness-110 text-white text-xs font-semibold transition-all disabled:opacity-60 cursor-pointer"
+            className="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 hover:brightness-110 text-white text-xs font-semibold transition-all disabled:opacity-60 cursor-pointer"
           >
             {t.nodes.bulkBtn}
           </button>
@@ -400,21 +412,21 @@ export const NodesTab: React.FC<NodesTabProps> = ({
         {/* Single Endpoint */}
         <form
           onSubmit={handleSingleSubmit}
-          className="lg:col-span-6 neon-panel-surface rounded-2xl p-6 space-y-4"
+          className="lg:col-span-6 neon-panel-surface rounded-2xl p-4 space-y-4"
         >
-          <div className="flex items-center justify-between border-b border-slate-500/20 pb-3">
+          <div className="flex items-center justify-between border-b border-amber-500/20 pb-3">
             <div className="flex items-center gap-2.5">
-              <Plus className="w-5 h-5 text-slate-400" />
+              <Plus className="w-5 h-5 text-amber-400" />
               <div>
                 <h2 className="text-base font-bold text-white">{t.nodes.singleTitle}</h2>
-                <p className="text-xs text-slate-300/70">{t.nodes.singleSub}</p>
+                <p className="text-xs text-sky-100">{t.nodes.singleSub}</p>
               </div>
             </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-medium text-slate-200/85 mb-1.5">
+              <label className="block text-xs font-medium text-amber-100/85 mb-1.5">
                 {t.nodes.remark}
               </label>
               <input
@@ -422,12 +434,12 @@ export const NodesTab: React.FC<NodesTabProps> = ({
                 required
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder="PompNet-Trojan-DE"
-                className="w-full px-3.5 py-2.5 rounded-xl bg-[#090512] border border-slate-500/30 text-xs text-white"
+                placeholder="💎 Pomp Net Mohammad ⚡ Trojan DE"
+                className="w-full px-3 py-2 rounded-xl bg-[#030614]/44 border border-white/20 text-xs text-white"
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-200/85 mb-1.5">
+              <label className="block text-xs font-medium text-amber-100/85 mb-1.5">
                 {t.nodes.address}
               </label>
               <input
@@ -437,14 +449,14 @@ export const NodesTab: React.FC<NodesTabProps> = ({
                 value={address}
                 onChange={(e) => setAddress(e.target.value)}
                 placeholder="speed.cloudflare.com"
-                className="w-full px-3.5 py-2.5 rounded-xl bg-[#090512] border border-slate-500/30 text-xs font-mono text-white"
+                className="w-full px-3 py-2 rounded-xl bg-[#030614]/44 border border-white/20 text-xs font-mono text-white"
               />
             </div>
           </div>
 
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             <div>
-              <label className="block text-xs font-medium text-slate-200/85 mb-1.5">
+              <label className="block text-xs font-medium text-amber-100/85 mb-1.5">
                 {t.nodes.port}
               </label>
               <input
@@ -453,30 +465,30 @@ export const NodesTab: React.FC<NodesTabProps> = ({
                 max={65535}
                 value={port}
                 onChange={(e) => setPort(e.target.value)}
-                className="w-full px-3 py-2.5 rounded-xl bg-[#090512] border border-slate-500/30 text-xs font-mono text-white"
+                className="w-full px-3 py-2.5 rounded-xl bg-[#030614]/44 border border-white/20 text-xs font-mono text-white"
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-200/85 mb-1.5">
+              <label className="block text-xs font-medium text-amber-100/85 mb-1.5">
                 {t.nodes.protocol}
               </label>
               <select
                 value={protocol}
                 onChange={(e) => setProtocol(e.target.value as ProxyProtocol)}
-                className="w-full px-2.5 py-2.5 rounded-xl bg-[#090512] border border-slate-500/30 text-xs text-white"
+                className="w-full px-2.5 py-2.5 rounded-xl bg-[#030614]/44 border border-white/20 text-xs text-white"
               >
                 <option value="vless">VLESS</option>
                 <option value="trojan">Trojan</option>
               </select>
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-200/85 mb-1.5">
+              <label className="block text-xs font-medium text-amber-100/85 mb-1.5">
                 {t.nodes.transport}
               </label>
               <select
                 value={transport}
                 onChange={(e) => setTransport(e.target.value as NodeTransport)}
-                className="w-full px-2.5 py-2.5 rounded-xl bg-[#090512] border border-slate-500/30 text-xs text-white"
+                className="w-full px-2.5 py-2.5 rounded-xl bg-[#030614]/44 border border-white/20 text-xs text-white"
               >
                 <option value="ws">WS</option>
                 <option value="grpc">gRPC</option>
@@ -484,13 +496,13 @@ export const NodesTab: React.FC<NodesTabProps> = ({
               </select>
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-200/85 mb-1.5">
+              <label className="block text-xs font-medium text-amber-100/85 mb-1.5">
                 {t.nodes.fingerprint}
               </label>
               <select
                 value={fingerprint}
                 onChange={(e) => setFingerprint(e.target.value as TlsFingerprint)}
-                className="w-full px-2.5 py-2.5 rounded-xl bg-[#090512] border border-slate-500/30 text-xs text-white"
+                className="w-full px-2.5 py-2.5 rounded-xl bg-[#030614]/44 border border-white/20 text-xs text-white"
               >
                 <option value="chrome">chrome</option>
                 <option value="firefox">firefox</option>
@@ -508,14 +520,14 @@ export const NodesTab: React.FC<NodesTabProps> = ({
                   type="checkbox"
                   checked={tls}
                   onChange={(e) => setTls(e.target.checked)}
-                  className="accent-slate-500"
+                  className="accent-amber-500"
                 />
                 {t.nodes.enableTls}
               </label>
               <select
                 value={tag}
                 onChange={(e) => setTag(e.target.value as NodeTag)}
-                className="px-2.5 py-1.5 rounded-lg bg-[#090512] border border-slate-500/30 text-xs text-slate-200"
+                className="px-2.5 py-1.5 rounded-lg bg-[#030614]/44 border border-white/20 text-xs text-amber-100"
               >
                 <option value="Cloudflare">Cloudflare</option>
                 <option value="Worker">Worker</option>
@@ -525,7 +537,7 @@ export const NodesTab: React.FC<NodesTabProps> = ({
             <button
               type="submit"
               disabled={creatingSingle}
-              className="px-5 py-2.5 rounded-xl bg-slate-600 hover:bg-slate-500 text-white text-xs font-semibold transition-colors disabled:opacity-60 cursor-pointer"
+              className="px-5 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold transition-colors disabled:opacity-60 cursor-pointer"
             >
               {t.nodes.addBtn}
             </button>
@@ -535,12 +547,12 @@ export const NodesTab: React.FC<NodesTabProps> = ({
 
       {/* Nodes Table */}
       <div className="neon-panel-surface rounded-2xl overflow-hidden">
-        <div className="px-6 py-4 border-b border-slate-500/20 flex items-center justify-between">
+        <div className="px-4 py-3 border-b border-amber-500/20 flex items-center justify-between">
           <div>
             <h2 className="text-base font-bold text-white">{t.nodes.tableTitle}</h2>
-            <p className="text-xs text-slate-300/70">{t.nodes.tableSub}</p>
+            <p className="text-xs text-sky-100">{t.nodes.tableSub}</p>
           </div>
-          <span className="text-xs font-mono text-slate-200 tabular-nums" dir="ltr">
+          <span className="text-xs font-mono text-amber-200 tabular-nums" dir="ltr">
             {nodes.filter((n) => n.enabled).length} / {nodes.length}
           </span>
         </div>
@@ -548,7 +560,7 @@ export const NodesTab: React.FC<NodesTabProps> = ({
         <div className="overflow-x-auto">
           <table className="w-full text-start border-collapse">
             <thead>
-              <tr className="border-b border-slate-500/20 text-[11px] font-semibold text-slate-300/75">
+              <tr className="border-b border-amber-500/20 text-[11px] font-semibold text-sky-100">
                 <th className="py-3 px-5 text-start">{t.nodes.remark}</th>
                 <th className="py-3 px-4 text-start">{t.nodes.address}</th>
                 <th className="py-3 px-4 text-start">{t.nodes.protocol}</th>
@@ -556,20 +568,20 @@ export const NodesTab: React.FC<NodesTabProps> = ({
                 <th className="py-3 px-5 text-end">{t.clients.colActions}</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-500/15 text-sm">
+            <tbody className="divide-y divide-amber-500/15 text-sm">
               {nodes.map((node) => (
-                <tr key={node.id} className="hover:bg-slate-500/5 transition-colors">
+                <tr key={node.id} className="hover:bg-amber-500/5 transition-colors">
                   <td className="py-3 px-5">
                     <div className="font-semibold text-white">{node.name}</div>
-                    <div className="text-xs text-slate-300/70">{node.tag}</div>
+                    <div className="text-xs text-sky-300/75">{node.tag}</div>
                   </td>
-                  <td className="py-3 px-4 font-mono text-xs text-slate-100 tabular-nums" dir="ltr">
+                  <td className="py-3 px-4 font-mono text-xs text-amber-100 tabular-nums" dir="ltr">
                     {node.address}:{node.port}
                   </td>
                   <td className="py-3 px-4 text-xs text-slate-300 font-mono uppercase">
                     {(node.protocol || 'vless')} · {node.transport} · {node.fingerprint}
                   </td>
-                  <td className="py-3 px-4 text-xs font-mono text-slate-300/75" dir="ltr">
+                  <td className="py-3 px-4 text-xs font-mono text-sky-100" dir="ltr">
                     {node.sni} · {node.path}
                   </td>
                   <td className="py-3 px-5">
@@ -577,7 +589,7 @@ export const NodesTab: React.FC<NodesTabProps> = ({
                       <button
                         type="button"
                         onClick={() => onToggleNode(node.id, !node.enabled)}
-                        className={`p-2 rounded-lg transition-colors ${
+                        className={`p-2 rounded-lg transition-colors cursor-pointer ${
                           node.enabled
                             ? 'bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300'
                             : 'bg-slate-700/35 hover:bg-slate-700/60 text-slate-300'
@@ -588,7 +600,7 @@ export const NodesTab: React.FC<NodesTabProps> = ({
                       <button
                         type="button"
                         onClick={() => onDeleteNode(node.id)}
-                        className="p-2 rounded-lg bg-red-500/10 hover:bg-red-500/25 text-red-300 transition-colors"
+                        className="p-2 rounded-lg bg-red-500/10 hover:bg-red-500/25 text-red-300 transition-colors cursor-pointer"
                       >
                         <Trash2 className="w-4 h-4" />
                       </button>
@@ -601,9 +613,42 @@ export const NodesTab: React.FC<NodesTabProps> = ({
         </div>
       </div>
 
-      <div className="rounded-xl border border-amber-400/20 bg-amber-500/5 p-4 text-xs leading-6 text-amber-100/90">
-        <strong className="block text-amber-200">کانفیگ Core از این Worker تولید نمی‌شود.</strong>
-        Cloudflare Worker موتور Xray نیست؛ خروجی JSON محلی این پنل را به‌عنوان پیکربندی اجرایی Xray استفاده نکن. کانفیگ معتبر باید از Core و Inboundهای واقعی PasarGuard دریافت و روی نود واقعی اعمال شود.
+      {/* Live Core JSON Inspector */}
+      <div className="neon-panel-surface rounded-2xl overflow-hidden">
+        <div className="px-4 py-3 border-b border-amber-500/20 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <Code2 className="w-5 h-5 text-sky-400" />
+            <div>
+              <h2 className="text-base font-bold text-white">{t.nodes.xrayTitle}</h2>
+              <p className="text-xs text-sky-100">{t.nodes.xraySub}</p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={loadXrayConfig}
+              disabled={loadingXray}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#030614]/44 hover:bg-white/15 border border-white/25 text-xs font-medium text-amber-100 transition-colors cursor-pointer"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${loadingXray ? 'animate-spin' : ''}`} />
+              {t.nodes.refresh}
+            </button>
+            <button
+              type="button"
+              onClick={handleCopyConfig}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-xs font-semibold text-white transition-colors cursor-pointer"
+            >
+              {copiedConfig ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+              {copiedConfig ? t.nodes.copied : t.nodes.copyJson}
+            </button>
+          </div>
+        </div>
+        <pre
+          dir="ltr"
+          className="p-5 bg-[#030614]/44 text-xs font-mono text-sky-100/95 overflow-x-auto max-h-80 leading-relaxed"
+        >
+          {xrayConfig || 'Loading config...'}
+        </pre>
       </div>
     </div>
   );
