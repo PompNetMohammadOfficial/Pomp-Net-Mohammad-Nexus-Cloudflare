@@ -18,4 +18,7 @@ assert.match(worker, /trackUsage\(activeClientHash, chunk\.byteLength/, "Server-
 assert.match(worker, /getTrafficLimitBytes\(u, true\)/, "Daily byte quotas must be enforced.");
 assert.match(worker, /traffic: \{ totalBytes: totalTrafficReqs/, "Stats API must report measured bytes rather than request estimates.");
 
+assert.doesNotMatch(worker, /masterKey: "ADMIN_tanel9990"/, "Fresh installations must not ship with a hardcoded administrator password.");
+assert.match(worker, /function isAdminKey\(key, env\)[\s\S]*env\.POMP_ADMIN_KEY/, "Administrator authentication must support a Cloudflare Worker secret override.");
+assert.match(worker, /function getTrafficLimitBytes\(/, "Traffic limits must be stored and evaluated as bytes.");
 console.log("Security, branding and byte-metering regression checks passed.");
