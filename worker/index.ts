@@ -1951,7 +1951,7 @@ export default {
           : jsonResponse({ok: false, service: 'PasarGuard', upstreamStatus: result.status, reason: result.reason, data: result.data}, result.status === 503 ? 503 : 502);
       }
 
-      const pgUserRoute = pathname.match(/^\\/api\\/integration\\/pasarguard\\/user\\/([^/]+)(?:\\/(reset))?$/);
+      const pgUserRoute = pathname.match(/^\/api\/integration\/pasarguard\/user\/([^/]+)(?:\/(reset))?$/);
       if (pgUserRoute && ['PUT', 'DELETE', 'POST'].includes(request.method)) {
         let username = '';
         try { username = decodeURIComponent(pgUserRoute[1]); } catch { return jsonResponse({ok: false, error: 'Invalid username'}, 400); }
