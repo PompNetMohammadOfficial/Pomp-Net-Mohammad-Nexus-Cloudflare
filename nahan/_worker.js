@@ -1129,7 +1129,7 @@ async function loadSysConfig(env) {
     if (env.IOT_DB) {
         if (now - sysConfigCacheTime > CACHE_TTL_CONFIG) {
             if (!sysConfigLoading) {
-                sysConfigLoading = d1Get(env, "sys_config").then(stored => {
+                sysConfigLoading = d1Get(env, "sys_config").then(async stored => {
                     sysConfig = { ...SYSTEM_DEFAULTS, ...(stored ? JSON.parse(stored) : null) };
                     // Upgrade only the untouched upstream default; preserve custom administrator passwords.
                     if (sysConfig.masterKey === "admin") {
