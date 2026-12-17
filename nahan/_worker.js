@@ -325,7 +325,19 @@ function trackUsage(uuid, bytes, env, ctx) {
     usage.bytesDaily = Number(usage.bytesDaily) || 0;
     const transferred = Math.max(0, Math.floor(Number(bytes) || 0));
     if (transferred === 0) { usage.reqs += 1; usage.dReqs += 1; }
-    else { usage.bytesTotal += transferred; usage.bytesDaily += transferred; }
+    else {
+        usage.bytesTotal += transferred;
+        usage.bytesDaily += transferred;
+        const pending = pendingUsageDeltas.get(uuid) || { bytes: 0, day: today };
+        pending.bytes += transferred;
+        pending.day = today;
+        pendingUsageDeltas.set(uuid, pending);
+        const flushNow = Date.now();
+        if (env && env.IOT_DB && flushNow - lastUsageDeltaFlush >= 5000 && !usageDeltaFlushPromise) {
+            lastUsageDeltaFlush = flushNow;
+            ctx?.waitUntil(flushTrafficDeltas(env).catch(() => {}));
+        }
+    }
     const user = (sysConfig.users || []).find(item => item.id.replace(/-/g, '').toLowerCase() === uuid) || (!(sysConfig.users || []).length && uuid === String(activeDeviceId || '').replace(/-/g, '').toLowerCase() ? sysConfig : null);
     let reason = null;
     if (user && !user.isPaused) {
@@ -1312,6 +1324,8 @@ async function loadSysConfig(env) {
                 sysUsageLoading = d1Get(env, "sys_usage").then(ustored => {
                     if (ustored) sysUsageCache = JSON.parse(ustored);
                     else sysUsageCache = { users: {} };
+                    if (!sysUsageCache.users) sysUsageCache.users = {};
+                    await loadTrafficUsage(env);
                     sysUsageCacheTime = Date.now();
                 }).catch(() => {
                     sysUsageCache = { users: {} };
@@ -3907,7 +3921,10 @@ async function processTelemetryStream(env, ctx, wsRelayIdx) {
 async function startDataPipe(webSocket, env, ctx, wsRelayIdx) {
     activeConnections++;
     webSocket.addEventListener('close', () => {
-        if (env && env.IOT_DB) ctx?.waitUntil(cachedD1Put(env, 'sys_usage', JSON.stringify(sysUsageCache)).catch(() => {}));
+        if (env && env.IOT_DB) {
+            ctx?.waitUntil(flushTrafficDeltas(env).catch(() => {}));
+            ctx?.waitUntil(cachedD1Put(env, 'sys_usage', JSON.stringify(sysUsageCache)).catch(() => {}));
+        }
         activeConnections--;
         if (activeClientHash) {
             let cur = activeConns.get(activeClientHash) || 0;
