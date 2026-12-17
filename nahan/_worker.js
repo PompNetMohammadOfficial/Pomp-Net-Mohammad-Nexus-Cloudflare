@@ -802,6 +802,75 @@ function serveSubscriptionInfoPage(user, host, url, request) {
         .fade-in { animation: fadeIn 0.4s ease-out; }
         .modal-overlay { background: var(--modal-bg); }
         .modal-card { background: var(--modal-card); border: 1px solid var(--border-card); }
+
+        /* POMP NET MOHAMMAD — subscriber portal visual system */
+        :root{
+          --bg-primary:#03070d;--bg-card:rgba(5,13,23,.88);--bg-card-inner:rgba(7,19,31,.82);
+          --bg-input:rgba(2,9,17,.82);--border-card:rgba(148,190,220,.28);--border-inner:rgba(148,190,220,.2);
+          --text-primary:#f1f6fb;--text-secondary:#b8c6d5;--text-muted:#8194a8;
+          --accent:#ff9b24;--accent-light:rgba(255,145,30,.13);--accent-border:rgba(255,157,34,.42);--accent-hover:#ffb34e;
+          --green-bg:rgba(16,185,129,.13);--green-border:rgba(16,185,129,.35);
+        }
+        html,body{min-height:100%;background:#03070d!important;color:#edf5fc!important}
+        body{
+          background:
+            radial-gradient(ellipse at 12% 25%,rgba(0,133,211,.19),transparent 34%),
+            radial-gradient(ellipse at 88% 78%,rgba(255,104,17,.19),transparent 36%),
+            radial-gradient(ellipse at 48% -10%,rgba(14,47,75,.38),transparent 45%),
+            linear-gradient(145deg,#02050a,#081321 52%,#03070d)!important;
+          background-attachment:fixed!important;
+        }
+        #main-card{
+          max-width:900px!important;margin-top:64px!important;padding:clamp(18px,3vw,34px)!important;
+          background:linear-gradient(145deg,rgba(5,14,25,.94),rgba(4,9,17,.88))!important;
+          border:1px solid rgba(164,199,224,.3)!important;border-radius:28px!important;
+          box-shadow:0 28px 90px rgba(0,0,0,.62),0 0 42px rgba(0,124,190,.1),0 0 38px rgba(255,111,18,.1),inset 0 1px 0 rgba(255,255,255,.1)!important;
+          backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);
+        }
+        #main-card:before{
+          content:"POMP NET MOHAMMAD  •  SECURE SUBSCRIBER PORTAL";
+          display:block;text-align:center;padding:11px 12px;margin:-8px 0 20px;
+          border:1px solid rgba(255,157,34,.28);border-radius:14px;
+          background:linear-gradient(90deg,rgba(255,136,24,.13),rgba(0,136,205,.12),rgba(255,136,24,.13));
+          color:#ffb44d;font:800 10px/1.5 ui-monospace,monospace;letter-spacing:.16em;
+          text-shadow:0 0 18px rgba(255,145,35,.28);
+        }
+        #main-card .card-main,#main-card .card-inner{
+          background:linear-gradient(145deg,rgba(10,25,40,.88),rgba(4,12,22,.92))!important;
+          border:1px solid rgba(151,190,218,.22)!important;border-radius:19px!important;
+          box-shadow:inset 0 1px 0 rgba(255,255,255,.07),0 12px 30px rgba(0,0,0,.18)!important;
+          color:#edf5fc!important;
+        }
+        #main-card h1,#main-card h2,#main-card h3,#main-card p,#main-card span,#main-card label{color:inherit}
+        #main-card h1{color:#f7f9fc!important;text-shadow:0 0 22px rgba(255,137,28,.2)}
+        #main-card .text-secondary{color:#b8c6d5!important}
+        #main-card .text-muted{color:#8295a9!important}
+        #main-card .btn-primary,#main-card button.btn-primary{
+          background:linear-gradient(105deg,#ff9e26,#ff6818 52%,#b83a0a)!important;
+          color:#fff!important;border:1px solid rgba(255,190,100,.55)!important;
+          box-shadow:0 8px 26px rgba(255,104,17,.28),inset 0 1px 0 rgba(255,255,255,.3)!important;
+        }
+        #main-card .btn-secondary,#theme-toggle,#lang-toggle{
+          color:#f1f6fb!important;background:rgba(8,21,34,.82)!important;
+          border:1px solid rgba(153,190,217,.32)!important;
+        }
+        #main-card a{color:#ffb44d!important}
+        #main-card input,#main-card select,#main-card textarea{
+          background:rgba(2,9,17,.82)!important;color:#f1f6fb!important;border-color:rgba(153,190,217,.34)!important;
+        }
+        #main-card .progress-bar-bg{background:rgba(145,176,201,.18)!important}
+        #main-card [style*="background: var(--accent)"]{background:linear-gradient(90deg,#ffb12f,#ff6418)!important}
+        #main-card .modal-card{background:linear-gradient(145deg,#0b1a2a,#050c15)!important;color:#f1f6fb!important;border-color:rgba(255,157,34,.3)!important}
+        #main-card .modal-overlay{background:rgba(0,0,0,.78)!important;backdrop-filter:blur(8px)}
+        #main-card button{transition:filter .2s ease,transform .2s ease,box-shadow .2s ease}
+        #main-card button:hover{filter:brightness(1.1)}
+        @media(max-width:640px){
+          body{padding-left:12px!important;padding-right:12px!important}
+          #main-card{padding:16px!important;margin-top:58px!important;border-radius:22px!important}
+          #main-card:before{font-size:8px;letter-spacing:.1em;margin-bottom:15px}
+          #main-card .card-inner{padding:14px!important}
+        }
+        @media(prefers-reduced-motion:reduce){#main-card *{scroll-behavior:auto!important;transition:none!important}}
     </style>
 </head>
 <body class="min-h-screen py-6 px-4 flex flex-col items-center justify-center fade-in">
