@@ -1405,6 +1405,13 @@ async function loadSysConfig(env) {
                     sysConfig.masterKey = "";
                     await d1Put(env, "sys_config", JSON.stringify(sysConfig));
                 }
+                // Never derive a public VLESS credential from the predictable API route.
+                // Persist a cryptographically random device UUID once so subscriptions
+                // remain stable across Worker isolates and deployments.
+                if (!sysConfig.deviceId) {
+                    sysConfig.deviceId = crypto.randomUUID();
+                    await d1Put(env, "sys_config", JSON.stringify(sysConfig));
+                }
             } catch (error) {
                 console.error("POMP_CONFIG_LOAD_FAILED", error?.message || String(error));
                 sysConfig = { ...SYSTEM_DEFAULTS };
