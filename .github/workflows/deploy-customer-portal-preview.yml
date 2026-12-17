@@ -46,21 +46,23 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
 
-      - name: Verify registration-first homepage and admin route
+      - name: Verify original Nahan dashboard and registration-first customer portal
         run: |
+          set -euo pipefail
           BASE="https://pomp-net-mohammad-core-preview-v2.mobailebartar-app179.workers.dev"
-          ROOT_STATUS="$(curl -sS -o /tmp/home.html -w '%{http_code}' "$BASE/")"
-          echo "ROOT_HTTP_STATUS=$ROOT_STATUS"
-          head -c 5000 /tmp/home.html || true
-          test "$ROOT_STATUS" = "200"
-          grep -q 'ثبت‌نام' /tmp/home.html
-          grep -q 'ورود' /tmp/home.html
           curl --retry 10 --retry-delay 3 --retry-all-errors -fsS "$BASE/portal" -o /tmp/portal.html
+          grep -q 'ثبت‌نام' /tmp/portal.html
+          grep -q 'ورود' /tmp/portal.html
           grep -q 'ساخت حساب کاربری' /tmp/portal.html
-          curl --retry 10 --retry-delay 3 --retry-all-errors -fsS "$BASE/admin" -o /tmp/admin.html
+          curl --retry 10 --retry-delay 3 --retry-all-errors -fsS "$BASE/sync/dash" -o /tmp/admin.html
           grep -q 'POMP NET MOHAMMAD' /tmp/admin.html
-          echo "PUBLIC_PORTAL=registration-first"
-          echo "ADMIN_ROUTE=/admin"
+          grep -q 'ثبت‌نام / ورود کاربران' /tmp/admin.html
+          grep -q 'pomp-visual-orb' /tmp/admin.html
+          curl --retry 10 --retry-delay 3 --retry-all-errors -fsS "$BASE/health" -o /tmp/health.json
+          jq -e '.service == "POMP NET MOHAMMAD"' /tmp/health.json >/dev/null
+          echo "CUSTOMER_PORTAL=/portal (registration first)"
+          echo "NATIVE_NAHAN_ADMIN=/sync/dash"
+          echo "Nahan root camouflage route left unchanged"
 
       - name: Verify real D1 registration, login, session, and cleanup
         env:
