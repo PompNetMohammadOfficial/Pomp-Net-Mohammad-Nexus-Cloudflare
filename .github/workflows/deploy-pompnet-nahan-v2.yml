@@ -128,7 +128,7 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           set -euo pipefail
-          for MODE in flags-only d1-only flags-and-d1; do
+          for MODE in nodejs-only eval-only flags-only d1-only flags-and-d1; do
             NAME="pomp-net-mohammad-isolate-${MODE}"
             cat > "wrangler.${MODE}.toml" <<EOF
           name = "${NAME}"
@@ -167,6 +167,27 @@ jobs:
               exit 1
             fi
           done
+
+      - name: Verify Cloudflare sockets module independently
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          npx --yes wrangler@4 deploy --config wrangler.sockets-probe.toml
+          BASE="https://pomp-net-mohammad-sockets-probe.mobailebartar-app179.workers.dev"
+          STATUS=000
+          for attempt in $(seq 1 20); do
+            STATUS="$(curl --max-time 10 -sS -o /tmp/sockets-probe.json -w '%{http_code}' "$BASE/health" || true)"
+            if [ "$STATUS" = "200" ]; then break; fi
+            echo "SOCKETS_IMPORT_ATTEMPT=$attempt HTTP=$STATUS"
+            sleep 3
+          done
+          echo "SOCKETS_IMPORT_FINAL_HTTP=$STATUS"
+          cat /tmp/sockets-probe.json
+          echo
+          test "$STATUS" = "200"
+          jq -e '.ok == true and .socketsImport == "function" and .probe == "cloudflare-sockets-import-only"' /tmp/sockets-probe.json >/dev/null
 
       - name: Test Nahan core as the direct Worker entrypoint
         id: direct-core-probe
