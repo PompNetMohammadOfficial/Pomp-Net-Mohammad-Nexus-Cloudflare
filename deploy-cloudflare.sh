@@ -119,9 +119,22 @@ if [ "$AUTH_HTTP" != "200" ] || ! jq -e 'has("needsSetup") and has("envLocked")'
   exit 1
 fi
 
+DASH_HTTP=$(curl -sS -o /dev/null -w '%{http_code}' --retry 5 --retry-all-errors --retry-delay 2 "$WORKER_URL/sync/dash")
+if [ "$DASH_HTTP" != "200" ]; then
+  echo "ERROR: /sync/dash smoke test failed (HTTP $DASH_HTTP)."
+  exit 1
+fi
+
+PORTAL_HTTP=$(curl -sS -o /tmp/pompnet-portal.html -w '%{http_code}' --retry 5 --retry-all-errors --retry-delay 2 "$WORKER_URL/portal")
+if [ "$PORTAL_HTTP" != "200" ] || ! grep -qi 'POMP NET MOHAMMAD' /tmp/pompnet-portal.html; then
+  echo "ERROR: /portal smoke test failed (HTTP $PORTAL_HTTP)."
+  exit 1
+fi
+
 echo "HEALTH: $(cat /tmp/pompnet-health.json)"
 echo "BRAND: $(jq -c '{brandName, telegramChannel, telegramGroup, telegramSupport}' /tmp/pompnet-brand.json)"
 echo "AUTH STATUS: $(jq -c '{needsSetup, envLocked}' /tmp/pompnet-auth.json)"
+echo "ROUTES: /sync/dash=HTTP $DASH_HTTP, /portal=HTTP $PORTAL_HTTP"
 # A deliberately invalid token must be rejected by PasarGuard itself (404).
 # The response marker distinguishes an upstream response from a Worker-local 404.
 PG_SUB_HTTP=$(curl -sS -D /tmp/pompnet-pg-sub-headers.txt -o /tmp/pompnet-pg-sub-body.txt -w '%{http_code}' \

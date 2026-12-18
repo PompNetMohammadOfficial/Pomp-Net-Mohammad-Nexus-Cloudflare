@@ -16,6 +16,7 @@ import {
   publishGitHubSubMirror,
 } from './deployEngine.ts';
 import {CF_EDGE_LOCATIONS, findCloudflareLocation} from './src/data/cloudflareLocations.ts';
+import {buildCustomerPortalHtml} from './src/utils/customerPortalHtml.ts';
 import type {
   ActivityLogEntry,
   NodeTag,
@@ -83,11 +84,43 @@ const AI_ROUTING_DOMAINS = [
   'grok.com',
 ];
 
+type UserRole = 'admin' | 'customer';
+type CustomerStatus = 'active' | 'disabled';
+
 interface StoredAdmin {
   username: string;
   salt: string;
   passwordHash: string;
   isDefault: boolean;
+}
+
+interface StoredCustomer {
+  id: string;
+  username: string;
+  passwordSalt: string;
+  passwordHash: string;
+  status: CustomerStatus;
+  note: string;
+  createdAt: string;
+  lastLoginAt: string | null;
+}
+
+interface StoredSession {
+  jti: string;
+  subject: string;
+  role: UserRole;
+  customerId: string | null;
+  expiresAt: number;
+  revokedAt: number | null;
+  createdAt: string;
+}
+
+interface SessionIdentity {
+  sub: string;
+  jti: string;
+  role: UserRole;
+  customerId?: string;
+  exp: number;
 }
 
 interface PanelDatabase {
@@ -96,6 +129,8 @@ interface PanelDatabase {
   clients: VpnClient[];
   nodes: ProxyNode[];
   logs: ActivityLogEntry[];
+  customers?: StoredCustomer[];
+  sessions?: StoredSession[];
 }
 
 function hashPassword(password: string, salt?: string): {salt: string; hash: string} {
@@ -466,6 +501,12 @@ function ensureDatabase(): PanelDatabase {
     if (!Array.isArray(parsed.logs)) {
       parsed.logs = defaults.logs;
     }
+    if (!Array.isArray(parsed.customers)) {
+      parsed.customers = [];
+    }
+    if (!Array.isArray(parsed.sessions)) {
+      parsed.sessions = [];
+    }
     return parsed;
   } catch {
     const initial = createInitialDatabase();
@@ -497,16 +538,80 @@ function appendLog(type: ActivityLogEntry['type'], message: string): void {
   }
 }
 
-function signToken(username: string, ttlMs = 30 * 24 * 60 * 60 * 1000): string {
+function getEffectiveAdminEnv(): {envUser: string; envPass: string; envLocked: boolean} {
+  const rawUser = (process.env.ADMIN_USER || '').trim();
+  const rawPass = (process.env.ADMIN_PASS || process.env.POMP_ADMIN_KEY || '').trim();
+  const envUser = rawUser || (rawPass ? 'ADMIN_tanel9990' : '');
+  return {envUser, envPass: rawPass, envLocked: Boolean(envUser && rawPass)};
+}
+
+function sanitizeCustomer(customer: StoredCustomer) {
+  return {
+    id: customer.id,
+    username: customer.username,
+    role: 'customer' as const,
+    status: customer.status,
+    note: customer.note || '',
+    createdAt: customer.createdAt,
+    lastLoginAt: customer.lastLoginAt || null,
+  };
+}
+
+function ensureCustomerAndSessionArrays(): void {
+  if (!Array.isArray(db.customers)) db.customers = [];
+  if (!Array.isArray(db.sessions)) db.sessions = [];
+}
+
+function signToken(
+  username: string,
+  role: UserRole = 'admin',
+  customerId: string | null = null,
+  ttlMs = 30 * 24 * 60 * 60 * 1000,
+): string {
+  ensureCustomerAndSessionArrays();
+  const jti = crypto.randomUUID();
+  const iat = Date.now();
+  const exp = iat + ttlMs;
   const payload = Buffer.from(
-    JSON.stringify({
-      sub: username,
-      iat: Date.now(),
-      exp: Date.now() + ttlMs,
-    }),
+    JSON.stringify({sub: username, jti, role, cid: customerId, iat, exp}),
   ).toString('base64url');
   const sig = crypto.createHmac('sha256', SESSION_SECRET).update(payload).digest('base64url');
+  db.sessions!.unshift({
+    jti,
+    subject: username,
+    role,
+    customerId,
+    expiresAt: exp,
+    revokedAt: null,
+    createdAt: new Date(iat).toISOString(),
+  });
+  if (db.sessions!.length > 500) {
+    db.sessions = db.sessions!.slice(0, 500);
+  }
+  saveDatabase(db);
   return `${payload}.${sig}`;
+}
+
+function revokeSessionByJti(jti: string): void {
+  ensureCustomerAndSessionArrays();
+  const sess = db.sessions!.find((s) => s.jti === jti);
+  if (sess && sess.revokedAt === null) {
+    sess.revokedAt = Date.now();
+    saveDatabase(db);
+  }
+}
+
+function revokeCustomerSessionsNode(customerId: string): void {
+  ensureCustomerAndSessionArrays();
+  const now = Date.now();
+  let changed = false;
+  for (const s of db.sessions!) {
+    if (s.customerId === customerId && s.revokedAt === null) {
+      s.revokedAt = now;
+      changed = true;
+    }
+  }
+  if (changed) saveDatabase(db);
 }
 
 function isRequestHttps(req: Request): boolean {
@@ -556,7 +661,7 @@ function makeClearCookieHeader(isHttps: boolean): string {
   return parts.join('; ');
 }
 
-function verifyToken(token: string): {sub: string; exp: number} | null {
+function verifyToken(token: string): SessionIdentity | null {
   const parts = token.split('.');
   if (parts.length !== 2) return null;
   const [payload, sig] = parts;
@@ -564,28 +669,66 @@ function verifyToken(token: string): {sub: string; exp: number} | null {
   if (!safeCompareString(sig, expectedSig)) return null;
   try {
     const parsed = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')) as {
-      sub: string;
-      exp: number;
+      sub?: string;
+      jti?: string;
+      role?: string;
+      cid?: string | null;
+      exp?: number;
     };
-    if (!parsed.sub || typeof parsed.exp !== 'number' || parsed.exp < Date.now()) return null;
-    return parsed;
+    if (!parsed.sub || !parsed.jti || typeof parsed.exp !== 'number' || parsed.exp < Date.now()) {
+      return null;
+    }
+    return {
+      sub: parsed.sub,
+      jti: parsed.jti,
+      role: parsed.role === 'customer' ? 'customer' : 'admin',
+      customerId: parsed.cid || undefined,
+      exp: parsed.exp,
+    };
   } catch {
     return null;
   }
 }
 
-function requireAuth(req: Request, res: Response, next: NextFunction): void {
+function resolveAuthenticatedSession(req: Request): {identity: SessionIdentity; token: string} | null {
   const authHeader = req.headers.authorization || '';
-  if (!authHeader.startsWith('Bearer ')) {
+  const token = authHeader.startsWith('Bearer ')
+    ? authHeader.slice(7).trim()
+    : readCookieNode(req, 'pompnet_session');
+  if (!token) return null;
+  const verified = verifyToken(token);
+  if (!verified) return null;
+  ensureCustomerAndSessionArrays();
+  const sess = db.sessions!.find((s) => s.jti === verified.jti);
+  if (!sess || sess.revokedAt !== null || sess.expiresAt < Date.now()) return null;
+  if (verified.role === 'customer' && verified.customerId) {
+    const customer = db.customers!.find((c) => c.id === verified.customerId);
+    if (!customer || customer.status !== 'active') return null;
+  }
+  return {identity: verified, token};
+}
+
+function requireAnySession(req: Request, res: Response, next: NextFunction): void {
+  const resolved = resolveAuthenticatedSession(req);
+  if (!resolved) {
     res.status(401).json({error: 'Authentication required'});
     return;
   }
-  const token = authHeader.slice(7).trim();
-  const verified = verifyToken(token);
-  if (!verified) {
-    res.status(401).json({error: 'Session expired or invalid'});
+  (req as Request & {sessionUser?: SessionIdentity}).sessionUser = resolved.identity;
+  next();
+}
+
+function requireAuth(req: Request, res: Response, next: NextFunction): void {
+  const resolved = resolveAuthenticatedSession(req);
+  if (!resolved) {
+    res.status(401).json({error: 'Authentication required'});
     return;
   }
+  if (resolved.identity.role !== 'admin') {
+    res.status(403).json({error: 'Administrator privileges required'});
+    return;
+  }
+  (req as Request & {sessionUser?: SessionIdentity}).sessionUser = resolved.identity;
   next();
 }
 
@@ -1521,12 +1664,40 @@ async function startServer(): Promise<void> {
   app.use(express.json({limit: '1mb'}));
 
   app.get('/health', (_req: Request, res: Response) => {
+    const adminEnv = getEffectiveAdminEnv();
     res.json({
       ok: true,
       service: 'pomp-net-mohammad',
       uptime: Math.floor(process.uptime()),
       timestamp: new Date().toISOString(),
+      d1: {configured: false, reachable: false},
+      kv: {configured: false},
+      adminEnvConfigured: adminEnv.envLocked,
     });
+  });
+
+  app.get(['/portal', '/portal/'], (_req: Request, res: Response) => {
+    res
+      .status(200)
+      .type('text/html; charset=utf-8')
+      .send(
+        buildCustomerPortalHtml({
+          brandName: db.settings.brandName || 'POMP NET MOHAMMAD',
+          telegramChannel: db.settings.telegramChannel,
+          telegramGroup: db.settings.telegramGroup,
+          telegramSupport: db.settings.telegramSupport,
+          githubUrl: db.settings.githubUrl,
+          storageLabel: 'Local Panel DB',
+        }),
+      );
+  });
+
+  app.get(['/sync/dash', '/sync/dash/'], (_req: Request, res: Response, next: NextFunction) => {
+    if (process.env.NODE_ENV === 'production') {
+      res.sendFile(path.resolve(process.cwd(), 'dist', 'index.html'));
+      return;
+    }
+    next();
   });
 
   app.get('/api/public/brand', (_req: Request, res: Response) => {
@@ -2081,42 +2252,54 @@ async function startServer(): Promise<void> {
   };
 
   app.get('/api/auth/status', (_req: Request, res: Response) => {
-    const envUser = (process.env.ADMIN_USER || '').trim();
-    const envPass = (process.env.ADMIN_PASS || '').trim();
-    const envLocked = Boolean(envUser && envPass);
+    const adminEnv = getEffectiveAdminEnv();
     res.json({
-      needsSetup: !envLocked && db.admin.isDefault,
-      envLocked,
+      needsSetup: !adminEnv.envLocked && db.admin.isDefault,
+      envLocked: adminEnv.envLocked,
     });
   });
 
   app.get('/api/auth/session', (req: Request, res: Response) => {
-    const cookieToken = readCookieNode(req, 'pompnet_session');
-    if (!cookieToken) {
-      res.status(401).json({authenticated: false});
-      return;
-    }
-    const verified = verifyToken(cookieToken);
+    const resolved = resolveAuthenticatedSession(req);
     const https = isRequestHttps(req);
-    if (!verified) {
+    if (!resolved) {
       res.setHeader('Set-Cookie', makeClearCookieHeader(https));
       res.status(401).json({authenticated: false});
       return;
     }
-    const envUser = (process.env.ADMIN_USER || '').trim();
-    const freshToken = signToken(verified.sub);
-    res.setHeader('Set-Cookie', makeSessionCookieHeader(freshToken, https, true));
+    const adminEnv = getEffectiveAdminEnv();
+    if (resolved.identity.role === 'customer' && resolved.identity.customerId) {
+      ensureCustomerAndSessionArrays();
+      const customer = db.customers!.find((c) => c.id === resolved.identity.customerId);
+      if (!customer || customer.status !== 'active') {
+        res.setHeader('Set-Cookie', makeClearCookieHeader(https));
+        res.status(401).json({authenticated: false});
+        return;
+      }
+      res.json({
+        authenticated: true,
+        token: resolved.token,
+        username: customer.username,
+        role: 'customer',
+        customerId: customer.id,
+        status: customer.status,
+        usingDefaultCredentials: false,
+      });
+      return;
+    }
     res.json({
       authenticated: true,
-      token: freshToken,
-      username: envUser || verified.sub,
-      usingDefaultCredentials: !envUser && db.admin.isDefault,
+      token: resolved.token,
+      username: adminEnv.envUser || resolved.identity.sub,
+      role: 'admin',
+      usingDefaultCredentials: !adminEnv.envLocked && db.admin.isDefault,
     });
   });
 
   app.post('/api/auth/logout', (req: Request, res: Response) => {
     const originHeader = String(req.headers.origin || '');
-    const hasBearer = String(req.headers.authorization || '').startsWith('Bearer ');
+    const authHeader = String(req.headers.authorization || '');
+    const hasBearer = authHeader.startsWith('Bearer ');
     const expectedHost = req.get('x-forwarded-host') || req.get('host') || '';
     if (!hasBearer && originHeader && expectedHost) {
       try {
@@ -2129,14 +2312,76 @@ async function startServer(): Promise<void> {
         return;
       }
     }
+    const tokens = new Set<string>();
+    if (hasBearer) tokens.add(authHeader.slice(7).trim());
+    const cookieTok = readCookieNode(req, 'pompnet_session');
+    if (cookieTok) tokens.add(cookieTok);
+    for (const tok of tokens) {
+      const parsed = verifyToken(tok);
+      if (parsed?.jti) revokeSessionByJti(parsed.jti);
+    }
     res.setHeader('Set-Cookie', makeClearCookieHeader(isRequestHttps(req)));
     res.json({loggedOut: true});
   });
 
+  app.post('/api/auth/register', (req: Request, res: Response) => {
+    const body = req.body as {username?: unknown; password?: unknown; rememberMe?: unknown};
+    const username = typeof body.username === 'string' ? body.username.trim() : '';
+    const password = typeof body.password === 'string' ? body.password : '';
+    const remember = body.rememberMe !== false;
+
+    if (!/^[a-zA-Z0-9._-]{3,32}$/.test(username)) {
+      res.status(400).json({error: 'Username must be 3-32 characters (letters, numbers, ., _, -).'});
+      return;
+    }
+    if (password.length < 6 || password.length > 64) {
+      res.status(400).json({error: 'Password must be between 6 and 64 characters.'});
+      return;
+    }
+
+    ensureCustomerAndSessionArrays();
+    const adminEnv = getEffectiveAdminEnv();
+    const reservedAdmin = (adminEnv.envUser || db.admin.username).toLowerCase();
+    if (username.toLowerCase() === reservedAdmin || username.toLowerCase() === 'admin_tanel9990') {
+      res.status(409).json({error: 'Username is already taken.'});
+      return;
+    }
+    if (db.customers!.some((c) => c.username.toLowerCase() === username.toLowerCase())) {
+      res.status(409).json({error: 'Username is already taken.'});
+      return;
+    }
+
+    const creds = hashPassword(password);
+    const nowIso = new Date().toISOString();
+    const customer: StoredCustomer = {
+      id: `cus_${crypto.randomBytes(6).toString('hex')}`,
+      username,
+      passwordSalt: creds.salt,
+      passwordHash: creds.hash,
+      status: 'active',
+      note: '',
+      createdAt: nowIso,
+      lastLoginAt: nowIso,
+    };
+    db.customers!.unshift(customer);
+    appendLog('client', `Customer account registered: "${customer.username}"`);
+    saveDatabase(db);
+
+    const token = signToken(customer.username, 'customer', customer.id);
+    res.setHeader('Set-Cookie', makeSessionCookieHeader(token, isRequestHttps(req), remember));
+    res.status(201).json({
+      token,
+      username: customer.username,
+      role: 'customer',
+      customerId: customer.id,
+      status: customer.status,
+      customer: sanitizeCustomer(customer),
+    });
+  });
+
   app.post('/api/auth/setup', (req: Request, res: Response) => {
-    const envUser = (process.env.ADMIN_USER || '').trim();
-    const envPass = (process.env.ADMIN_PASS || '').trim();
-    if ((envUser && envPass) || !db.admin.isDefault) {
+    const adminEnv = getEffectiveAdminEnv();
+    if (adminEnv.envLocked || !db.admin.isDefault) {
       res.status(403).json({error: 'Initial admin setup has already been completed.'});
       return;
     }
@@ -2165,11 +2410,12 @@ async function startServer(): Promise<void> {
     appendLog('auth', `Initial admin credentials configured for "${username}"`);
     saveDatabase(db);
 
-    const token = signToken(username);
+    const token = signToken(username, 'admin', null);
     res.setHeader('Set-Cookie', makeSessionCookieHeader(token, isRequestHttps(req), remember));
     res.json({
       token,
       username,
+      role: 'admin',
       usingDefaultCredentials: false,
     });
   });
@@ -2185,58 +2431,142 @@ async function startServer(): Promise<void> {
       return;
     }
 
-    const envUser = (process.env.ADMIN_USER || '').trim();
-    const envPass = (process.env.ADMIN_PASS || '').trim();
-
-    let authenticated = false;
+    const adminEnv = getEffectiveAdminEnv();
+    let adminAuthenticated = false;
     let effectiveUser = db.admin.username;
 
-    if (envUser && envPass) {
-      authenticated = safeCompareString(username, envUser) && safeCompareString(password, envPass);
-      effectiveUser = envUser;
+    if (adminEnv.envLocked) {
+      adminAuthenticated =
+        safeCompareString(username, adminEnv.envUser) &&
+        safeCompareString(password, adminEnv.envPass);
+      effectiveUser = adminEnv.envUser;
     } else {
-      authenticated =
+      adminAuthenticated =
         safeCompareString(username, db.admin.username) &&
         verifyPassword(password, db.admin.salt, db.admin.passwordHash);
     }
 
-    if (!authenticated) {
-      res.status(401).json({error: 'Invalid username or password'});
+    if (adminAuthenticated) {
+      appendLog('auth', `Admin "${effectiveUser}" signed in`);
+      saveDatabase(db);
+
+      if (db.settings.telegramBot?.notifyLogins) {
+        notifyTelegramAdmins(
+          `🔐 <b>${escapeHtml(db.settings.brandName)}</b>\nAdmin signed in: <code>${escapeHtml(effectiveUser)}</code>`,
+        );
+      }
+
+      const token = signToken(effectiveUser, 'admin', null);
+      const https = isRequestHttps(req);
+      res.setHeader('Set-Cookie', makeSessionCookieHeader(token, https, remember));
+      res.json({
+        token,
+        username: effectiveUser,
+        role: 'admin',
+        usingDefaultCredentials: !adminEnv.envLocked && db.admin.isDefault,
+      });
       return;
     }
 
-    appendLog('auth', `Admin "${effectiveUser}" signed in`);
-    saveDatabase(db);
-
-    if (db.settings.telegramBot?.notifyLogins) {
-      notifyTelegramAdmins(
-        `🔐 <b>${escapeHtml(db.settings.brandName)}</b>\nAdmin signed in: <code>${escapeHtml(effectiveUser)}</code>`,
-      );
+    ensureCustomerAndSessionArrays();
+    const customer = db.customers!.find((c) => c.username.toLowerCase() === username.toLowerCase());
+    if (customer) {
+      if (!verifyPassword(password, customer.passwordSalt, customer.passwordHash)) {
+        res.status(401).json({error: 'Invalid username or password'});
+        return;
+      }
+      if (customer.status !== 'active') {
+        res.status(403).json({error: 'Your account has been disabled by the administrator.'});
+        return;
+      }
+      customer.lastLoginAt = new Date().toISOString();
+      saveDatabase(db);
+      const token = signToken(customer.username, 'customer', customer.id);
+      res.setHeader('Set-Cookie', makeSessionCookieHeader(token, isRequestHttps(req), remember));
+      res.json({
+        token,
+        username: customer.username,
+        role: 'customer',
+        customerId: customer.id,
+        status: customer.status,
+        usingDefaultCredentials: false,
+      });
+      return;
     }
 
-    const token = signToken(effectiveUser);
-    const https = isRequestHttps(req);
-    res.setHeader(
-      'Set-Cookie',
-      remember ? makeSessionCookieHeader(token, https, true) : makeClearCookieHeader(https),
-    );
+    res.status(401).json({error: 'Invalid username or password'});
+  });
+
+  app.get('/api/customer/me', requireAnySession, (req: Request, res: Response) => {
+    const user = (req as Request & {sessionUser?: SessionIdentity}).sessionUser;
+    if (!user) {
+      res.status(401).json({error: 'Authentication required'});
+      return;
+    }
+    if (user.role === 'customer' && user.customerId) {
+      ensureCustomerAndSessionArrays();
+      const customer = db.customers!.find((c) => c.id === user.customerId);
+      if (!customer) {
+        res.status(404).json({error: 'Account not found'});
+        return;
+      }
+      if (customer.status !== 'active') {
+        res.status(403).json({error: 'Account is disabled'});
+        return;
+      }
+      res.json({profile: sanitizeCustomer(customer)});
+      return;
+    }
+    const adminEnv = getEffectiveAdminEnv();
     res.json({
-      token,
-      username: effectiveUser,
-      usingDefaultCredentials: !envUser && db.admin.isDefault,
+      profile: {
+        id: 'admin',
+        username: adminEnv.envUser || user.sub,
+        role: 'admin',
+        status: 'active',
+        createdAt: null,
+        lastLoginAt: null,
+      },
     });
   });
 
+  app.get('/api/admin/customers', requireAuth, (_req: Request, res: Response) => {
+    ensureCustomerAndSessionArrays();
+    res.json({customers: db.customers!.map(sanitizeCustomer)});
+  });
+
+  app.patch('/api/admin/customers/:id', requireAuth, (req: Request, res: Response) => {
+    ensureCustomerAndSessionArrays();
+    const target = db.customers!.find((c) => c.id === req.params.id);
+    if (!target) {
+      res.status(404).json({error: 'Customer not found'});
+      return;
+    }
+    const body = req.body as {status?: unknown; note?: unknown};
+    if (body.status === 'active' || body.status === 'disabled') {
+      target.status = body.status;
+      if (body.status === 'disabled') {
+        revokeCustomerSessionsNode(target.id);
+      }
+    }
+    if (typeof body.note === 'string') {
+      target.note = body.note.slice(0, 160);
+    }
+    appendLog('client', `Customer "${target.username}" status set to ${target.status}`);
+    saveDatabase(db);
+    res.json({customer: sanitizeCustomer(target)});
+  });
+
   app.get('/api/panel/bootstrap', requireAuth, (_req: Request, res: Response) => {
-    const envUser = (process.env.ADMIN_USER || '').trim();
+    const adminEnv = getEffectiveAdminEnv();
     res.json({
       settings: db.settings,
       clients: db.clients,
       nodes: db.nodes,
       logs: db.logs,
       metrics: computeMetrics(),
-      usingDefaultCredentials: !envUser && db.admin.isDefault,
-      adminUsername: envUser || db.admin.username,
+      usingDefaultCredentials: !adminEnv.envLocked && db.admin.isDefault,
+      adminUsername: adminEnv.envUser || db.admin.username,
     });
   });
 
@@ -2250,9 +2580,9 @@ async function startServer(): Promise<void> {
     const newUsername = typeof body.newUsername === 'string' ? body.newUsername.trim() : '';
     const newPassword = typeof body.newPassword === 'string' ? body.newPassword : '';
 
-    if (process.env.ADMIN_USER && process.env.ADMIN_PASS) {
+    if (getEffectiveAdminEnv().envLocked) {
       res.status(400).json({
-        error: 'Credentials are locked to environment variables ADMIN_USER / ADMIN_PASS.',
+        error: 'Credentials are locked to environment variables ADMIN_USER / ADMIN_PASS / POMP_ADMIN_KEY.',
       });
       return;
     }
@@ -2280,11 +2610,12 @@ async function startServer(): Promise<void> {
     appendLog('auth', `Admin credentials updated to "${newUsername}"`);
     saveDatabase(db);
 
-    const token = signToken(db.admin.username);
+    const token = signToken(db.admin.username, 'admin', null);
     res.setHeader('Set-Cookie', makeSessionCookieHeader(token, isRequestHttps(req), true));
     res.json({
       token,
       username: db.admin.username,
+      role: 'admin',
       usingDefaultCredentials: db.admin.isDefault,
     });
   });

@@ -12,16 +12,19 @@ import type {
   VpnClient,
 } from '../src/types/panel.ts';
 import {deployCloudflareWorkerFromEdge} from '../src/utils/edgeCloudflareDeploy.ts';
+import {buildCustomerPortalHtml} from '../src/utils/customerPortalHtml.ts';
 import {buildStandaloneEdgeWorkerSource} from '../src/utils/standaloneEdgeWorkerSource.ts';
 
 export interface Env {
   POMPNET_KV?: KVNamespace;
   KV?: KVNamespace;
   POMPNET_DB?: D1Database;
+  IOT_DB?: D1Database;
   DB?: D1Database;
   ASSETS?: Fetcher;
   ADMIN_USER?: string;
   ADMIN_PASS?: string;
+  POMP_ADMIN_KEY?: string;
   SESSION_SECRET?: string;
   WS_PATH?: string;
   SERVER_HOST?: string;
@@ -32,11 +35,43 @@ export interface Env {
   PASARGUARD_API_KEY?: string;
 }
 
+type UserRole = 'admin' | 'customer';
+type CustomerStatus = 'active' | 'disabled';
+
 interface StoredAdmin {
   username: string;
   salt: string;
   passwordHash: string;
   isDefault: boolean;
+}
+
+interface StoredCustomer {
+  id: string;
+  username: string;
+  passwordSalt: string;
+  passwordHash: string;
+  status: CustomerStatus;
+  note: string;
+  createdAt: string;
+  lastLoginAt: string | null;
+}
+
+interface StoredSession {
+  jti: string;
+  subject: string;
+  role: UserRole;
+  customerId: string | null;
+  expiresAt: number;
+  revokedAt: number | null;
+  createdAt: string;
+}
+
+interface SessionIdentity {
+  sub: string;
+  jti: string;
+  role: UserRole;
+  customerId?: string;
+  exp: number;
 }
 
 interface PanelDatabase {
@@ -293,13 +328,69 @@ async function verifyPassword(password: string, saltHex: string, expectedHash: s
 }
 
 const MEMORY_KV_FALLBACK = new Map<string, string>();
+const MEMORY_CUSTOMERS = new Map<string, StoredCustomer>();
+const MEMORY_SESSIONS = new Map<string, StoredSession>();
+const INITIALIZED_D1 = new WeakSet<D1Database>();
 
 function getKvBinding(env: Env): KVNamespace | undefined {
   return env.POMPNET_KV || env.KV;
 }
 
+function getD1BindingName(env: Env): 'POMPNET_DB' | 'IOT_DB' | 'DB' | null {
+  if (env.POMPNET_DB) return 'POMPNET_DB';
+  if (env.IOT_DB) return 'IOT_DB';
+  if (env.DB) return 'DB';
+  return null;
+}
+
 function getD1Binding(env: Env): D1Database | undefined {
-  return env.POMPNET_DB || env.DB;
+  return env.POMPNET_DB || env.IOT_DB || env.DB;
+}
+
+function getEffectiveAdminEnv(env: Env): {envUser: string; envPass: string; envLocked: boolean} {
+  const rawUser = (env.ADMIN_USER || '').trim();
+  const rawPass = (env.ADMIN_PASS || env.POMP_ADMIN_KEY || '').trim();
+  const envUser = rawUser || (rawPass ? 'ADMIN_tanel9990' : '');
+  const envPass = rawPass;
+  return {envUser, envPass, envLocked: Boolean(envUser && envPass)};
+}
+
+// Initialize non-destructive D1 schema once per isolate using prepared statements (avoids hot-path d1.exec() 1101 crashes)
+async function ensureD1Schema(d1: D1Database): Promise<void> {
+  if (INITIALIZED_D1.has(d1)) return;
+  const statements = [
+    'CREATE TABLE IF NOT EXISTS pompnet_state (id TEXT PRIMARY KEY, payload TEXT NOT NULL, updated_at TEXT NOT NULL)',
+    'CREATE TABLE IF NOT EXISTS customers (id TEXT PRIMARY KEY, username TEXT NOT NULL UNIQUE COLLATE NOCASE, password_salt TEXT NOT NULL, password_hash TEXT NOT NULL, status TEXT NOT NULL DEFAULT \'active\', note TEXT DEFAULT \'\', created_at TEXT NOT NULL, last_login_at TEXT)',
+    'CREATE TABLE IF NOT EXISTS sessions (jti TEXT PRIMARY KEY, subject TEXT NOT NULL, role TEXT NOT NULL, customer_id TEXT, expires_at INTEGER NOT NULL, revoked_at INTEGER, created_at TEXT NOT NULL)',
+    'CREATE INDEX IF NOT EXISTS idx_sessions_subject ON sessions(subject)',
+    'CREATE INDEX IF NOT EXISTS idx_sessions_customer_id ON sessions(customer_id)',
+  ];
+  for (const sql of statements) {
+    await d1.prepare(sql).run();
+  }
+  INITIALIZED_D1.add(d1);
+}
+
+async function checkD1Health(env: Env): Promise<{
+  configured: boolean;
+  bindingName: 'POMPNET_DB' | 'IOT_DB' | 'DB' | null;
+  reachable: boolean;
+  error?: string;
+}> {
+  const bindingName = getD1BindingName(env);
+  const d1 = getD1Binding(env);
+  if (!d1) return {configured: false, bindingName: null, reachable: false};
+  try {
+    await d1.prepare('SELECT 1 AS ok').first<{ok: number}>();
+    return {configured: true, bindingName, reachable: true};
+  } catch (err) {
+    return {
+      configured: true,
+      bindingName,
+      reachable: false,
+      error: err instanceof Error ? err.message.slice(0, 140) : 'D1 query failed',
+    };
+  }
 }
 
 // D1 + KV Hybrid State Storage (supports POMPNET_KV/KV & POMPNET_DB/DB + isolate fallback)
@@ -307,9 +398,7 @@ async function readRawState(env: Env, key: string): Promise<string | null> {
   try {
     const d1 = getD1Binding(env);
     if (d1) {
-      await d1.exec(
-        'CREATE TABLE IF NOT EXISTS pompnet_state (id TEXT PRIMARY KEY, payload TEXT NOT NULL, updated_at TEXT NOT NULL);',
-      );
+      await ensureD1Schema(d1);
       const row = await d1.prepare('SELECT payload FROM pompnet_state WHERE id = ?1')
         .bind(key)
         .first<{payload: string}>();
@@ -334,9 +423,7 @@ async function writeRawState(env: Env, key: string, value: string): Promise<void
   try {
     const d1 = getD1Binding(env);
     if (d1) {
-      await d1.exec(
-        'CREATE TABLE IF NOT EXISTS pompnet_state (id TEXT PRIMARY KEY, payload TEXT NOT NULL, updated_at TEXT NOT NULL);',
-      );
+      await ensureD1Schema(d1);
       await d1.prepare(
         'INSERT OR REPLACE INTO pompnet_state (id, payload, updated_at) VALUES (?1, ?2, ?3)',
       )
@@ -355,6 +442,318 @@ async function writeRawState(env: Env, key: string, value: string): Promise<void
     // KV optional fallback
   }
   MEMORY_KV_FALLBACK.set(key, value);
+}
+
+// Customer persistence (authoritative D1 table with KV/memory fallback when D1 is unbound)
+const CUSTOMER_KV_PREFIX = 'pompnet:cust:';
+const SESSION_KV_PREFIX = 'pompnet:sess:';
+
+function mapCustomerRow(row: {
+  id: string;
+  username: string;
+  password_salt: string;
+  password_hash: string;
+  status: string;
+  note?: string | null;
+  created_at: string;
+  last_login_at?: string | null;
+}): StoredCustomer {
+  return {
+    id: row.id,
+    username: row.username,
+    passwordSalt: row.password_salt,
+    passwordHash: row.password_hash,
+    status: row.status === 'disabled' ? 'disabled' : 'active',
+    note: row.note || '',
+    createdAt: row.created_at,
+    lastLoginAt: row.last_login_at || null,
+  };
+}
+
+function sanitizeCustomer(customer: StoredCustomer) {
+  return {
+    id: customer.id,
+    username: customer.username,
+    role: 'customer' as const,
+    status: customer.status,
+    note: customer.note,
+    createdAt: customer.createdAt,
+    lastLoginAt: customer.lastLoginAt,
+  };
+}
+
+async function findCustomerByUsername(env: Env, username: string): Promise<StoredCustomer | null> {
+  const lower = username.trim().toLowerCase();
+  const d1 = getD1Binding(env);
+  if (d1) {
+    try {
+      await ensureD1Schema(d1);
+      const row = await d1
+        .prepare(
+          'SELECT id, username, password_salt, password_hash, status, note, created_at, last_login_at FROM customers WHERE lower(username) = ?1 LIMIT 1',
+        )
+        .bind(lower)
+        .first<{
+          id: string;
+          username: string;
+          password_salt: string;
+          password_hash: string;
+          status: string;
+          note?: string | null;
+          created_at: string;
+          last_login_at?: string | null;
+        }>();
+      return row ? mapCustomerRow(row) : null;
+    } catch {
+      // fall through to KV/memory only if D1 fails unexpectedly
+    }
+  }
+  const kv = getKvBinding(env);
+  if (kv) {
+    try {
+      const raw = await kv.get(`${CUSTOMER_KV_PREFIX}u:${lower}`);
+      if (raw) return JSON.parse(raw) as StoredCustomer;
+    } catch {}
+  }
+  for (const c of MEMORY_CUSTOMERS.values()) {
+    if (c.username.toLowerCase() === lower) return c;
+  }
+  return null;
+}
+
+async function findCustomerById(env: Env, id: string): Promise<StoredCustomer | null> {
+  const d1 = getD1Binding(env);
+  if (d1) {
+    try {
+      await ensureD1Schema(d1);
+      const row = await d1
+        .prepare(
+          'SELECT id, username, password_salt, password_hash, status, note, created_at, last_login_at FROM customers WHERE id = ?1 LIMIT 1',
+        )
+        .bind(id)
+        .first<{
+          id: string;
+          username: string;
+          password_salt: string;
+          password_hash: string;
+          status: string;
+          note?: string | null;
+          created_at: string;
+          last_login_at?: string | null;
+        }>();
+      return row ? mapCustomerRow(row) : null;
+    } catch {
+      // fall through
+    }
+  }
+  const kv = getKvBinding(env);
+  if (kv) {
+    try {
+      const raw = await kv.get(`${CUSTOMER_KV_PREFIX}id:${id}`);
+      if (raw) return JSON.parse(raw) as StoredCustomer;
+    } catch {}
+  }
+  return MEMORY_CUSTOMERS.get(id) ?? null;
+}
+
+async function listAllCustomers(env: Env): Promise<StoredCustomer[]> {
+  const d1 = getD1Binding(env);
+  if (d1) {
+    try {
+      await ensureD1Schema(d1);
+      const res = await d1
+        .prepare(
+          'SELECT id, username, password_salt, password_hash, status, note, created_at, last_login_at FROM customers ORDER BY created_at DESC LIMIT 500',
+        )
+        .all<{
+          id: string;
+          username: string;
+          password_salt: string;
+          password_hash: string;
+          status: string;
+          note?: string | null;
+          created_at: string;
+          last_login_at?: string | null;
+        }>();
+      if (Array.isArray(res.results)) {
+        return res.results.map(mapCustomerRow);
+      }
+    } catch {
+      // fall through
+    }
+  }
+  return Array.from(MEMORY_CUSTOMERS.values()).sort((a, b) =>
+    b.createdAt.localeCompare(a.createdAt),
+  );
+}
+
+async function persistCustomer(env: Env, customer: StoredCustomer, isInsert: boolean): Promise<{ok: boolean; conflict?: boolean}> {
+  const d1 = getD1Binding(env);
+  if (d1) {
+    try {
+      await ensureD1Schema(d1);
+      if (isInsert) {
+        await d1
+          .prepare(
+            'INSERT INTO customers (id, username, password_salt, password_hash, status, note, created_at, last_login_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)',
+          )
+          .bind(
+            customer.id,
+            customer.username,
+            customer.passwordSalt,
+            customer.passwordHash,
+            customer.status,
+            customer.note,
+            customer.createdAt,
+            customer.lastLoginAt,
+          )
+          .run();
+      } else {
+        await d1
+          .prepare('UPDATE customers SET status = ?1, note = ?2, last_login_at = ?3 WHERE id = ?4')
+          .bind(customer.status, customer.note, customer.lastLoginAt, customer.id)
+          .run();
+      }
+      MEMORY_CUSTOMERS.set(customer.id, customer);
+      return {ok: true};
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : '';
+      if (/unique|constraint/i.test(msg)) {
+        return {ok: false, conflict: true};
+      }
+    }
+  }
+  MEMORY_CUSTOMERS.set(customer.id, customer);
+  const kv = getKvBinding(env);
+  if (kv) {
+    try {
+      const serialized = JSON.stringify(customer);
+      await kv.put(`${CUSTOMER_KV_PREFIX}id:${customer.id}`, serialized);
+      await kv.put(`${CUSTOMER_KV_PREFIX}u:${customer.username.toLowerCase()}`, serialized);
+    } catch {}
+  }
+  return {ok: true};
+}
+
+// Persistent server-side session storage for real revocation
+async function createSessionRecord(env: Env, session: StoredSession): Promise<void> {
+  MEMORY_SESSIONS.set(session.jti, session);
+  const d1 = getD1Binding(env);
+  if (d1) {
+    try {
+      await ensureD1Schema(d1);
+      await d1
+        .prepare(
+          'INSERT OR REPLACE INTO sessions (jti, subject, role, customer_id, expires_at, revoked_at, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)',
+        )
+        .bind(
+          session.jti,
+          session.subject,
+          session.role,
+          session.customerId,
+          session.expiresAt,
+          session.revokedAt,
+          session.createdAt,
+        )
+        .run();
+    } catch {}
+  }
+  const kv = getKvBinding(env);
+  if (kv) {
+    try {
+      await kv.put(`${SESSION_KV_PREFIX}${session.jti}`, JSON.stringify(session));
+    } catch {}
+  }
+}
+
+async function getSessionRecord(env: Env, jti: string): Promise<StoredSession | null> {
+  const d1 = getD1Binding(env);
+  if (d1) {
+    try {
+      await ensureD1Schema(d1);
+      const row = await d1
+        .prepare(
+          'SELECT jti, subject, role, customer_id, expires_at, revoked_at, created_at FROM sessions WHERE jti = ?1 LIMIT 1',
+        )
+        .bind(jti)
+        .first<{
+          jti: string;
+          subject: string;
+          role: string;
+          customer_id?: string | null;
+          expires_at: number;
+          revoked_at?: number | null;
+          created_at: string;
+        }>();
+      if (row) {
+        return {
+          jti: row.jti,
+          subject: row.subject,
+          role: row.role === 'admin' ? 'admin' : 'customer',
+          customerId: row.customer_id || null,
+          expiresAt: row.expires_at,
+          revokedAt: row.revoked_at ?? null,
+          createdAt: row.created_at,
+        };
+      }
+      return null;
+    } catch {}
+  }
+  const kv = getKvBinding(env);
+  if (kv) {
+    try {
+      const raw = await kv.get(`${SESSION_KV_PREFIX}${jti}`);
+      if (raw) return JSON.parse(raw) as StoredSession;
+    } catch {}
+  }
+  return MEMORY_SESSIONS.get(jti) ?? null;
+}
+
+async function revokeSessionRecord(env: Env, jti: string): Promise<void> {
+  const now = Date.now();
+  const mem = MEMORY_SESSIONS.get(jti);
+  if (mem) {
+    mem.revokedAt = now;
+    MEMORY_SESSIONS.set(jti, mem);
+  }
+  const d1 = getD1Binding(env);
+  if (d1) {
+    try {
+      await ensureD1Schema(d1);
+      await d1.prepare('UPDATE sessions SET revoked_at = ?1 WHERE jti = ?2').bind(now, jti).run();
+    } catch {}
+  }
+  const kv = getKvBinding(env);
+  if (kv) {
+    try {
+      const raw = await kv.get(`${SESSION_KV_PREFIX}${jti}`);
+      if (raw) {
+        const parsed = JSON.parse(raw) as StoredSession;
+        parsed.revokedAt = now;
+        await kv.put(`${SESSION_KV_PREFIX}${jti}`, JSON.stringify(parsed));
+      }
+    } catch {}
+  }
+}
+
+async function revokeCustomerSessions(env: Env, customerId: string): Promise<void> {
+  const now = Date.now();
+  for (const [jti, sess] of MEMORY_SESSIONS.entries()) {
+    if (sess.customerId === customerId) {
+      sess.revokedAt = now;
+      MEMORY_SESSIONS.set(jti, sess);
+    }
+  }
+  const d1 = getD1Binding(env);
+  if (d1) {
+    try {
+      await ensureD1Schema(d1);
+      await d1
+        .prepare('UPDATE sessions SET revoked_at = ?1 WHERE customer_id = ?2 AND revoked_at IS NULL')
+        .bind(now, customerId)
+        .run();
+    } catch {}
+  }
 }
 
 async function getSessionSecret(env: Env): Promise<string> {
@@ -378,9 +777,19 @@ async function saveBotToken(env: Env, token: string): Promise<void> {
   await writeRawState(env, BOT_TOKEN_KV_KEY, token.trim());
 }
 
-async function signToken(username: string, secret: string, ttlMs = 30 * 24 * 60 * 60 * 1000): Promise<string> {
+async function issueSession(
+  env: Env,
+  username: string,
+  secret: string,
+  role: UserRole,
+  customerId: string | null = null,
+  ttlMs = 30 * 24 * 60 * 60 * 1000,
+): Promise<string> {
+  const jti = crypto.randomUUID();
+  const iat = Date.now();
+  const exp = iat + ttlMs;
   const payloadBytes = new TextEncoder().encode(
-    JSON.stringify({sub: username, iat: Date.now(), exp: Date.now() + ttlMs}),
+    JSON.stringify({sub: username, jti, role, cid: customerId, iat, exp}),
   );
   const payloadB64 = toBase64Url(payloadBytes);
   const key = await crypto.subtle.importKey(
@@ -391,13 +800,28 @@ async function signToken(username: string, secret: string, ttlMs = 30 * 24 * 60 
     ['sign'],
   );
   const sig = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(payloadB64));
+  await createSessionRecord(env, {
+    jti,
+    subject: username,
+    role,
+    customerId,
+    expiresAt: exp,
+    revokedAt: null,
+    createdAt: new Date(iat).toISOString(),
+  });
   return `${payloadB64}.${toBase64Url(new Uint8Array(sig))}`;
 }
 
-async function verifyToken(token: string, secret: string): Promise<{sub: string; exp: number} | null> {
+async function verifyToken(token: string, secret: string): Promise<SessionIdentity | null> {
   const parts = token.split('.');
   if (parts.length !== 2) return null;
   const [payloadB64, sigB64] = parts;
+  let providedSig: Uint8Array;
+  try {
+    providedSig = fromBase64Url(sigB64);
+  } catch {
+    return null;
+  }
   const key = await crypto.subtle.importKey(
     'raw',
     new TextEncoder().encode(secret),
@@ -408,14 +832,25 @@ async function verifyToken(token: string, secret: string): Promise<{sub: string;
   const expectedSig = new Uint8Array(
     await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(payloadB64)),
   );
-  if (!constantTimeEqual(fromBase64Url(sigB64), expectedSig)) return null;
+  if (!constantTimeEqual(providedSig, expectedSig)) return null;
   try {
     const parsed = JSON.parse(new TextDecoder().decode(fromBase64Url(payloadB64))) as {
-      sub: string;
-      exp: number;
+      sub?: string;
+      jti?: string;
+      role?: string;
+      cid?: string | null;
+      exp?: number;
     };
-    if (!parsed.sub || typeof parsed.exp !== 'number' || parsed.exp < Date.now()) return null;
-    return parsed;
+    if (!parsed.sub || !parsed.jti || typeof parsed.exp !== 'number' || parsed.exp < Date.now()) {
+      return null;
+    }
+    return {
+      sub: parsed.sub,
+      jti: parsed.jti,
+      role: parsed.role === 'customer' ? 'customer' : 'admin',
+      customerId: parsed.cid || undefined,
+      exp: parsed.exp,
+    };
   } catch {
     return null;
   }
@@ -1917,29 +2352,82 @@ function readCookie(request: Request, name: string): string {
   return '';
 }
 
-async function requireAuth(request: Request, env: Env): Promise<{sub: string} | null> {
+async function requireAuth(request: Request, env: Env): Promise<SessionIdentity | null> {
   const auth = request.headers.get('Authorization') || '';
   const token = auth.startsWith('Bearer ')
     ? auth.slice(7).trim()
     : readCookie(request, 'pompnet_session');
   if (!token) return null;
   const secret = await getSessionSecret(env);
-  return verifyToken(token, secret);
+  const verified = await verifyToken(token, secret);
+  if (!verified) return null;
+  const record = await getSessionRecord(env, verified.jti);
+  if (!record || record.revokedAt !== null || record.expiresAt < Date.now()) {
+    return null;
+  }
+  if (verified.role === 'customer' && verified.customerId) {
+    const customer = await findCustomerById(env, verified.customerId);
+    if (!customer || customer.status !== 'active') return null;
+  }
+  return verified;
 }
 
 export default {
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+    try {
     const url = new URL(request.url);
     const pathname = url.pathname;
     const wsPath = sanitizeWorkerWsPath(env.WS_PATH);
+    const adminEnv = getEffectiveAdminEnv(env);
 
-    // 0. Worker Health & Smoke Test endpoint
+    // 0. Worker Health & Live Storage Probe endpoint
     if (pathname === '/health' && request.method === 'GET') {
+      const d1Health = await checkD1Health(env);
+      const kvConfigured = Boolean(getKvBinding(env));
       return jsonResponse({
         ok: true,
         service: 'pomp-net-mohammad',
         uptime: Math.floor((Date.now() - START_TIME) / 1000),
         timestamp: new Date().toISOString(),
+        d1: d1Health,
+        kv: {configured: kvConfigured},
+        adminEnvConfigured: adminEnv.envLocked,
+      });
+    }
+
+    // 0b. Customer Portal route (/portal)
+    if ((pathname === '/portal' || pathname === '/portal/') && request.method === 'GET') {
+      const db = await loadDb(env, url.hostname);
+      const storageLabel = getD1Binding(env)
+        ? 'Cloudflare D1'
+        : getKvBinding(env)
+          ? 'Cloudflare KV'
+          : 'Edge Memory';
+      return new Response(
+        buildCustomerPortalHtml({
+          brandName: db.settings.brandName || 'POMP NET MOHAMMAD',
+          telegramChannel: db.settings.telegramChannel,
+          telegramGroup: db.settings.telegramGroup,
+          telegramSupport: db.settings.telegramSupport,
+          githubUrl: db.settings.githubUrl,
+          storageLabel,
+        }),
+        {status: 200, headers: {'Content-Type': 'text/html; charset=utf-8'}},
+      );
+    }
+
+    // 0c. Direct Dashboard sync route (/sync/dash)
+    if ((pathname === '/sync/dash' || pathname === '/sync/dash/') && request.method === 'GET') {
+      const db = await loadDb(env, url.hostname);
+      if (env.ASSETS && typeof env.ASSETS.fetch === 'function') {
+        const assetUrl = new URL(request.url);
+        assetUrl.pathname = '/';
+        const assetResp = await env.ASSETS.fetch(new Request(assetUrl.toString(), request));
+        if (assetResp.ok) return assetResp;
+      }
+      return new Response(renderStandaloneWorkerPanelHtml(db, env, url.origin), {
+        status: 200,
+        headers: {'Content-Type': 'text/html; charset=utf-8'},
       });
     }
 
@@ -1973,12 +2461,9 @@ export default {
     // 2b. First-Run Auth Status & Initial Setup
     if (pathname === '/api/auth/status' && request.method === 'GET') {
       const db = await loadDb(env, url.hostname);
-      const envUser = (env.ADMIN_USER || '').trim();
-      const envPass = (env.ADMIN_PASS || '').trim();
-      const envLocked = Boolean(envUser && envPass);
       return jsonResponse({
-        needsSetup: !envLocked && db.admin.isDefault,
-        envLocked,
+        needsSetup: !adminEnv.envLocked && db.admin.isDefault,
+        envLocked: adminEnv.envLocked,
       });
     }
 
@@ -2025,12 +2510,7 @@ export default {
     }
 
     if (pathname === '/api/auth/session' && request.method === 'GET') {
-      const cookieToken = readCookie(request, 'pompnet_session');
-      if (!cookieToken) {
-        return jsonResponse({authenticated: false}, 401);
-      }
-      const secret = await getSessionSecret(env);
-      const verified = await verifyToken(cookieToken, secret);
+      const verified = await requireAuth(request, env);
       if (!verified) {
         return jsonResponse(
           {authenticated: false},
@@ -2039,23 +2519,42 @@ export default {
         );
       }
       const db = await loadDb(env, url.hostname);
-      const envUser = (env.ADMIN_USER || '').trim();
-      const freshToken = await signToken(verified.sub, secret);
-      return jsonResponse(
-        {
+      const authHeader = request.headers.get('Authorization') || '';
+      const activeToken = authHeader.startsWith('Bearer ')
+        ? authHeader.slice(7).trim()
+        : readCookie(request, 'pompnet_session');
+      if (verified.role === 'customer' && verified.customerId) {
+        const customer = await findCustomerById(env, verified.customerId);
+        if (!customer || customer.status !== 'active') {
+          return jsonResponse(
+            {authenticated: false},
+            401,
+            {'Set-Cookie': makeClearCookieHeader(url.protocol === 'https:')},
+          );
+        }
+        return jsonResponse({
           authenticated: true,
-          token: freshToken,
-          username: envUser || verified.sub,
-          usingDefaultCredentials: !envUser && db.admin.isDefault,
-        },
-        200,
-        {'Set-Cookie': makeSessionCookieHeader(freshToken, url.protocol === 'https:', true)},
-      );
+          token: activeToken,
+          username: customer.username,
+          role: 'customer',
+          customerId: customer.id,
+          status: customer.status,
+          usingDefaultCredentials: false,
+        });
+      }
+      return jsonResponse({
+        authenticated: true,
+        token: activeToken,
+        username: adminEnv.envUser || verified.sub,
+        role: 'admin',
+        usingDefaultCredentials: !adminEnv.envLocked && db.admin.isDefault,
+      });
     }
 
     if (pathname === '/api/auth/logout' && request.method === 'POST') {
       const originHeader = request.headers.get('Origin') || '';
-      const hasBearer = Boolean((request.headers.get('Authorization') || '').startsWith('Bearer '));
+      const authHeader = request.headers.get('Authorization') || '';
+      const hasBearer = authHeader.startsWith('Bearer ');
       if (!hasBearer && originHeader) {
         try {
           if (new URL(originHeader).host !== url.host) {
@@ -2065,6 +2564,17 @@ export default {
           return jsonResponse({error: 'Forbidden'}, 403);
         }
       }
+      const secret = await getSessionSecret(env);
+      const tokensToRevoke = new Set<string>();
+      if (hasBearer) tokensToRevoke.add(authHeader.slice(7).trim());
+      const cookieTok = readCookie(request, 'pompnet_session');
+      if (cookieTok) tokensToRevoke.add(cookieTok);
+      for (const tok of tokensToRevoke) {
+        const parsed = await verifyToken(tok, secret);
+        if (parsed?.jti) {
+          await revokeSessionRecord(env, parsed.jti);
+        }
+      }
       return jsonResponse(
         {loggedOut: true},
         200,
@@ -2072,11 +2582,76 @@ export default {
       );
     }
 
+    // Customer Registration (HTTP 201 on success, 409 on duplicate)
+    if (pathname === '/api/auth/register' && request.method === 'POST') {
+      const body = (await request.json().catch(() => ({}))) as {
+        username?: unknown;
+        password?: unknown;
+        rememberMe?: unknown;
+      };
+      const username = typeof body.username === 'string' ? body.username.trim() : '';
+      const password = typeof body.password === 'string' ? body.password : '';
+      const remember = body.rememberMe !== false;
+
+      if (!/^[a-zA-Z0-9._-]{3,32}$/.test(username)) {
+        return jsonResponse(
+          {error: 'Username must be 3-32 characters (letters, numbers, ., _, -).'},
+          400,
+        );
+      }
+      if (password.length < 6 || password.length > 64) {
+        return jsonResponse({error: 'Password must be between 6 and 64 characters.'}, 400);
+      }
+
+      const db = await loadDb(env, url.hostname);
+      const reservedAdmin = (adminEnv.envUser || db.admin.username).toLowerCase();
+      if (username.toLowerCase() === reservedAdmin || username.toLowerCase() === 'admin_tanel9990') {
+        return jsonResponse({error: 'Username is already taken.'}, 409);
+      }
+
+      const existing = await findCustomerByUsername(env, username);
+      if (existing) {
+        return jsonResponse({error: 'Username is already taken.'}, 409);
+      }
+
+      const creds = await hashPassword(password);
+      const customer: StoredCustomer = {
+        id: `cus_${toHex(crypto.getRandomValues(new Uint8Array(6)))}`,
+        username,
+        passwordSalt: creds.salt,
+        passwordHash: creds.hash,
+        status: 'active',
+        note: '',
+        createdAt: new Date().toISOString(),
+        lastLoginAt: new Date().toISOString(),
+      };
+      const saved = await persistCustomer(env, customer, true);
+      if (!saved.ok && saved.conflict) {
+        return jsonResponse({error: 'Username is already taken.'}, 409);
+      }
+
+      appendLog(db, 'client', `Customer account registered: "${customer.username}"`);
+      await saveDb(env, db);
+
+      const secret = await getSessionSecret(env);
+      const token = await issueSession(env, customer.username, secret, 'customer', customer.id);
+      return jsonResponse(
+        {
+          token,
+          username: customer.username,
+          role: 'customer',
+          customerId: customer.id,
+          status: customer.status,
+          customer: sanitizeCustomer(customer),
+        },
+        201,
+        {'Set-Cookie': makeSessionCookieHeader(token, url.protocol === 'https:', remember)},
+      );
+    }
+
     if (pathname === '/api/auth/setup' && request.method === 'POST') {
       const db = await loadDb(env, url.hostname);
-      const envUser = (env.ADMIN_USER || '').trim();
-      const envPass = (env.ADMIN_PASS || '').trim();
-      if ((envUser && envPass) || !db.admin.isDefault) {
+      if (adminEnv.envLocked || !db.admin.isDefault) {
         return jsonResponse({error: 'Initial admin setup has already been completed.'}, 403);
       }
 
@@ -2106,11 +2681,12 @@ export default {
       await saveDb(env, db);
 
       const secret = await getSessionSecret(env);
-      const token = await signToken(username, secret);
+      const token = await issueSession(env, username, secret, 'admin', null);
       return jsonResponse(
         {
           token,
           username,
+          role: 'admin',
           usingDefaultCredentials: false,
         },
         200,
@@ -2118,7 +2694,7 @@ export default {
       );
     }
 
-    // 3. Login
+    // 3. Login (Supports Admin + Customer accounts)
     if (pathname === '/api/auth/login' && request.method === 'POST') {
       const body = (await request.json().catch(() => ({}))) as {
         username?: unknown;
@@ -2133,68 +2709,96 @@ export default {
       }
 
       const db = await loadDb(env, url.hostname);
-      const envUser = (env.ADMIN_USER || '').trim();
-      const envPass = (env.ADMIN_PASS || '').trim();
-
-      let ok = false;
-      let effectiveUser = db.admin.username;
-      if (envUser && envPass) {
-        ok = safeCompareStrings(username, envUser) && safeCompareStrings(password, envPass);
-        effectiveUser = envUser;
+      let adminOk = false;
+      let effectiveAdminUser = db.admin.username;
+      if (adminEnv.envLocked) {
+        adminOk =
+          safeCompareStrings(username, adminEnv.envUser) &&
+          safeCompareStrings(password, adminEnv.envPass);
+        effectiveAdminUser = adminEnv.envUser;
       } else {
-        ok =
+        adminOk =
           safeCompareStrings(username, db.admin.username) &&
           (await verifyPassword(password, db.admin.salt, db.admin.passwordHash));
       }
 
-      if (!ok) {
-        return jsonResponse({error: 'Invalid username or password'}, 401);
-      }
+      if (adminOk) {
+        appendLog(db, 'auth', `Admin "${effectiveAdminUser}" signed in via Cloudflare Worker`);
+        await saveDb(env, db);
 
-      appendLog(db, 'auth', `Admin "${effectiveUser}" signed in via Cloudflare Worker`);
-      await saveDb(env, db);
-
-      if (db.settings.telegramBot?.enabled && db.settings.telegramBot.notifyLogins) {
-        const botToken = await getBotToken(env);
-        const ids = (db.settings.telegramBot.adminChatId || '')
-          .split(/[\s,;]+/)
-          .map((s) => s.trim())
-          .filter(Boolean);
-        if (botToken && ids.length > 0) {
-          ctx.waitUntil(
-            Promise.allSettled(
-              ids.map((id) =>
-                fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
-                  method: 'POST',
-                  headers: {'Content-Type': 'application/json'},
-                  body: JSON.stringify({
-                    chat_id: id,
-                    parse_mode: 'HTML',
-                    text: `🔐 <b>${escapeHtml(db.settings.brandName)}</b>\nAdmin signed in: <code>${escapeHtml(effectiveUser)}</code>`,
+        if (db.settings.telegramBot?.enabled && db.settings.telegramBot.notifyLogins) {
+          const botToken = await getBotToken(env);
+          const ids = (db.settings.telegramBot.adminChatId || '')
+            .split(/[\s,;]+/)
+            .map((s) => s.trim())
+            .filter(Boolean);
+          if (botToken && ids.length > 0) {
+            ctx.waitUntil(
+              Promise.allSettled(
+                ids.map((id) =>
+                  fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({
+                      chat_id: id,
+                      parse_mode: 'HTML',
+                      text: `🔐 <b>${escapeHtml(db.settings.brandName)}</b>\nAdmin signed in: <code>${escapeHtml(effectiveAdminUser)}</code>`,
+                    }),
+                    signal: AbortSignal.timeout(4500),
                   }),
-                  signal: AbortSignal.timeout(4500),
-                }),
+                ),
               ),
-            ),
-          );
+            );
+          }
         }
+
+        const secret = await getSessionSecret(env);
+        const token = await issueSession(env, effectiveAdminUser, secret, 'admin', null);
+        return jsonResponse(
+          {
+            token,
+            username: effectiveAdminUser,
+            role: 'admin',
+            usingDefaultCredentials: !adminEnv.envLocked && db.admin.isDefault,
+          },
+          200,
+          {
+            'Set-Cookie': makeSessionCookieHeader(token, url.protocol === 'https:', remember),
+          },
+        );
       }
 
-      const secret = await getSessionSecret(env);
-      const token = await signToken(effectiveUser, secret);
-      return jsonResponse(
-        {
-          token,
-          username: effectiveUser,
-          usingDefaultCredentials: !envUser && db.admin.isDefault,
-        },
-        200,
-        {
-          'Set-Cookie': remember
-            ? makeSessionCookieHeader(token, url.protocol === 'https:', true)
-            : makeClearCookieHeader(url.protocol === 'https:'),
-        },
-      );
+      // Check Customer accounts
+      const customer = await findCustomerByUsername(env, username);
+      if (customer) {
+        const passOk = await verifyPassword(password, customer.passwordSalt, customer.passwordHash);
+        if (!passOk) {
+          return jsonResponse({error: 'Invalid username or password'}, 401);
+        }
+        if (customer.status !== 'active') {
+          return jsonResponse({error: 'Your account has been disabled by the administrator.'}, 403);
+        }
+        customer.lastLoginAt = new Date().toISOString();
+        await persistCustomer(env, customer, false);
+        const secret = await getSessionSecret(env);
+        const token = await issueSession(env, customer.username, secret, 'customer', customer.id);
+        return jsonResponse(
+          {
+            token,
+            username: customer.username,
+            role: 'customer',
+            customerId: customer.id,
+            status: customer.status,
+            usingDefaultCredentials: false,
+          },
+          200,
+          {
+            'Set-Cookie': makeSessionCookieHeader(token, url.protocol === 'https:', remember),
+          },
+        );
+      }
+
+      return jsonResponse({error: 'Invalid username or password'}, 401);
     }
 
     // 4. Universal Subscription Endpoint (/sub/:token)
@@ -2664,13 +3268,69 @@ export default {
       }
     }
 
-    // 5. Protected Admin API Routes
+    // 5. Protected Customer & Admin API Routes
     if (pathname.startsWith('/api/')) {
       const user = await requireAuth(request, env);
       if (!user) return jsonResponse({error: 'Authentication required'}, 401);
 
+      // Customer self-service profile (strictly isolated to authenticated user)
+      if (pathname === '/api/customer/me' && request.method === 'GET') {
+        if (user.role === 'customer' && user.customerId) {
+          const customer = await findCustomerById(env, user.customerId);
+          if (!customer) return jsonResponse({error: 'Account not found'}, 404);
+          if (customer.status !== 'active') {
+            return jsonResponse({error: 'Account is disabled'}, 403);
+          }
+          return jsonResponse({profile: sanitizeCustomer(customer)});
+        }
+        return jsonResponse({
+          profile: {
+            id: 'admin',
+            username: adminEnv.envUser || user.sub,
+            role: 'admin',
+            status: 'active',
+            createdAt: null,
+            lastLoginAt: null,
+          },
+        });
+      }
+
+      // Strictly block non-admin customer accounts from all admin API routes
+      if (user.role !== 'admin') {
+        return jsonResponse({error: 'Administrator privileges required'}, 403);
+      }
+
       const db = await loadDb(env, url.hostname);
-      const envUser = (env.ADMIN_USER || '').trim();
+      const envUser = adminEnv.envUser;
+
+      // Admin Customer Account Management
+      if (pathname === '/api/admin/customers' && request.method === 'GET') {
+        const customers = await listAllCustomers(env);
+        return jsonResponse({customers: customers.map(sanitizeCustomer)});
+      }
+
+      if (pathname.startsWith('/api/admin/customers/') && request.method === 'PATCH') {
+        const customerId = pathname.slice('/api/admin/customers/'.length).trim();
+        const target = await findCustomerById(env, customerId);
+        if (!target) return jsonResponse({error: 'Customer not found'}, 404);
+        const body = (await request.json().catch(() => ({}))) as {
+          status?: unknown;
+          note?: unknown;
+        };
+        if (body.status === 'active' || body.status === 'disabled') {
+          target.status = body.status;
+          if (body.status === 'disabled') {
+            await revokeCustomerSessions(env, target.id);
+          }
+        }
+        if (typeof body.note === 'string') {
+          target.note = body.note.slice(0, 160);
+        }
+        await persistCustomer(env, target, false);
+        appendLog(db, 'client', `Customer "${target.username}" status set to ${target.status}`);
+        await saveDb(env, db);
+        return jsonResponse({customer: sanitizeCustomer(target)});
+      }
 
       if (pathname === '/api/panel/bootstrap' && request.method === 'GET') {
         return jsonResponse({
@@ -2679,15 +3339,15 @@ export default {
           nodes: db.nodes,
           logs: db.logs,
           metrics: computeMetrics(db, env),
-          usingDefaultCredentials: !envUser && db.admin.isDefault,
+          usingDefaultCredentials: !adminEnv.envLocked && db.admin.isDefault,
           adminUsername: envUser || db.admin.username,
         });
       }
 
       if (pathname === '/api/panel/credentials' && request.method === 'POST') {
-        if (env.ADMIN_USER && env.ADMIN_PASS) {
+        if (adminEnv.envLocked) {
           return jsonResponse(
-            {error: 'Credentials are locked to Cloudflare Worker ADMIN_USER / ADMIN_PASS secrets.'},
+            {error: 'Credentials are locked to Cloudflare Worker ADMIN_USER / ADMIN_PASS / POMP_ADMIN_KEY secrets.'},
             400,
           );
         }
@@ -2720,11 +3380,12 @@ export default {
         appendLog(db, 'auth', `Admin credentials updated to "${newUsername}"`);
         await saveDb(env, db);
         const secret = await getSessionSecret(env);
-        const token = await signToken(db.admin.username, secret);
+        const token = await issueSession(env, db.admin.username, secret, 'admin', null);
         return jsonResponse(
           {
             token,
             username: db.admin.username,
+            role: 'admin',
             usingDefaultCredentials: db.admin.isDefault,
           },
           200,
@@ -3745,6 +4406,25 @@ export default {
     }
 
     return servePanelAsset(request);
+    } catch {
+      const reqUrl = (() => {
+        try {
+          return new URL(request.url);
+        } catch {
+          return null;
+        }
+      })();
+      if (reqUrl?.pathname.startsWith('/api/') || reqUrl?.pathname === '/health') {
+        return jsonResponse(
+          {ok: false, error: 'Internal Worker error', code: 'WORKER_RUNTIME_ERROR'},
+          500,
+        );
+      }
+      return new Response(
+        '<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><title>POMP NET MOHAMMAD</title></head><body style="background:#03050c;color:#f8fafc;font-family:system-ui;padding:24px;text-align:center;"><h1>خطای موقت در اجرای سرور</h1><p>لطفاً چند لحظه دیگر دوباره تلاش کنید یا وضعیت /health را بررسی نمایید.</p></body></html>',
+        {status: 500, headers: {'Content-Type': 'text/html; charset=utf-8'}},
+      );
+    }
   },
 
   async scheduled(_event: unknown, env: Env): Promise<void> {

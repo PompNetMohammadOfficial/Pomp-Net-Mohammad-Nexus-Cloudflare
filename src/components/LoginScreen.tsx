@@ -25,7 +25,12 @@ interface LoginScreenProps {
   lang: PanelLang;
   t: Translations;
   onToggleLang: () => void;
-  onLoginSuccess: (token: string, username: string, isDefault: boolean) => void;
+  onLoginSuccess: (
+    token: string,
+    username: string,
+    isDefault: boolean,
+    role?: 'admin' | 'customer',
+  ) => void;
 }
 
 const HERO_ARTWORK = '/assets/aistudio/file_00000000bfb88210997f12d65063ae40_110f0c26.png';
@@ -38,7 +43,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
   onLoginSuccess,
 }) => {
   const uid = useId().replace(/:/g, '');
-  const [mode, setMode] = useState<'login' | 'setup'>('login');
+  const [mode, setMode] = useState<'login' | 'setup' | 'register'>('login');
   const [needsSetup, setNeedsSetup] = useState(false);
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
@@ -67,7 +72,12 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
     setError('');
     setLoading(true);
     try {
-      const endpoint = mode === 'setup' ? '/api/auth/setup' : '/api/auth/login';
+      const endpoint =
+        mode === 'setup'
+          ? '/api/auth/setup'
+          : mode === 'register'
+            ? '/api/auth/register'
+            : '/api/auth/login';
       const res = await fetch(endpoint, {
         method: 'POST',
         credentials: 'include',
@@ -81,6 +91,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
       const data = (await res.json()) as {
         token?: string;
         username?: string;
+        role?: 'admin' | 'customer';
         usingDefaultCredentials?: boolean;
         error?: string;
       };
@@ -93,6 +104,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
         data.token,
         data.username || username.trim(),
         Boolean(data.usingDefaultCredentials),
+        data.role === 'customer' ? 'customer' : 'admin',
       );
     } catch {
       setError('Unable to reach panel server. Check connection.');
@@ -261,17 +273,55 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
             <div className="lg:col-span-6 p-6 sm:p-8 flex flex-col justify-center space-y-4">
               <div>
                 <h2 className="text-lg font-extrabold text-white">
-                  {mode === 'setup' ? t.login.setupTab : t.login.signInTab}
+                  {mode === 'setup'
+                    ? t.login.setupTab
+                    : mode === 'register'
+                      ? lang === 'fa'
+                        ? 'ثبت‌نام مشتری جدید'
+                        : 'Customer Registration'
+                      : t.login.signInTab}
                 </h2>
                 <p className="text-xs text-sky-100 mt-1">
-                  {lang === 'fa'
-                    ? 'مشخصات مدیریت پنل را به صورت دستی وارد کنید.'
-                    : 'Enter your administrator credentials manually to continue.'}
+                  {mode === 'register'
+                    ? lang === 'fa'
+                      ? 'حساب مشتری بسازید تا وضعیت خود را در پورتال پیگیری کنید.'
+                      : 'Create a customer account to access the portal.'
+                    : lang === 'fa'
+                      ? 'مشخصات مدیریت پنل یا حساب مشتری را وارد کنید.'
+                      : 'Enter your administrator or customer credentials to continue.'}
                 </p>
               </div>
 
-              {needsSetup ? (
-                <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-transparent border border-white/55">
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5 p-1 rounded-xl bg-transparent border border-white/55">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMode('login');
+                    setError('');
+                  }}
+                  className={`py-2 px-3 rounded-lg text-xs font-semibold transition-all cursor-pointer whitespace-nowrap ${
+                    mode === 'login'
+                      ? 'bg-sky-500/45 border border-sky-400/75 text-white'
+                      : 'text-white/95 hover:text-white'
+                  }`}
+                >
+                  {t.login.signInTab}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMode('register');
+                    setError('');
+                  }}
+                  className={`py-2 px-3 rounded-lg text-xs font-semibold transition-all cursor-pointer whitespace-nowrap ${
+                    mode === 'register'
+                      ? 'bg-gradient-to-r from-amber-500 to-orange-600 text-white shadow'
+                      : 'text-white/95 hover:text-white'
+                  }`}
+                >
+                  {lang === 'fa' ? 'ثبت‌نام مشتری' : 'Register'}
+                </button>
+                {needsSetup ? (
                   <button
                     type="button"
                     onClick={() => {
@@ -286,22 +336,8 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                   >
                     {t.login.setupTab}
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMode('login');
-                      setError('');
-                    }}
-                    className={`py-2 px-3 rounded-lg text-xs font-semibold transition-all cursor-pointer whitespace-nowrap ${
-                      mode === 'login'
-                        ? 'bg-sky-500/45 border border-sky-400/75 text-white'
-                        : 'text-white/95 hover:text-white'
-                    }`}
-                  >
-                    {t.login.signInTab}
-                  </button>
-                </div>
-              ) : null}
+                ) : null}
+              </div>
 
               {error && (
                 <div
@@ -380,7 +416,11 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                     ? t.login.submitting
                     : mode === 'setup'
                       ? t.login.setupSubmit
-                      : t.login.submit}
+                      : mode === 'register'
+                        ? lang === 'fa'
+                          ? 'ایجاد حساب مشتری'
+                          : 'Create Customer Account'
+                        : t.login.submit}
                 </span>
                 <ArrowRight className="w-4 h-4" />
               </motion.button>
@@ -415,10 +455,18 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
               </div>
 
               {showForgotHint && (
-                <div className="rounded-xl bg-[#030614]/70 border border-sky-400/70 p-3 text-[11px] font-medium text-white leading-relaxed">
-                  {lang === 'fa'
-                    ? 'نام کاربری و رمز عبور اختصاصی خود را وارد کنید. در صورت تغییر از تنظیمات کلودفلر، متغیرهای ADMIN_USER و ADMIN_PASS اعمال می‌شوند.'
-                    : 'Enter your panel credentials manually. You can reset ADMIN_USER and ADMIN_PASS anytime via Cloudflare Worker secrets.'}
+                <div className="rounded-xl bg-[#030614]/70 border border-sky-400/70 p-3 text-[11px] font-medium text-white leading-relaxed space-y-1.5">
+                  <p>
+                    {lang === 'fa'
+                      ? 'نام کاربری و رمز عبور اختصاصی خود را وارد کنید. در صورت تغییر از تنظیمات کلودفلر، متغیرهای ADMIN_USER و ADMIN_PASS یا POMP_ADMIN_KEY اعمال می‌شوند.'
+                      : 'Enter your credentials manually. Cloudflare Worker secrets ADMIN_USER, ADMIN_PASS, or POMP_ADMIN_KEY override default admin credentials.'}
+                  </p>
+                  <a
+                    href="/portal"
+                    className="inline-block text-amber-300 hover:text-white underline font-bold"
+                  >
+                    {lang === 'fa' ? 'ورود مستقیم به پورتال مشتریان (/portal)' : 'Open Customer Portal (/portal)'}
+                  </a>
                 </div>
               )}
             </div>

@@ -73,6 +73,7 @@ export default function App() {
 
   const [brandInfo, setBrandInfo] = useState<PublicBrandInfo>(INITIAL_BRAND);
   const [authToken, setAuthToken] = useState<string | null>(null);
+  const [sessionRole, setSessionRole] = useState<'admin' | 'customer'>('admin');
   const [sessionChecked, setSessionChecked] = useState(false);
   const [adminUsername, setAdminUsername] = useState('ADMIN_tanel9990');
   const [usingDefaultCredentials, setUsingDefaultCredentials] = useState(true);
@@ -111,11 +112,13 @@ export default function App() {
             authenticated?: boolean;
             token?: string;
             username?: string;
+            role?: 'admin' | 'customer';
             usingDefaultCredentials?: boolean;
           } | null,
         ) => {
           if (data?.authenticated && data.token) {
             setAuthToken(data.token);
+            setSessionRole(data.role === 'customer' ? 'customer' : 'admin');
             setAdminUsername(data.username || 'ADMIN_tanel9990');
             setUsingDefaultCredentials(Boolean(data.usingDefaultCredentials));
           }
@@ -176,10 +179,10 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (authToken) {
+    if (authToken && sessionRole === 'admin') {
       fetchBootstrap(authToken);
     }
-  }, [authToken, fetchBootstrap]);
+  }, [authToken, sessionRole, fetchBootstrap]);
 
   const showError = (msg: string) => {
     setToastError(msg);
@@ -480,6 +483,7 @@ export default function App() {
       headers: authToken ? {Authorization: `Bearer ${authToken}`} : undefined,
     }).catch(() => {});
     setAuthToken(null);
+    setSessionRole('admin');
     setPanelData(null);
     setMobileMenuOpen(false);
   };
@@ -501,12 +505,80 @@ export default function App() {
         lang={lang}
         t={t}
         onToggleLang={toggleLang}
-        onLoginSuccess={(token, username, isDefault) => {
+        onLoginSuccess={(token, username, isDefault, role) => {
           setAuthToken(token);
+          setSessionRole(role === 'customer' ? 'customer' : 'admin');
           setAdminUsername(username);
           setUsingDefaultCredentials(isDefault);
         }}
       />
+    );
+  }
+
+  if (sessionRole === 'customer') {
+    return (
+      <div
+        dir={t.dir}
+        className="min-h-screen bg-[#03050c] text-sky-50 flex items-center justify-center px-4 py-8 relative overflow-hidden"
+      >
+        <img
+          src={HERO_ARTWORK}
+          alt=""
+          aria-hidden="true"
+          referrerPolicy="no-referrer"
+          className="pointer-events-none fixed inset-0 w-full h-full object-contain object-center select-none"
+        />
+        <AmbientFireWaterLayer />
+        <div className="relative z-10 w-full max-w-lg rounded-3xl crystal-pane-clear p-6 space-y-5">
+          <div className="flex items-center justify-between gap-3">
+            <PompNetBrand brandName={brandInfo.brandName} size="sm" showEcg />
+            <button
+              type="button"
+              onClick={toggleLang}
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#030614]/65 border border-white/50 text-xs font-semibold text-white cursor-pointer"
+            >
+              <Languages className="w-3.5 h-3.5 text-amber-300" />
+              {t.switchLangLabel}
+            </button>
+          </div>
+          <div className="rounded-2xl bg-[#030614]/60 border border-white/30 p-4 space-y-2">
+            <h2 className="text-base font-extrabold text-amber-300">
+              {lang === 'fa' ? 'پورتال حساب مشتری' : 'Customer Account Portal'}
+            </h2>
+            <p className="text-xs text-sky-100">
+              {lang === 'fa'
+                ? 'نشست شما فعال است و پس از تازه‌سازی صفحه حفظ می‌شود.'
+                : 'Your session is active and persists across browser refresh.'}
+            </p>
+            <div className="pt-2 flex items-center justify-between text-xs font-mono">
+              <span className="text-slate-300">{lang === 'fa' ? 'نام کاربری:' : 'Username:'}</span>
+              <span className="text-white font-bold">{adminUsername}</span>
+            </div>
+            <div className="flex items-center justify-between text-xs">
+              <span className="text-slate-300">{lang === 'fa' ? 'نقش:' : 'Role:'}</span>
+              <span className="text-emerald-300 font-bold">
+                {lang === 'fa' ? 'مشتری (Customer)' : 'Customer'}
+              </span>
+            </div>
+          </div>
+          <div className="flex flex-wrap gap-2.5">
+            <a
+              href="/portal"
+              className="flex-1 py-2.5 px-4 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 text-white text-xs font-bold text-center"
+            >
+              {lang === 'fa' ? 'مشاهده پورتال کامل (/portal)' : 'Open Full Portal (/portal)'}
+            </a>
+            <button
+              type="button"
+              onClick={handleSignOut}
+              className="py-2.5 px-4 rounded-xl bg-red-600/40 hover:bg-red-600/60 border border-red-400/70 text-white text-xs font-bold cursor-pointer inline-flex items-center gap-1.5"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+              {t.nav.signOut}
+            </button>
+          </div>
+        </div>
+      </div>
     );
   }
 

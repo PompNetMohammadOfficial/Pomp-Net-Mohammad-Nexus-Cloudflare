@@ -1,7 +1,7 @@
 name = "pomp-net-mohammad"
 main = "worker/index.ts"
-compatibility_date = "2026-12-01"
-compatibility_flags = ["nodejs_compat", "allow_custom_ports"]
+compatibility_date = "2024-11-01"
+compatibility_flags = ["nodejs_compat"]
 workers_dev = true
 
 [observability]
@@ -18,20 +18,20 @@ run_worker_first = true
 binding = "POMPNET_KV"
 id = "REPLACE_WITH_YOUR_KV_NAMESPACE_ID"
 
-# Optional SQL storage: Cloudflare D1 (create with `npx wrangler d1 create pompnet-db`)
-# Uncomment below after creating your D1 database if you prefer D1 SQLite over KV:
-# [[d1_databases]]
-# binding = "POMPNET_DB"
-# database_name = "pompnet-db"
-# database_id = "REPLACE_WITH_YOUR_D1_DATABASE_ID"
+# Existing Cloudflare D1 database (non-destructive; do not drop or empty existing tables)
+[[d1_databases]]
+binding = "POMPNET_DB"
+database_name = "pomp-net-mohammad-db"
+database_id = "d3060b02-8396-47e4-ad61-b99b5a983839"
 
 [vars]
 PASARGUARD_BASE_URL = "https://mohammadpompnetpanel.paroond.ir:8000"
 WS_PATH = "/pompnet-ws"
 PROXY_IP = "cdn.xn--b6gac.eu.org"
-# PasarGuard API key must be stored as an encrypted Worker secret:
+# Set encrypted secrets via `wrangler secret put` — never commit secret values:
 # npx wrangler secret put PASARGUARD_API_KEY
-# Optional overrides (set encrypted secrets via `wrangler secret put` — never commit real passwords):
+# npx wrangler secret put POMP_ADMIN_KEY
 # npx wrangler secret put ADMIN_USER
 # npx wrangler secret put ADMIN_PASS
+# npx wrangler secret put SESSION_SECRET
 # npx wrangler secret put TELEGRAM_BOT_TOKEN

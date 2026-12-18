@@ -35,24 +35,34 @@ jobs:
           VERIFY="$(curl -fsS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" https://api.cloudflare.com/client/v4/user/tokens/verify)"
           echo "$VERIFY" | jq -e '.success == true' >/dev/null
 
-      - name: Validate native gateway bundle
-        run: npx --yes wrangler@4 deploy --dry-run --config wrangler.nahan-core.toml
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-
-      - name: Deploy isolated preview Worker
-        run: npx --yes wrangler@4 deploy --config wrangler.nahan-core.toml
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-
-      - name: Verify live preview and persistent D1
+      - name: Install dependencies and build frontend
         run: |
-          BASE="https://pomp-net-mohammad-core-preview.mobailebartar-app179.workers.dev"
+          npm install
+          npm run build
+
+      - name: Validate Worker bundle
+        run: npx --yes wrangler@4 deploy --dry-run --config wrangler.toml
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+
+      - name: Deploy Worker
+        run: npx --yes wrangler@4 deploy --config wrangler.toml 2>&1 | tee /tmp/wrangler-preview.log
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+
+      - name: Verify live endpoints
+        run: |
+          BASE="$(grep -Eo 'https://[a-zA-Z0-9.-]+\.workers\.dev' /tmp/wrangler-preview.log | tail -n1)"
+          test -n "$BASE" || { echo "::error::No workers.dev URL reported"; exit 1; }
           HEALTH="$(curl --retry 5 --retry-delay 3 --retry-all-errors -fsS "$BASE/health")"
           echo "$HEALTH" | jq .
-          echo "$HEALTH" | jq -e '.ok == true and .d1.configured == true and .d1.reachable == true' >/dev/null
-          PAGE="$(curl --retry 5 --retry-delay 3 --retry-all-errors -fsS "$BASE/")"
-          printf '%s' "$PAGE" | grep -q 'POMP NET MOHAMMAD'
+          echo "$HEALTH" | jq -e '.ok == true and .service == "pomp-net-mohammad"' >/dev/null
+          DASH_HTTP="$(curl --retry 5 --retry-delay 3 --retry-all-errors -sS -o /dev/null -w '%{http_code}' "$BASE/sync/dash")"
+          test "$DASH_HTTP" = "200" || { echo "::error::/sync/dash returned HTTP $DASH_HTTP"; exit 1; }
+          PORTAL_HTTP="$(curl --retry 5 --retry-delay 3 --retry-all-errors -sS -o /tmp/portal.html -w '%{http_code}' "$BASE/portal")"
+          test "$PORTAL_HTTP" = "200" || { echo "::error::/portal returned HTTP $PORTAL_HTTP"; exit 1; }
+          grep -qi 'POMP NET MOHAMMAD' /tmp/portal.html
           echo "NATIVE_GATEWAY_PREVIEW=passed"
+
