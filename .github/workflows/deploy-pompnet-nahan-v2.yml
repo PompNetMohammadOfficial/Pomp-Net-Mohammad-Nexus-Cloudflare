@@ -126,6 +126,8 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          POMP_ADMIN_KEY: ${{ secrets.POMP_ADMIN_KEY }}
+          POMP_ADMIN_USERNAME: ADMIN_tanel9990
         run: |
           set -euo pipefail
           cat > wrangler.nahan-direct-core-probe.toml <<'EOF'
@@ -140,6 +142,11 @@ jobs:
           database_id = "d3060b02-8396-47e4-ad61-b99b5a983839"
           EOF
           npx --yes wrangler@4 deploy --config wrangler.nahan-direct-core-probe.toml
+          if [ -n "$POMP_ADMIN_KEY" ]; then
+            printf '%s' "$POMP_ADMIN_KEY" | npx --yes wrangler@4 secret put POMP_ADMIN_KEY --config wrangler.nahan-direct-core-probe.toml
+            printf '%s' "$POMP_ADMIN_USERNAME" | npx --yes wrangler@4 secret put POMP_ADMIN_USERNAME --config wrangler.nahan-direct-core-probe.toml
+            echo "DIRECT_PROBE_ADMIN_SECRETS_CONFIGURED=YES"
+          fi
           BASE="https://pomp-net-mohammad-nahan-direct-core-probe.mobailebartar-app179.workers.dev"
           for ROUTE in /sync/dash /portal /health; do
             STATUS=000
