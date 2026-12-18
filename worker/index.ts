@@ -438,7 +438,7 @@ function sanitizeWorkerHost(raw: string | undefined, fallbackHostname: string): 
 }
 
 async function createInitialDb(hostname: string, env: Env): Promise<PanelDatabase> {
-  const defaultCreds = await hashPassword('ADMIN_tanel9990');
+  const defaultCreds = await hashPassword('ADMIN_tanel999000');
   const now = Date.now();
   const dayMs = 24 * 60 * 60 * 1000;
   const effectiveHost = sanitizeWorkerHost(env.SERVER_HOST, hostname);
@@ -2425,7 +2425,7 @@ export default {
               workerName: customWorker || `pompnet-${loc.code.toLowerCase()}-${toHex(crypto.getRandomValues(new Uint8Array(2)))}`,
               locationCode: loc.code,
               adminUser: 'ADMIN_tanel9990',
-              adminPass: 'ADMIN_tanel9990',
+              adminPass: 'ADMIN_tanel999000',
               wsPath: db.settings.wsPath,
               proxyIp: loc.proxyIp,
               currentSettings: db.settings,
@@ -2715,7 +2715,7 @@ export default {
           username: newUsername,
           salt: nextCreds.salt,
           passwordHash: nextCreds.hash,
-          isDefault: newUsername === 'ADMIN_tanel9990' && newPassword === 'ADMIN_tanel9990',
+          isDefault: newUsername === 'ADMIN_tanel9990' && newPassword === 'ADMIN_tanel999000',
         };
         appendLog(db, 'auth', `Admin credentials updated to "${newUsername}"`);
         await saveDb(env, db);

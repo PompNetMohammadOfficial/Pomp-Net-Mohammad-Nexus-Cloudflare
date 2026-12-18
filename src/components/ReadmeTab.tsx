@@ -72,7 +72,7 @@ export function buildPompNetReadme(settings?: PanelSettings): string {
 | پارامتر | مقدار پیش‌فرض | توضیحات |
 | :--- | :--- | :--- |
 | **نام کاربری (Username)** | \`ADMIN_tanel9990\` | قابل تغییر در پنل پس از ورود |
-| **رمز عبور (Password)** | \`ADMIN_tanel9990\` | رمزنگاری‌شده با Scrypt و هش نمک‌دار |
+| **رمز عبور (Password)** | \`ADMIN_tanel999000\` | رمزنگاری‌شده با Scrypt و هش نمک‌دار |
 | **ورود در اولین اجرا** | **امکان ثبت اکانت جدید** | در ورود اول می‌توانید مستقیماً اکانت دلخواه خود را روی پنل بسازید |
 | **حفظ نشست امن** | **کوکی‌های Partitioned + HttpOnly** | محافظت در برابر حملات CSRF و XSS در مرورگرهای مدرن |
 
@@ -445,7 +445,7 @@ export const ReadmeTab: React.FC<ReadmeTabProps> = ({settings}) => {
                     </tr>
                     <tr>
                       <td className="py-2 px-3.5 text-amber-200">ADMIN_PASS</td>
-                      <td className="py-2 px-3.5 text-white">ADMIN_tanel9990</td>
+                      <td className="py-2 px-3.5 text-white">ADMIN_tanel999000</td>
                       <td className="py-2 px-3.5 font-sans text-sky-100">Login pass</td>
                     </tr>
                     <tr>

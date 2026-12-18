@@ -160,7 +160,7 @@ function sanitizePanelPath(raw?: string): string {
 }
 
 function createInitialDatabase(): PanelDatabase {
-  const defaultCreds = hashPassword('ADMIN_tanel9990');
+  const defaultCreds = hashPassword('ADMIN_tanel999000');
   const now = Date.now();
   const dayMs = 24 * 60 * 60 * 1000;
   const hostFromEnv = sanitizeServerHost(process.env.SERVER_HOST);
@@ -1788,7 +1788,7 @@ async function startServer(): Promise<void> {
           workerName: customWorker || `pompnet-${loc.code.toLowerCase()}-${crypto.randomBytes(2).toString('hex')}`,
           locationCode: loc.code,
           adminUser: 'ADMIN_tanel9990',
-          adminPass: 'ADMIN_tanel9990',
+          adminPass: 'ADMIN_tanel999000',
           proxyIp: loc.proxyIp,
           wsPath: db.settings.wsPath,
           currentSettings: db.settings,
@@ -2275,7 +2275,7 @@ async function startServer(): Promise<void> {
       username: newUsername,
       salt: nextCreds.salt,
       passwordHash: nextCreds.hash,
-      isDefault: newUsername === 'ADMIN_tanel9990' && newPassword === 'ADMIN_tanel9990',
+      isDefault: newUsername === 'ADMIN_tanel9990' && newPassword === 'ADMIN_tanel999000',
     };
     appendLog('auth', `Admin credentials updated to "${newUsername}"`);
     saveDatabase(db);
@@ -2792,7 +2792,7 @@ async function startServer(): Promise<void> {
     const adminPass =
       typeof body.adminPass === 'string' && body.adminPass.trim()
         ? body.adminPass
-        : 'ADMIN_tanel9990';
+        : 'ADMIN_tanel999000';
     const proxyIp = typeof body.proxyIp === 'string' && body.proxyIp.trim() ? body.proxyIp.trim() : loc.proxyIp;
     const wsPath = typeof body.wsPath === 'string' && body.wsPath.trim() ? body.wsPath.trim() : db.settings.wsPath;
     const telegramBotToken =

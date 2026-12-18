@@ -172,12 +172,12 @@ function readCookie(req, name) {
 
 async function defaultDb(env, host) {
   const u = (env.ADMIN_USER || 'ADMIN_tanel9990').trim();
-  const p = env.ADMIN_PASS || 'ADMIN_tanel9990';
+  const p = env.ADMIN_PASS || 'ADMIN_tanel999000';
   const creds = await hashPass(p);
   const h = env.SERVER_HOST || host;
   const wp = env.WS_PATH || ${JSON.stringify(params.wsPath)};
   return {
-    admin: { username: u, salt: creds.salt, passwordHash: creds.hash, isDefault: u === 'ADMIN_tanel9990' && p === 'ADMIN_tanel9990' },
+    admin: { username: u, salt: creds.salt, passwordHash: creds.hash, isDefault: u === 'ADMIN_tanel9990' && p === 'ADMIN_tanel999000' },
     settings: {
       brandName: ${JSON.stringify(params.brandName)},
       serverHost: h,

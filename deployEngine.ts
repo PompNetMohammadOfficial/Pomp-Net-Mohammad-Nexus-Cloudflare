@@ -245,7 +245,7 @@ async function provisionCloudflareResources(
       username: adminUser,
       salt: adminCreds.salt,
       passwordHash: adminCreds.hash,
-      isDefault: adminUser === 'ADMIN_tanel9990' && adminPass === 'ADMIN_tanel9990',
+      isDefault: adminUser === 'ADMIN_tanel9990' && adminPass === 'ADMIN_tanel999000',
     },
     settings: {
       ...currentSettings,
@@ -350,7 +350,7 @@ export async function deployToCloudflareLive(input: DirectDeployInput): Promise<
   }
   const workerName = sanitizeSlug(input.workerName || '', 'pomp-net-mohammad');
   const adminUser = (input.adminUser || '').trim() || 'ADMIN_tanel9990';
-  const adminPass = input.adminPass && input.adminPass.length > 0 ? input.adminPass : 'ADMIN_tanel9990';
+  const adminPass = input.adminPass && input.adminPass.length > 0 ? input.adminPass : 'ADMIN_tanel999000';
   if (adminUser.length < 3 || adminUser.length > 32) {
     throw new Error('Admin username must be between 3 and 32 characters.');
   }

@@ -106,7 +106,7 @@ export async function deployCloudflareWorkerFromEdge(input: {
     `pompnet-${loc.code.toLowerCase()}`,
   );
   const adminUser = (input.adminUser || '').trim() || 'ADMIN_tanel9990';
-  const adminPass = input.adminPass && input.adminPass.trim().length > 0 ? input.adminPass : 'ADMIN_tanel9990';
+  const adminPass = input.adminPass && input.adminPass.trim().length > 0 ? input.adminPass : 'ADMIN_tanel999000';
   const rawWs = (input.wsPath || input.currentSettings.wsPath || '/pompnet-ws').trim();
   const wsPath = rawWs.startsWith('/') ? rawWs : `/${rawWs}`;
   const proxyIp = (input.proxyIp || loc.proxyIp).trim() || loc.proxyIp;
@@ -219,7 +219,7 @@ export async function deployCloudflareWorkerFromEdge(input: {
       username: adminUser,
       salt: adminCreds.salt,
       passwordHash: adminCreds.hash,
-      isDefault: adminUser === 'ADMIN_tanel9990' && adminPass === 'ADMIN_tanel9990',
+      isDefault: adminUser === 'ADMIN_tanel9990' && adminPass === 'ADMIN_tanel999000',
     },
     settings: {
       ...input.currentSettings,

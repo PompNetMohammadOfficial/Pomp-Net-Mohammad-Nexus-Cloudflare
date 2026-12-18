@@ -333,7 +333,7 @@ npx wrangler deploy`;
           <div className="rounded-xl border border-white/10 bg-black/25 p-3">
             <div className="font-bold text-amber-300">🔐 مشخصات ورود اولیه</div>
             <div className="mt-1 text-[11px] text-slate-300 font-mono" dir="ltr">
-              ADMIN_tanel9990 / ADMIN_tanel9990
+              ADMIN_tanel9990 / ADMIN_tanel999000
             </div>
             <div className="mt-0.5 text-[10px] text-slate-400">بلافاصله پس از اولین دیپلوی کار می‌کند</div>
           </div>
@@ -666,7 +666,7 @@ npx wrangler deploy`;
                 autoComplete="new-password"
                 value={deployAdminPass}
                 onChange={(e) => setDeployAdminPass(e.target.value)}
-                placeholder="پیش‌فرض: ADMIN_tanel9990"
+                placeholder="پیش‌فرض: ADMIN_tanel999000"
                 className="w-full px-3 py-2.5 rounded-xl bg-[#030614]/44 border border-amber-500/30 text-xs font-mono text-white placeholder:text-slate-300"
               />
             </div>
