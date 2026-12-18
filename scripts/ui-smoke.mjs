@@ -38,12 +38,12 @@ try {
   // The administrator page is a separate route and must reject a wrong username,
   // then accept the configured credentials and expose the dashboard.
   const admin = await browser.newPage({ viewport: { width: 1365, height: 900 } });
+  admin.on("pageerror", error => console.log("BROWSER_PAGE_ERROR=" + error.message));
+  admin.on("console", message => { if (message.type() === "error") console.log("BROWSER_CONSOLE_ERROR=" + message.text()); });
   await admin.goto(base, { waitUntil: "domcontentloaded" });
   await admin.locator("#admin-username").waitFor({ state: "visible" });
   await admin.locator("#admin-username").fill("wrong-pomp-admin");
   await admin.locator("#pwd").fill(adminPassword);
-  admin.on("pageerror", error => console.log("BROWSER_PAGE_ERROR=" + error.message));
-  admin.on("console", message => { if (message.type() === "error") console.log("BROWSER_CONSOLE_ERROR=" + message.text()); });
   const [wrongResponse] = await Promise.all([
     admin.waitForResponse(response => response.url().includes("/api/auth") && response.request().method() === "POST"),
     admin.locator('#admin-login-button').click()
