@@ -9412,6 +9412,10 @@ body:before{background:linear-gradient(90deg,transparent 0 38%,rgba(239,124,39,.
               }
           }
   
+          // Expose the administrator login handler for the inline login button.
+          // The dashboard script may execute in a local scope in the browser.
+          window.doLogin = doLogin;
+
           async function doSave() {
               const el = id => document.getElementById(id);
               const payload = {
