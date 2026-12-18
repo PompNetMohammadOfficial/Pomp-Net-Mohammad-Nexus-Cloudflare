@@ -16,6 +16,8 @@ on:
       - "diagnostics/runtime-isolation.js"
       - "diagnostics/sockets-import-probe.js"
       - "wrangler.sockets-probe.toml"
+      - "diagnostics/combined-import-probe.js"
+      - "wrangler.combined-import-probe.toml"
       - "diagnostics/nahan-module-import-probe.js"
       - "nahan/pompnet-worker.js"
       - "wrangler.nahan-import-probe.toml"
@@ -293,6 +295,32 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+
+      - name: Isolate combined Cloudflare sockets and POMP scene imports
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          npx --yes wrangler@4 deploy --config wrangler.combined-import-probe.toml
+          BASE="https://pomp-net-mohammad-combined-import-probe.mobailebartar-app179.workers.dev"
+          STATUS=000
+          for attempt in $(seq 1 30); do
+            STATUS="$(curl --max-time 10 -sS -o /tmp/combined-import-health.json -w '%{http_code}' "$BASE/health" || true)"
+            echo "COMBINED_IMPORT_HEALTH_ATTEMPT=$attempt HTTP=$STATUS"
+            if [ "$STATUS" = "200" ]; then break; fi
+            sleep 3
+          done
+          echo "COMBINED_IMPORT_HEALTH_HTTP=$STATUS"
+          cat /tmp/combined-import-health.json || true
+          test "$STATUS" = "200"
+          jq -e '.ok == true and .probe == "combined-sockets-and-scene-import-v1" and .socketsImport == "function" and .sceneType == "string" and .sceneLength > 4000' /tmp/combined-import-health.json >/dev/null
+          ASSET_STATUS="$(curl --max-time 15 -sS -o /tmp/combined-import.webp -w '%{http_code}' "$BASE/asset" || true)"
+          echo "COMBINED_IMPORT_ASSET_HTTP=$ASSET_STATUS"
+          test "$ASSET_STATUS" = "200"
+          test "$(wc -c < /tmp/combined-import.webp)" -gt 4000
+          file /tmp/combined-import.webp
+          echo "POMP_COMBINED_IMPORT=PASS"
 
       - name: Test fresh production-named Nahan Worker with D1 and admin secrets
         env:
