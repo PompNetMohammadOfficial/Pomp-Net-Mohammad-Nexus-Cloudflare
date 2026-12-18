@@ -17,3 +17,5 @@ export default {
     });
   }
 };
+
+// Local Nahan runtime reproduction is enforced by the production-readiness workflow.
