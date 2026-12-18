@@ -371,6 +371,51 @@ jobs:
           file /tmp/combined-import.webp
           echo "POMP_COMBINED_IMPORT=PASS"
 
+      - name: Isolate actual Nahan core D1 and admin-secret bindings separately
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          POMP_ADMIN_KEY: ${{ secrets.POMP_ADMIN_KEY }}
+          POMP_ADMIN_USERNAME: ADMIN_tanel9990
+        run: |
+          set -euo pipefail
+          for MODE in d1-only secrets-only; do
+            NAME="pomp-net-mohammad-nahan-${MODE}-isolation"
+            cat > "wrangler.nahan-${MODE}.toml" <<EOF
+          name = "${NAME}"
+          main = "nahan/_worker.js"
+          compatibility_date = "2026-12-01"
+          compatibility_flags = ["nodejs_compat", "allow_eval_during_startup"]
+          workers_dev = true
+          EOF
+            if [ "$MODE" = "d1-only" ]; then
+              cat >> "wrangler.nahan-${MODE}.toml" <<'EOF'
+          [[d1_databases]]
+          binding = "IOT_DB"
+          database_name = "pomp-net-mohammad-db"
+          database_id = "d3060b02-8396-47e4-ad61-b99b5a983839"
+          EOF
+            fi
+            npx --yes wrangler@4 deploy --config "wrangler.nahan-${MODE}.toml"
+            if [ "$MODE" = "secrets-only" ] && [ -n "$POMP_ADMIN_KEY" ]; then
+              printf '%s' "$POMP_ADMIN_KEY" | npx --yes wrangler@4 secret put POMP_ADMIN_KEY --config "wrangler.nahan-${MODE}.toml"
+              printf '%s' "$POMP_ADMIN_USERNAME" | npx --yes wrangler@4 secret put POMP_ADMIN_USERNAME --config "wrangler.nahan-${MODE}.toml"
+            fi
+            BASE="https://${NAME}.mobailebartar-app179.workers.dev"
+            for ROUTE in /sync/dash /portal /health; do
+              STATUS=000
+              for attempt in $(seq 1 20); do
+                STATUS="$(curl --max-time 10 -sS -o /tmp/nahan-${MODE}.out -w '%{http_code}' "$BASE$ROUTE" || true)"
+                if [ "$STATUS" = "200" ]; then break; fi
+                sleep 3
+              done
+              echo "NAHAN_BINDING_ISOLATION=${MODE} ROUTE=$ROUTE HTTP=$STATUS"
+              head -c 500 /tmp/nahan-${MODE}.out || true
+              echo
+              test "$STATUS" = "200"
+            done
+          done
+
       - name: Test fresh production-named Nahan Worker with D1 and admin secrets
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
