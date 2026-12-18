@@ -145,6 +145,34 @@ jobs:
           head -c 1200 /tmp/upstream-nahan-control.html
           test "$STATUS" = "200"
 
+      - name: Test Nahan core as the direct Worker entrypoint
+        continue-on-error: true
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          cat > wrangler.nahan-direct-core-probe.toml <<'EOF'
+          name = "pomp-net-mohammad-nahan-direct-core-probe"
+          main = "nahan/_worker.js"
+          compatibility_date = "2026-12-01"
+          compatibility_flags = ["nodejs_compat", "allow_eval_during_startup"]
+          workers_dev = true
+          [[d1_databases]]
+          binding = "IOT_DB"
+          database_name = "pomp-net-mohammad-db"
+          database_id = "d3060b02-8396-47e4-ad61-b99b5a983839"
+          EOF
+          npx --yes wrangler@4 deploy --config wrangler.nahan-direct-core-probe.toml
+          BASE="https://pomp-net-mohammad-nahan-direct-core-probe.mobailebartar-app179.workers.dev"
+          for ROUTE in /health /sync/dash /portal; do
+            STATUS="$(curl --retry 8 --retry-delay 2 --retry-all-errors -sS -o /tmp/nahan-direct-route.txt -w '%{http_code}' "$BASE$ROUTE")"
+            echo "NAHAN_DIRECT_ROUTE=$ROUTE HTTP=$STATUS"
+            head -c 500 /tmp/nahan-direct-route.txt
+            echo
+            test "$STATUS" = "200"
+          done
+
       - name: Deploy Nahan with production-equivalent static module import
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
