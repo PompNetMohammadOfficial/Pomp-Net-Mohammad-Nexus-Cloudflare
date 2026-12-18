@@ -122,91 +122,63 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
 
-      - name: Isolate Cloudflare sockets import and Nahan module evaluation
-        continue-on-error: true
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: |
-          set +e
-          npx --yes wrangler@4 deploy --config wrangler.sockets-probe.toml
-          SOCKETS_BASE="https://pomp-net-mohammad-sockets-probe.mobailebartar-app179.workers.dev"
-          curl --retry 8 --retry-delay 2 --retry-all-errors -sS -D /tmp/sockets-probe-headers.txt -o /tmp/sockets-probe.json "$SOCKETS_BASE/health"
-          SOCKETS_STATUS="$?"
-          echo "SOCKETS_CURL_EXIT=$SOCKETS_STATUS"
-          cat /tmp/sockets-probe-headers.txt
-          cat /tmp/sockets-probe.json
-          echo "SOCKETS_IMPORT_RESPONSE_CAPTURED"
-
-          npx --yes wrangler@4 deploy --config wrangler.nahan-import-probe.toml
-          timeout 90s npx --yes wrangler@4 tail pomp-net-mohammad-nahan-import-probe --format json > /tmp/nahan-import-tail.log 2>&1 &
-          IMPORT_TAIL_PID=$!
-          sleep 8
-          NAHAN_IMPORT_BASE="https://pomp-net-mohammad-nahan-import-probe.mobailebartar-app179.workers.dev"
-          curl --max-time 12 -sS -D /tmp/nahan-module-probe-headers.txt -o /tmp/nahan-module-probe.json "$NAHAN_IMPORT_BASE/health"
-          NAHAN_IMPORT_CURL_EXIT="$?"
-          echo "NAHAN_IMPORT_CURL_EXIT=$NAHAN_IMPORT_CURL_EXIT"
-          cat /tmp/nahan-module-probe-headers.txt
-          cat /tmp/nahan-module-probe.json
-
-          # Keep the Cloudflare tail attached while exercising routes that actually
-          # invoke the imported Nahan handler. /health in the lazy probe intentionally
-          # returns before import, so it cannot diagnose request-time isolate crashes.
-          for ROUTE in /sync/dash /portal /sync/api/account?action=me; do
-            SAFE_ROUTE="$(printf '%s' "$ROUTE" | tr '/?=&' '_____')"
-            ROUTE_STATUS="$(curl --max-time 12 -sS -D "/tmp/nahan-route-$SAFE_ROUTE-headers.txt" -o "/tmp/nahan-route-$SAFE_ROUTE-body.txt" -w '%{http_code}' "$NAHAN_IMPORT_BASE$ROUTE" || true)"
-            echo "NAHAN_ROUTE=$ROUTE HTTP=$ROUTE_STATUS"
-            cat "/tmp/nahan-route-$SAFE_ROUTE-headers.txt" 2>/dev/null || true
-            head -c 1500 "/tmp/nahan-route-$SAFE_ROUTE-body.txt" 2>/dev/null || true
-            echo
-          done
-          sleep 2
-          kill "$IMPORT_TAIL_PID" 2>/dev/null || true
-          wait "$IMPORT_TAIL_PID" 2>/dev/null || true
-          echo "=== Nahan runtime tail including dashboard and portal requests ==="
-          cat /tmp/nahan-import-tail.log
-          echo "NAHAN_STATIC_IMPORT_RESPONSE_CAPTURED"
-          exit 0
-
-      - name: Verify Nahan dashboard and customer routes through static module import
+      - name: Deploy Nahan with production-equivalent static module import
         run: |
           set -euo pipefail
-          BASE="https://pomp-net-mohammad-nahan-import-probe.mobailebartar-app179.workers.dev"
-          DASH_STATUS="$(curl --retry 8 --retry-delay 2 --retry-all-errors -sS -o /tmp/nahan-import-dashboard.html -w '%{http_code}' "$BASE/sync/dash")"
+          npx --yes wrangler@4 deploy --config wrangler.nahan-static-guard.toml
+          BASE="https://pomp-net-mohammad-static-guard-probe.mobailebartar-app179.workers.dev"
+          HEALTH_STATUS="$(curl --retry 8 --retry-delay 2 --retry-all-errors -sS -o /tmp/static-guard-health.json -w '%{http_code}' "$BASE/health")"
+          echo "STATIC_NAHAN_IMPORT_HEALTH_HTTP=$HEALTH_STATUS"
+          cat /tmp/static-guard-health.json
+          test "$HEALTH_STATUS" = "200"
+          jq -e '.ok == true and .runtime == "static-nahan-import"' /tmp/static-guard-health.json >/dev/null
+          DASH_STATUS="$(curl --retry 8 --retry-delay 2 --retry-all-errors -sS -o /tmp/static-guard-dashboard.html -w '%{http_code}' "$BASE/sync/dash")"
+          echo "STATIC_NAHAN_DASHBOARD_HTTP=$DASH_STATUS"
+          test "$DASH_STATUS" = "200"
+          grep -q "POMP NET MOHAMMAD" /tmp/static-guard-dashboard.html
+          PORTAL_STATUS="$(curl --retry 8 --retry-delay 2 --retry-all-errors -sS -o /tmp/static-guard-portal.html -w '%{http_code}' "$BASE/portal")"
+          echo "STATIC_NAHAN_PORTAL_HTTP=$PORTAL_STATUS"
+          test "$PORTAL_STATUS" = "200"
+          grep -q "ثبت‌نام" /tmp/static-guard-portal.html
+          grep -q "ورود" /tmp/static-guard-portal.html
+          ACCOUNT_STATUS="$(curl -sS -o /tmp/static-guard-account.json -w '%{http_code}' "$BASE/sync/api/account?action=me")"
+          echo "STATIC_NAHAN_ACCOUNT_HTTP=$ACCOUNT_STATUS"
+          test "$ACCOUNT_STATUS" = "401"
+          jq -e '.success == false' /tmp/static-guard-account.json >/dev/null
+          echo "STATIC_NAHAN_REAL_MODULE_ROUTES=PASS"
+
+      - name: Verify customer routes on the statically imported Nahan module
+        run: |
+          set -euo pipefail
+          BASE="https://pomp-net-mohammad-static-guard-probe.mobailebartar-app179.workers.dev"
+          DASH_STATUS="$(curl --retry 5 --retry-delay 2 --retry-all-errors -sS -o /tmp/nahan-static-dashboard.html -w '%{http_code}' "$BASE/sync/dash")"
           echo "STATIC_IMPORT_DASHBOARD_HTTP=$DASH_STATUS"
           test "$DASH_STATUS" = "200"
-          grep -q "POMP NET MOHAMMAD" /tmp/nahan-import-dashboard.html
-          grep -q "ثبت‌نام / ورود کاربران" /tmp/nahan-import-dashboard.html
-          PORTAL_STATUS="$(curl --retry 8 --retry-delay 2 --retry-all-errors -sS -o /tmp/nahan-import-portal.html -w '%{http_code}' "$BASE/portal")"
+          grep -q "ثبت‌نام / ورود کاربران" /tmp/nahan-static-dashboard.html
+          PORTAL_STATUS="$(curl --retry 5 --retry-delay 2 --retry-all-errors -sS -o /tmp/nahan-static-portal.html -w '%{http_code}' "$BASE/portal")"
           echo "STATIC_IMPORT_PORTAL_HTTP=$PORTAL_STATUS"
           test "$PORTAL_STATUS" = "200"
-          grep -q "ثبت‌نام" /tmp/nahan-import-portal.html
-          grep -q "ورود" /tmp/nahan-import-portal.html
-          ACCOUNT_STATUS="$(curl -sS -o /tmp/nahan-import-account.json -w '%{http_code}' "$BASE/sync/api/account?action=me")"
+          grep -q "ثبت‌نام" /tmp/nahan-static-portal.html
+          grep -q "ورود" /tmp/nahan-static-portal.html
+          ACCOUNT_STATUS="$(curl -sS -o /tmp/nahan-static-account.json -w '%{http_code}' "$BASE/sync/api/account?action=me")"
           echo "STATIC_IMPORT_ACCOUNT_API_HTTP=$ACCOUNT_STATUS"
           test "$ACCOUNT_STATUS" = "401"
-          jq -e '.success == false' /tmp/nahan-import-account.json >/dev/null
+          jq -e '.success == false' /tmp/nahan-static-account.json >/dev/null
           echo "STATIC_IMPORT_NAHAN_DASHBOARD_AND_PORTAL=PASS"
 
       - name: Verify static-import Nahan wrapper end-to-end
-        continue-on-error: true
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           set -euo pipefail
           npx --yes wrangler@4 deploy --config wrangler.nahan-static-guard.toml
           BASE="https://pomp-net-mohammad-static-guard-probe.mobailebartar-app179.workers.dev"
           HEALTH_STATUS="$(curl --retry 8 --retry-delay 2 --retry-all-errors -sS -o /tmp/static-guard-health.json -w '%{http_code}' "$BASE/health")"
           echo "STATIC_GUARD_HEALTH_HTTP=$HEALTH_STATUS"
-          cat /tmp/static-guard-health.json
           test "$HEALTH_STATUS" = "200"
           jq -e '.ok == true and .runtime == "static-nahan-import"' /tmp/static-guard-health.json >/dev/null
           DASH_STATUS="$(curl --retry 8 --retry-delay 2 --retry-all-errors -sS -o /tmp/static-guard-dashboard.html -w '%{http_code}' "$BASE/sync/dash")"
           echo "STATIC_GUARD_DASHBOARD_HTTP=$DASH_STATUS"
           test "$DASH_STATUS" = "200"
           grep -q "POMP NET MOHAMMAD" /tmp/static-guard-dashboard.html
-          echo "STATIC_GUARD_NAHAN_DASHBOARD=PASS"
 
       - name: Validate Nahan Worker bundle
         run: npx --yes wrangler@4 deploy --dry-run --config wrangler.nahan-core-v2.toml
