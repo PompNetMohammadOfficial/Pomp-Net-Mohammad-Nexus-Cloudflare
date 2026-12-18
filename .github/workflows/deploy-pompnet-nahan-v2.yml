@@ -122,6 +122,29 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
 
+      - name: Compare upstream Nahan runtime on the same Cloudflare account
+        continue-on-error: true
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          mkdir -p diagnostics
+          curl -fsSL --retry 3 --retry-delay 2 https://raw.githubusercontent.com/Drshahinka/Nahan-Panel/main/_worker.js -o diagnostics/upstream-nahan-control.js
+          cat > wrangler.upstream-nahan-control.toml <<'EOF'
+          name = "pomp-net-mohammad-upstream-nahan-control"
+          main = "diagnostics/upstream-nahan-control.js"
+          compatibility_date = "2026-12-01"
+          compatibility_flags = ["nodejs_compat", "allow_eval_during_startup"]
+          workers_dev = true
+          EOF
+          npx --yes wrangler@4 deploy --config wrangler.upstream-nahan-control.toml
+          BASE="https://pomp-net-mohammad-upstream-nahan-control.mobailebartar-app179.workers.dev"
+          STATUS="$(curl --retry 8 --retry-delay 2 --retry-all-errors -sS -o /tmp/upstream-nahan-control.html -w '%{http_code}' "$BASE/")"
+          echo "UPSTREAM_NAHAN_ROOT_HTTP=$STATUS"
+          head -c 1200 /tmp/upstream-nahan-control.html
+          test "$STATUS" = "200"
+
       - name: Deploy Nahan with production-equivalent static module import
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
