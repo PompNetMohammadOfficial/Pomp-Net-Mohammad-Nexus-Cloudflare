@@ -103,11 +103,11 @@ jobs:
           echo "SOCKETS_IMPORT_RESPONSE_CAPTURED"
 
           npx --yes wrangler@4 deploy --config wrangler.nahan-import-probe.toml
-          timeout 25s npx --yes wrangler@4 tail pomp-net-mohammad-nahan-import-probe --format json > /tmp/nahan-import-tail.log 2>&1 &
+          timeout 90s npx --yes wrangler@4 tail pomp-net-mohammad-nahan-import-probe --format json > /tmp/nahan-import-tail.log 2>&1 &
           IMPORT_TAIL_PID=$!
-          sleep 4
+          sleep 8
           NAHAN_IMPORT_BASE="https://pomp-net-mohammad-nahan-import-probe.mobailebartar-app179.workers.dev"
-          curl --retry 8 --retry-delay 2 --retry-all-errors -sS -D /tmp/nahan-module-probe-headers.txt -o /tmp/nahan-module-probe.json "$NAHAN_IMPORT_BASE/health"
+          curl --max-time 12 -sS -D /tmp/nahan-module-probe-headers.txt -o /tmp/nahan-module-probe.json "$NAHAN_IMPORT_BASE/health"
           NAHAN_IMPORT_CURL_EXIT="$?"
           echo "NAHAN_IMPORT_CURL_EXIT=$NAHAN_IMPORT_CURL_EXIT"
           cat /tmp/nahan-module-probe-headers.txt
@@ -118,13 +118,13 @@ jobs:
           # returns before import, so it cannot diagnose request-time isolate crashes.
           for ROUTE in /sync/dash /portal /sync/api/account?action=me; do
             SAFE_ROUTE="$(printf '%s' "$ROUTE" | tr '/?=&' '_____')"
-            ROUTE_STATUS="$(curl --max-time 20 -sS -D "/tmp/nahan-route-$SAFE_ROUTE-headers.txt" -o "/tmp/nahan-route-$SAFE_ROUTE-body.txt" -w '%{http_code}' "$NAHAN_IMPORT_BASE$ROUTE" || true)"
+            ROUTE_STATUS="$(curl --max-time 12 -sS -D "/tmp/nahan-route-$SAFE_ROUTE-headers.txt" -o "/tmp/nahan-route-$SAFE_ROUTE-body.txt" -w '%{http_code}' "$NAHAN_IMPORT_BASE$ROUTE" || true)"
             echo "NAHAN_ROUTE=$ROUTE HTTP=$ROUTE_STATUS"
             cat "/tmp/nahan-route-$SAFE_ROUTE-headers.txt" 2>/dev/null || true
             head -c 1500 "/tmp/nahan-route-$SAFE_ROUTE-body.txt" 2>/dev/null || true
             echo
           done
-          sleep 3
+          sleep 2
           kill "$IMPORT_TAIL_PID" 2>/dev/null || true
           wait "$IMPORT_TAIL_PID" 2>/dev/null || true
           echo "=== Nahan runtime tail including dashboard and portal requests ==="
