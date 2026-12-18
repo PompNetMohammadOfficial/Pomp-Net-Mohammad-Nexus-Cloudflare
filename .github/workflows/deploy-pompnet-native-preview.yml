@@ -40,14 +40,47 @@ jobs:
           npm install
           npm run build
 
+      - name: Prepare Wrangler preview config
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          KV_ID="$(curl -sS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/storage/kv/namespaces" \
+            | jq -r '.result[]? | select(.title == "POMPNET_KV") | .id' | head -n1 || true)"
+          export KV_ID
+          python3 - <<'PY'
+          import os, re
+          from pathlib import Path
+          cfg = Path("wrangler.toml").read_text()
+          kv_id = (os.environ.get("KV_ID") or "").strip()
+          if kv_id:
+              cfg = re.sub(
+                  r'(?m)(\[\[kv_namespaces\]\]\s*\nbinding\s*=\s*"POMPNET_KV"\s*\nid\s*=\s*")[^"]+(")',
+                  lambda m: m.group(1) + kv_id + m.group(2),
+                  cfg,
+                  count=1,
+              )
+              print("Using existing POMPNET_KV namespace.")
+          else:
+              cfg = re.sub(
+                  r'(?ms)# Primary storage:.*?id\s*=\s*"REPLACE_WITH_YOUR_KV_NAMESPACE_ID"\s*\n?',
+                  "",
+                  cfg,
+                  count=1,
+              )
+              print("No POMPNET_KV namespace found; continuing with D1 POMPNET_DB only.")
+          Path("/tmp/wrangler-preview.toml").write_text(cfg)
+          PY
+
       - name: Validate Worker bundle
-        run: npx --yes wrangler@4 deploy --dry-run --config wrangler.toml
+        run: npx --yes wrangler@4 deploy --dry-run --config /tmp/wrangler-preview.toml
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
 
       - name: Deploy Worker
-        run: npx --yes wrangler@4 deploy --config wrangler.toml 2>&1 | tee /tmp/wrangler-preview.log
+        run: npx --yes wrangler@4 deploy --config /tmp/wrangler-preview.toml 2>&1 | tee /tmp/wrangler-preview.log
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

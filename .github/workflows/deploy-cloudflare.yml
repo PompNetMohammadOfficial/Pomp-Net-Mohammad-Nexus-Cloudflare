@@ -20,12 +20,12 @@ jobs:
     name: Build & Deploy Cloudflare Worker
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v5
+        uses: actions/checkout@v4
 
       - name: Setup Node.js
-        uses: actions/setup-node@v6
+        uses: actions/setup-node@v4
         with:
-          node-version: '24'
+          node-version: '22'
 
       # This repository currently has no package-lock.json.
       # deploy-cloudflare.sh installs dependencies, builds the SPA,
