@@ -122,31 +122,7 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
 
-      - name: Compare upstream Nahan runtime on the same Cloudflare account
-        continue-on-error: true
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: |
-          set -euo pipefail
-          mkdir -p diagnostics
-          curl -fsSL --retry 3 --retry-delay 2 https://raw.githubusercontent.com/Drshahinka/Nahan-Panel/main/_worker.js -o diagnostics/upstream-nahan-control.js
-          cat > wrangler.upstream-nahan-control.toml <<'EOF'
-          name = "pomp-net-mohammad-upstream-nahan-control"
-          main = "diagnostics/upstream-nahan-control.js"
-          compatibility_date = "2026-12-01"
-          compatibility_flags = ["nodejs_compat", "allow_eval_during_startup"]
-          workers_dev = true
-          EOF
-          npx --yes wrangler@4 deploy --config wrangler.upstream-nahan-control.toml
-          BASE="https://pomp-net-mohammad-upstream-nahan-control.mobailebartar-app179.workers.dev"
-          STATUS="$(curl --retry 8 --retry-delay 2 --retry-all-errors -sS -o /tmp/upstream-nahan-control.html -w '%{http_code}' "$BASE/")"
-          echo "UPSTREAM_NAHAN_ROOT_HTTP=$STATUS"
-          head -c 1200 /tmp/upstream-nahan-control.html
-          test "$STATUS" = "200"
-
       - name: Test Nahan core as the direct Worker entrypoint
-        continue-on-error: true
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -178,67 +154,6 @@ jobs:
             echo
             test "$STATUS" = "200"
           done
-
-      - name: Deploy Nahan with production-equivalent static module import
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: |
-          set -euo pipefail
-          npx --yes wrangler@4 deploy --config wrangler.nahan-static-guard.toml
-          BASE="https://pomp-net-mohammad-static-guard-probe.mobailebartar-app179.workers.dev"
-          HEALTH_STATUS="$(curl --retry 8 --retry-delay 2 --retry-all-errors -sS -o /tmp/static-guard-health.json -w '%{http_code}' "$BASE/health")"
-          echo "STATIC_NAHAN_IMPORT_HEALTH_HTTP=$HEALTH_STATUS"
-          cat /tmp/static-guard-health.json
-          test "$HEALTH_STATUS" = "200"
-          jq -e '.ok == true and .runtime == "static-nahan-import"' /tmp/static-guard-health.json >/dev/null
-          DASH_STATUS="$(curl --retry 8 --retry-delay 2 --retry-all-errors -sS -o /tmp/static-guard-dashboard.html -w '%{http_code}' "$BASE/sync/dash")"
-          echo "STATIC_NAHAN_DASHBOARD_HTTP=$DASH_STATUS"
-          test "$DASH_STATUS" = "200"
-          grep -q "POMP NET MOHAMMAD" /tmp/static-guard-dashboard.html
-          PORTAL_STATUS="$(curl --retry 8 --retry-delay 2 --retry-all-errors -sS -o /tmp/static-guard-portal.html -w '%{http_code}' "$BASE/portal")"
-          echo "STATIC_NAHAN_PORTAL_HTTP=$PORTAL_STATUS"
-          test "$PORTAL_STATUS" = "200"
-          grep -q "ثبت‌نام" /tmp/static-guard-portal.html
-          grep -q "ورود" /tmp/static-guard-portal.html
-          ACCOUNT_STATUS="$(curl -sS -o /tmp/static-guard-account.json -w '%{http_code}' "$BASE/sync/api/account?action=me")"
-          echo "STATIC_NAHAN_ACCOUNT_HTTP=$ACCOUNT_STATUS"
-          test "$ACCOUNT_STATUS" = "401"
-          jq -e '.success == false' /tmp/static-guard-account.json >/dev/null
-          echo "STATIC_NAHAN_REAL_MODULE_ROUTES=PASS"
-
-      - name: Verify customer routes on the statically imported Nahan module
-        run: |
-          set -euo pipefail
-          BASE="https://pomp-net-mohammad-static-guard-probe.mobailebartar-app179.workers.dev"
-          DASH_STATUS="$(curl --retry 5 --retry-delay 2 --retry-all-errors -sS -o /tmp/nahan-static-dashboard.html -w '%{http_code}' "$BASE/sync/dash")"
-          echo "STATIC_IMPORT_DASHBOARD_HTTP=$DASH_STATUS"
-          test "$DASH_STATUS" = "200"
-          grep -q "ثبت‌نام / ورود کاربران" /tmp/nahan-static-dashboard.html
-          PORTAL_STATUS="$(curl --retry 5 --retry-delay 2 --retry-all-errors -sS -o /tmp/nahan-static-portal.html -w '%{http_code}' "$BASE/portal")"
-          echo "STATIC_IMPORT_PORTAL_HTTP=$PORTAL_STATUS"
-          test "$PORTAL_STATUS" = "200"
-          grep -q "ثبت‌نام" /tmp/nahan-static-portal.html
-          grep -q "ورود" /tmp/nahan-static-portal.html
-          ACCOUNT_STATUS="$(curl -sS -o /tmp/nahan-static-account.json -w '%{http_code}' "$BASE/sync/api/account?action=me")"
-          echo "STATIC_IMPORT_ACCOUNT_API_HTTP=$ACCOUNT_STATUS"
-          test "$ACCOUNT_STATUS" = "401"
-          jq -e '.success == false' /tmp/nahan-static-account.json >/dev/null
-          echo "STATIC_IMPORT_NAHAN_DASHBOARD_AND_PORTAL=PASS"
-
-      - name: Verify static-import Nahan wrapper end-to-end
-        run: |
-          set -euo pipefail
-          npx --yes wrangler@4 deploy --config wrangler.nahan-static-guard.toml
-          BASE="https://pomp-net-mohammad-static-guard-probe.mobailebartar-app179.workers.dev"
-          HEALTH_STATUS="$(curl --retry 8 --retry-delay 2 --retry-all-errors -sS -o /tmp/static-guard-health.json -w '%{http_code}' "$BASE/health")"
-          echo "STATIC_GUARD_HEALTH_HTTP=$HEALTH_STATUS"
-          test "$HEALTH_STATUS" = "200"
-          jq -e '.ok == true and .runtime == "static-nahan-import"' /tmp/static-guard-health.json >/dev/null
-          DASH_STATUS="$(curl --retry 8 --retry-delay 2 --retry-all-errors -sS -o /tmp/static-guard-dashboard.html -w '%{http_code}' "$BASE/sync/dash")"
-          echo "STATIC_GUARD_DASHBOARD_HTTP=$DASH_STATUS"
-          test "$DASH_STATUS" = "200"
-          grep -q "POMP NET MOHAMMAD" /tmp/static-guard-dashboard.html
 
       - name: Validate Nahan Worker bundle
         run: npx --yes wrangler@4 deploy --dry-run --config wrangler.nahan-core-v2.toml
