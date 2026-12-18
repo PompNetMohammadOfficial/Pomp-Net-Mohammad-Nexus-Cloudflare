@@ -102,6 +102,71 @@ jobs:
           test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "::error::Missing CLOUDFLARE_ACCOUNT_ID"; exit 1; }
           curl -fsS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" https://api.cloudflare.com/client/v4/user/tokens/verify | jq -e '.success == true' >/dev/null
 
+      - name: Isolate customized Nahan startup with D1 and admin secrets independently
+        if: always()
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          POMP_ADMIN_KEY: ${{ secrets.POMP_ADMIN_KEY }}
+          POMP_ADMIN_USERNAME: ${{ secrets.POMP_ADMIN_USERNAME }}
+        run: |
+          set +e
+          SUMMARY=/tmp/pompnet-binding-isolation.txt
+          : > "$SUMMARY"
+          for MODE in no-bindings d1-only secrets-only d1-and-secrets; do
+            NAME="pomp-net-mohammad-isolate-$MODE"
+            CFG="wrangler.isolate-$MODE.toml"
+            cat > "$CFG" <<EOF
+          name = "$NAME"
+          main = "nahan/_worker.js"
+          compatibility_date = "2026-12-01"
+          compatibility_flags = ["nodejs_compat", "allow_eval_during_startup"]
+          workers_dev = true
+          [observability]
+          enabled = true
+          EOF
+            if [ "$MODE" = "d1-only" ] || [ "$MODE" = "d1-and-secrets" ]; then
+              cat >> "$CFG" <<'EOF'
+          [[d1_databases]]
+          binding = "IOT_DB"
+          database_name = "pomp-net-mohammad-db"
+          database_id = "d3060b02-8396-47e4-ad61-b99b5a983839"
+          EOF
+            fi
+            if [ "$MODE" = "secrets-only" ] || [ "$MODE" = "d1-and-secrets" ]; then
+              if [ -z "$POMP_ADMIN_KEY" ] || [ -z "$POMP_ADMIN_USERNAME" ]; then
+                echo "$MODE SKIPPED: admin secrets are not both configured" | tee -a "$SUMMARY"
+                continue
+              fi
+            fi
+            echo "=== Deploying $MODE as $NAME ==="
+            npx --yes wrangler@4 deploy --config "$CFG"
+            DEPLOY=$?
+            if [ "$DEPLOY" -ne 0 ]; then
+              echo "$MODE DEPLOY_FAILED=$DEPLOY" | tee -a "$SUMMARY"
+              continue
+            fi
+            if [ "$MODE" = "secrets-only" ] || [ "$MODE" = "d1-and-secrets" ]; then
+              printf '%s' "$POMP_ADMIN_KEY" | npx --yes wrangler@4 secret put POMP_ADMIN_KEY --config "$CFG"
+              printf '%s' "$POMP_ADMIN_USERNAME" | npx --yes wrangler@4 secret put POMP_ADMIN_USERNAME --config "$CFG"
+            fi
+            BASE="https://$NAME.mobailebartar-app179.workers.dev"
+            for ROUTE in /health /sync/dash /portal; do
+              STATUS="$(curl --retry 5 --retry-delay 2 --retry-all-errors --max-time 10 -sS -o /tmp/pompnet-isolate-body.txt -w '%{http_code}' "$BASE$ROUTE" || true)"
+              echo "$MODE ROUTE=$ROUTE HTTP=$STATUS"
+              if [ "$STATUS" != "200" ]; then
+                printf '%s ' "$MODE" >> "$SUMMARY"
+                printf '%s=%s ' "$ROUTE" "$STATUS" >> "$SUMMARY"
+                head -c 250 /tmp/pompnet-isolate-body.txt | tr '\n' ' ' >> "$SUMMARY"
+                printf '\n' >> "$SUMMARY"
+              fi
+            done
+          done
+          echo "=== CUSTOM Nahan binding isolation summary ==="
+          cat "$SUMMARY"
+          # Diagnostic-only: continue to the existing release gates; never turn
+          # a failed binding combination into a successful production release.
+
       - name: Verify pristine upstream Nahan core independently of POMP customizations
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
