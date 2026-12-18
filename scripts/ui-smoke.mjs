@@ -42,8 +42,20 @@ try {
   await admin.locator("#admin-username").waitFor({ state: "visible" });
   await admin.locator("#admin-username").fill("wrong-pomp-admin");
   await admin.locator("#pwd").fill(adminPassword);
-  await admin.locator('button[onclick="doLogin()"]').click();
-  await admin.locator("#err-msg:not(.hidden)").waitFor({ state: "visible", timeout: 15000 });
+  admin.on("pageerror", error => console.log("BROWSER_PAGE_ERROR=" + error.message));
+  admin.on("console", message => { if (message.type() === "error") console.log("BROWSER_CONSOLE_ERROR=" + message.text()); });
+  const [wrongResponse] = await Promise.all([
+    admin.waitForResponse(response => response.url().includes("/api/auth") && response.request().method() === "POST"),
+    admin.locator('button[onclick="doLogin()"]').click()
+  ]);
+  console.log("BROWSER_WRONG_ADMIN_HTTP=" + wrongResponse.status());
+  const wrongBody = await wrongResponse.json();
+  console.log("BROWSER_WRONG_ADMIN_SUCCESS=" + String(wrongBody.success));
+  await admin.waitForFunction(() => {
+    const box = document.getElementById("err-msg");
+    return box && !box.classList.contains("hidden") && box.innerText.trim().length > 0;
+  }, { timeout: 10000 });
+  assert.equal(wrongResponse.status(), 401, "Wrong administrator username must be rejected");
   assert.match(await admin.locator("#err-msg").innerText(), /نام کاربری مدیر یا رمز عبور اشتباه است/);
 
   await admin.locator("#admin-username").fill(adminUsername);
