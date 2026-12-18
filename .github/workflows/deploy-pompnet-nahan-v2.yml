@@ -243,6 +243,8 @@ jobs:
           ZONES="$(curl -sS -H "$AUTH" "$API/zones?name=paroond.ir" || true)"
           echo "$ZONES" | jq '{success, result: [.result[]? | {id, name, status}]}'
           ZONE_ID="$(echo "$ZONES" | jq -r '.result[0].id // empty')"
+          echo "=== Worker custom domains in paroond.ir ==="
+          curl -sS -H "$AUTH" "$API/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/domains?zone_name=paroond.ir" | jq '{success, result: [.result[]? | {id, hostname, service, enabled, zone_name}]}'
           if [ -n "$ZONE_ID" ]; then
             curl -sS -H "$AUTH" "$API/zones/$ZONE_ID/workers/routes" | jq '{success, result: [.result[]? | {id, pattern, script}]}'
             echo "=== DNS records for known POMP panel hostname ==="
