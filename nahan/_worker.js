@@ -6695,7 +6695,7 @@ body:before{background:linear-gradient(90deg,transparent 0 38%,rgba(239,124,39,.
                           </div>
                       </div>
                       <p id="err-msg" role="alert" aria-live="polite" class="hidden text-sm mb-4 flex items-center gap-2 px-3 py-2.5 rounded-xl" style="background:rgba(239,68,68,0.08);border:1px solid rgba(239,68,68,0.2);color:#f87171;"><span>&#9888;&#65039;</span><span data-i18n="err_pass">Wrong password, please try again.</span></p>
-                      <button type="button" onclick="doLogin()" class="login-btn btn-shimmer w-full py-3.5 rounded-2xl font-bold text-sm relative overflow-hidden transition-all" style="background:linear-gradient(110deg,#991b1b,#dc2626 48%,#b45309);color:white;box-shadow:0 4px 24px rgba(99,102,241,0.4),inset 0 1px 0 rgba(255,255,255,0.1);" data-i18n="login_btn">
+                      <button type="button" id="admin-login-button" class="login-btn btn-shimmer w-full py-3.5 rounded-2xl font-bold text-sm relative overflow-hidden transition-all" style="background:linear-gradient(110deg,#991b1b,#dc2626 48%,#b45309);color:white;box-shadow:0 4px 24px rgba(99,102,241,0.4),inset 0 1px 0 rgba(255,255,255,0.1);" data-i18n="login_btn">
                           Sign In
                       </button>
                       <button onclick="openAccountPortal()" type="button" class="w-full mt-4 py-3 rounded-xl text-sm font-bold transition-all" style="border:1px solid rgba(245,158,11,.38);background:linear-gradient(110deg,rgba(127,29,29,.22),rgba(245,158,11,.10));color:#ffd27a;">ثبت‌نام / ورود کاربران <span aria-hidden="true">←</span></button>
@@ -9201,7 +9201,7 @@ body:before{background:linear-gradient(90deg,transparent 0 38%,rgba(239,124,39,.
           }
 
           async function doLogin(silent = false) {
-              const btn = document.querySelector('button[onclick="doLogin()"]');
+              const btn = document.getElementById('admin-login-button');
               const origText = btn?.innerText || 'ورود به پنل';
               const errorBox = document.getElementById('err-msg');
               if (!silent && errorBox) {
@@ -9412,8 +9412,10 @@ body:before{background:linear-gradient(90deg,transparent 0 38%,rgba(239,124,39,.
               }
           }
   
-          // Expose the administrator login handler for the inline login button.
-          // The dashboard script may execute in a local scope in the browser.
+          // Bind in the script's own lexical scope. This remains reliable even when
+          // the dashboard script is nested and doLogin is not a window global.
+          const adminLoginButton = document.getElementById('admin-login-button');
+          if (adminLoginButton) adminLoginButton.addEventListener('click', () => doLogin());
           window.doLogin = doLogin;
 
           async function doSave() {
