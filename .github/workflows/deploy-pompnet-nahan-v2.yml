@@ -152,12 +152,20 @@ jobs:
             echo "=== Deploy startup isolation mode: $MODE ==="
             npx --yes wrangler@4 deploy --config "wrangler.${MODE}.toml"
             BASE="https://${NAME}.mobailebartar-app179.workers.dev"
-            STATUS="$(curl --retry 8 --retry-delay 2 --retry-all-errors --max-time 10 -sS -o "/tmp/${MODE}.json" -w '%{http_code}' "$BASE/health")"
-            echo "ISOLATION_MODE=$MODE HTTP=$STATUS"
+            STATUS="000"
+            for attempt in $(seq 1 20); do
+              STATUS="$(curl --max-time 10 -sS -o "/tmp/${MODE}.json" -w '%{http_code}' "$BASE/health" || true)"
+              if [ "$STATUS" = "200" ]; then break; fi
+              echo "ISOLATION_MODE=$MODE attempt=$attempt HTTP=$STATUS"
+              sleep 3
+            done
+            echo "ISOLATION_MODE=$MODE FINAL_HTTP=$STATUS"
             cat "/tmp/${MODE}.json"
             echo
-            test "$STATUS" = "200"
-            jq -e '.ok == true and .probe == "minimal-worker-no-imports-no-bindings"' "/tmp/${MODE}.json" >/dev/null
+            if [ "$STATUS" != "200" ] || ! jq -e '.ok == true and .probe == "minimal-worker-no-imports-no-bindings"' "/tmp/${MODE}.json" >/dev/null 2>&1; then
+              echo "ISOLATION_MODE_FAILED=$MODE"
+              exit 1
+            fi
           done
 
       - name: Test Nahan core as the direct Worker entrypoint
