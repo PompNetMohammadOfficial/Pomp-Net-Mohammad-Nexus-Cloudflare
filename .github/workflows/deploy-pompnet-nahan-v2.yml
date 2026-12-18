@@ -165,8 +165,14 @@ jobs:
           EOF
           npx --yes wrangler@4 deploy --config wrangler.nahan-direct-core-probe.toml
           BASE="https://pomp-net-mohammad-nahan-direct-core-probe.mobailebartar-app179.workers.dev"
-          for ROUTE in /health /sync/dash /portal; do
-            STATUS="$(curl --retry 8 --retry-delay 2 --retry-all-errors -sS -o /tmp/nahan-direct-route.txt -w '%{http_code}' "$BASE$ROUTE")"
+          for ROUTE in /sync/dash /portal /health; do
+            STATUS=000
+            for attempt in $(seq 1 30); do
+              STATUS="$(curl --max-time 8 -sS -o /tmp/nahan-direct-route.txt -w '%{http_code}' "$BASE$ROUTE" || true)"
+              if [ "$STATUS" = "200" ]; then break; fi
+              echo "WAITING_FOR_DIRECT_ROUTE=$ROUTE HTTP=$STATUS attempt=$attempt"
+              sleep 3
+            done
             echo "NAHAN_DIRECT_ROUTE=$ROUTE HTTP=$STATUS"
             head -c 500 /tmp/nahan-direct-route.txt
             echo
