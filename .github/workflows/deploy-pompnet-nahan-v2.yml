@@ -268,6 +268,18 @@ jobs:
       - name: Verify live Nahan health and branded dashboard
         run: |
           BASE="https://pomp-net-mohammad-core-preview-v5.mobailebartar-app179.workers.dev"
+          CUSTOM="https://mohammadpompnetpanel.paroond.ir"
+          CUSTOM_STATUS=000
+          for attempt in $(seq 1 40); do
+            CUSTOM_STATUS="$(curl --max-time 8 -sS -o /tmp/custom-domain-health.json -w '%{http_code}' "$CUSTOM/health" || true)"
+            if [ "$CUSTOM_STATUS" = "200" ]; then break; fi
+            echo "WAITING_FOR_CUSTOM_DOMAIN_HTTP=$CUSTOM_STATUS attempt=$attempt"
+            sleep 3
+          done
+          echo "POMP_CUSTOM_DOMAIN_HEALTH_HTTP=$CUSTOM_STATUS"
+          cat /tmp/custom-domain-health.json
+          test "$CUSTOM_STATUS" = "200"
+          jq -e '.ok == true and .service == "POMP NET MOHAMMAD"' /tmp/custom-domain-health.json >/dev/null
           HEALTH_STATUS="$(curl --retry 12 --retry-delay 3 --retry-all-errors -sS -o /tmp/health.json -w '%{http_code}' "$BASE/health")"
           echo "HEALTH_HTTP=$HEALTH_STATUS"
           cat /tmp/health.json
@@ -435,7 +447,7 @@ jobs:
 
       - name: Verify real login and registration buttons in Chromium
         env:
-          POMP_UI_BASE: https://pomp-net-mohammad-core-preview-v5.mobailebartar-app179.workers.dev
+          POMP_UI_BASE: https://mohammadpompnetpanel.paroond.ir
           POMP_ADMIN_USERNAME: ADMIN_tanel9990
           POMP_ADMIN_KEY: ${{ secrets.POMP_ADMIN_KEY }}
         run: |
