@@ -169,6 +169,24 @@ jobs:
           done
           set -e
 
+      - name: Diagnose deferred Nahan module evaluation without replacing the core
+        continue-on-error: true
+        run: |
+          npx --yes wrangler@4 deploy --config wrangler.nahan-import-probe.toml
+          BASE="https://pomp-net-mohammad-nahan-import-probe.mobailebartar-app179.workers.dev"
+          HEALTH="$(curl --max-time 10 -sS -o /tmp/nahan-import-health.json -w '%{http_code}' "$BASE/health" || true)"
+          echo "NAHAN_DEFERRED_IMPORT_HEALTH_HTTP=$HEALTH"
+          cat /tmp/nahan-import-health.json || true
+          echo
+          IMPORT="$(curl --max-time 20 -sS -o /tmp/nahan-import-result.json -w '%{http_code}' "$BASE/probe-import" || true)"
+          echo "NAHAN_DEFERRED_IMPORT_HTTP=$IMPORT"
+          cat /tmp/nahan-import-result.json || true
+          echo
+          # Diagnostic only: preserve the original Nahan release gate.
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+
       - name: Test fresh production-named Nahan Worker with D1 and admin secrets
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
