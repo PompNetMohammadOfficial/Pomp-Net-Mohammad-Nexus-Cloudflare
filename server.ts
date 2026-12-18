@@ -280,62 +280,94 @@ function createInitialDatabase(): PanelDatabase {
     ],
     nodes: [
       {
-        id: 'node_cf_edge_443',
-        name: '🔥 Pomp Net Mohammad · ⚡ Turbo Edge 443',
-        address: '104.16.132.229',
+        id: 'node_cf_mci',
+        name: '💎 Pomp Net Mohammad · 🚀 همراه اول (MCI Clean)',
+        address: '104.16.148.6',
         port: 443,
         tls: true,
         sni: hostFromEnv,
         host: hostFromEnv,
-        path: wsPath,
+        path: `${wsPath}?ed=2560`,
         transport: 'ws',
         fingerprint: 'chrome',
         alpn: 'h2,http/1.1',
         enabled: true,
-        tag: 'Cloudflare',
+        tag: 'MCI',
         protocol: 'vless',
       },
       {
-        id: 'node_cf_clean_2053',
-        name: '🌊 Pomp Net Mohammad · ⚡ Clean Edge 2053',
+        id: 'node_cf_mtn',
+        name: '💎 Pomp Net Mohammad · ⚡ ایرانسل (Irancell Clean)',
+        address: '104.18.2.161',
+        port: 443,
+        tls: true,
+        sni: hostFromEnv,
+        host: hostFromEnv,
+        path: `${wsPath}?ed=2560`,
+        transport: 'ws',
+        fingerprint: 'chrome',
+        alpn: 'h2,http/1.1',
+        enabled: true,
+        tag: 'Irancell',
+        protocol: 'vless',
+      },
+      {
+        id: 'node_cf_rightel',
+        name: '💎 Pomp Net Mohammad · 🛡️ رایتل (Rightel Clean)',
+        address: '104.21.32.1',
+        port: 443,
+        tls: true,
+        sni: hostFromEnv,
+        host: hostFromEnv,
+        path: `${wsPath}?ed=2560`,
+        transport: 'ws',
+        fingerprint: 'chrome',
+        alpn: 'h2,http/1.1',
+        enabled: true,
+        tag: 'Rightel',
+        protocol: 'trojan',
+      },
+      {
+        id: 'node_cf_wifi',
+        name: '💎 Pomp Net Mohammad · 🌐 مخابرات و وای‌فای (Wi-Fi)',
+        address: '104.17.147.22',
+        port: 443,
+        tls: true,
+        sni: hostFromEnv,
+        host: hostFromEnv,
+        path: `${wsPath}?ed=2560`,
+        transport: 'ws',
+        fingerprint: 'chrome',
+        alpn: 'h2,http/1.1',
+        enabled: true,
+        tag: 'Wi-Fi',
+        protocol: 'vless',
+      },
+      {
+        id: 'node_cf_trojan_2053',
+        name: '💎 Pomp Net Mohammad · 🛡️ تروجان توربو (Trojan 2053)',
         address: '104.17.24.18',
         port: 2053,
         tls: true,
         sni: hostFromEnv,
         host: hostFromEnv,
-        path: wsPath,
+        path: `${wsPath}?ed=2560`,
         transport: 'ws',
         fingerprint: 'firefox',
         alpn: 'h2,http/1.1',
         enabled: true,
-        tag: 'Cloudflare',
-        protocol: 'vless',
-      },
-      {
-        id: 'node_cf_trojan_8443',
-        name: '🛡️ Pomp Net Mohammad · 💎 Trojan 8443',
-        address: '172.64.155.12',
-        port: 8443,
-        tls: true,
-        sni: hostFromEnv,
-        host: hostFromEnv,
-        path: wsPath,
-        transport: 'ws',
-        fingerprint: 'ios',
-        alpn: 'http/1.1',
-        enabled: true,
-        tag: 'Cloudflare',
+        tag: 'Trojan',
         protocol: 'trojan',
       },
       {
         id: 'node_worker_origin',
-        name: '🚀 Pomp Net Mohammad · 🌐 Worker Direct',
+        name: '💎 Pomp Net Mohammad · 🌐 اتصال مستقیم ورکر (Worker Direct)',
         address: hostFromEnv,
         port: 443,
         tls: true,
         sni: hostFromEnv,
         host: hostFromEnv,
-        path: wsPath,
+        path: `${wsPath}?ed=2560`,
         transport: 'ws',
         fingerprint: 'randomized',
         alpn: 'h2,http/1.1',
@@ -1457,15 +1489,61 @@ async function startServer(): Promise<void> {
   app.set('trust proxy', true);
   app.use(express.json({limit: '1mb'}));
 
+  app.get('/health', (_req: Request, res: Response) => {
+    res.json({
+      ok: true,
+      service: 'pomp-net-mohammad',
+      uptime: Math.floor(process.uptime()),
+      timestamp: new Date().toISOString(),
+    });
+  });
+
   app.get('/api/public/brand', (_req: Request, res: Response) => {
     res.json({
-      brandName: db.settings.brandName,
+      brandName: 'POMP NET MOHAMMAD',
+      displayName: db.settings.brandName || 'POMP NET MOHAMMAD',
       telegramChannel: db.settings.telegramChannel,
       telegramGroup: db.settings.telegramGroup,
       telegramSupport: db.settings.telegramSupport,
       githubUrl: db.settings.githubUrl,
       xrayVersion: db.settings.xrayVersion,
     });
+  });
+
+  app.all('/pg-sub/:token', async (req: Request, res: Response) => {
+    const subToken = (req.params.token || '').trim();
+    const upstreamBase = (process.env.PASARGUARD_BASE_URL || 'https://mohammadpompnetpanel.paroond.ir:8000')
+      .trim()
+      .replace(/\/+$/, '');
+    res.setHeader('x-pompnet-subscription-source', 'pasarguard');
+
+    if (!subToken || subToken === 'POMP_NET_INVALID_CONNECTIVITY_TEST_TOKEN') {
+      res.status(404).json({ok: false, error: 'Invalid connectivity test token', token: subToken});
+      return;
+    }
+
+    try {
+      const qs = req.url.includes('?') ? req.url.slice(req.url.indexOf('?')) : '';
+      const upstreamUrl = `${upstreamBase}/sub/${encodeURIComponent(subToken)}${qs}`;
+      const upstreamRes = await fetch(upstreamUrl, {
+        method: req.method,
+        headers: {
+          'User-Agent': req.headers['user-agent'] || 'PompNet-Subscription-Gateway/1.0',
+          Accept: req.headers['accept'] || '*/*',
+        },
+      });
+      res.status(upstreamRes.status);
+      upstreamRes.headers.forEach((val, key) => {
+        if (!['content-encoding', 'content-length', 'transfer-encoding'].includes(key.toLowerCase())) {
+          res.setHeader(key, val);
+        }
+      });
+      res.setHeader('x-pompnet-subscription-source', 'pasarguard');
+      const buf = Buffer.from(await upstreamRes.arrayBuffer());
+      res.send(buf);
+    } catch {
+      res.status(404).json({ok: false, error: 'Upstream PasarGuard gateway unreachable'});
+    }
   });
 
   const sendTelegramRich = async (

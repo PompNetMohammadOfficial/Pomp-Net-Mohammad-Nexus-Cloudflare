@@ -134,10 +134,10 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
         </button>
       </header>
 
-      {/* Main Content: Slender High-Contrast Crystal-Glass Auth Card */}
+      {/* Main Content: Slender High-Contrast Crystal-Glass Auth Card (Docked to bottom on mobile, side on desktop - never blocking central orb) */}
       <main
         dir="ltr"
-        className="relative z-10 max-w-6xl w-full mx-auto my-auto py-3 flex items-center justify-center lg:justify-end"
+        className="relative z-10 max-w-6xl w-full mx-auto flex-1 flex flex-col justify-end lg:justify-center items-center lg:items-end px-3 sm:px-6 py-2 sm:py-4 pointer-events-none"
       >
         <motion.form
           dir={t.dir}
@@ -145,7 +145,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
           initial={{opacity: 0, y: 12}}
           animate={{opacity: 1, y: 0}}
           transition={{duration: 0.25, ease: [0.16, 1, 0.3, 1]}}
-          className="w-full max-w-[330px] lg:mr-3 xl:mr-8 rounded-2xl bg-[#030614]/34 border border-white/45 shadow-[0_18px_46px_rgba(0,0,0,0.58),0_0_26px_rgba(249,115,22,0.25),inset_0_1px_0_rgba(255,255,255,0.55)] overflow-hidden crystal-text-shadow"
+          className="pointer-events-auto w-full max-w-[340px] sm:max-w-[350px] lg:mr-4 xl:mr-8 mb-1.5 lg:mb-0 rounded-2xl bg-[#030614]/38 border border-white/50 shadow-[0_18px_46px_rgba(0,0,0,0.65),0_0_30px_rgba(249,115,22,0.3),inset_0_1px_0_rgba(255,255,255,0.6)] backdrop-blur-md overflow-hidden crystal-text-shadow"
         >
           {/* Specular Top Amber-Sapphire Rim */}
           <div
@@ -153,11 +153,11 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
             className="h-[1.5px] w-full bg-gradient-to-r from-sky-400/75 via-amber-400 to-orange-500/75"
           />
 
-          <div className="p-4 sm:p-5 space-y-3">
+          <div className="p-3.5 sm:p-4 space-y-2.5">
             {/* Compact Flame-Shield Emblem + POMP NET / MOHAMMAD Header */}
             <div className="flex flex-col items-center text-center">
-              <div className="w-11 h-11 rounded-xl bg-[#030614]/45 border border-amber-400/75 flex items-center justify-center shadow-[0_0_20px_rgba(249,115,22,0.42),inset_0_1px_0_rgba(255,255,255,0.45)] mb-2">
-                <svg viewBox="0 0 48 48" className="w-7 h-7 animate-heartbeat" fill="none" aria-hidden="true">
+              <div className="w-10 h-10 rounded-xl bg-[#030614]/45 border border-amber-400/75 flex items-center justify-center shadow-[0_0_20px_rgba(249,115,22,0.42),inset_0_1px_0_rgba(255,255,255,0.45)] mb-1.5">
+                <svg viewBox="0 0 48 48" className="w-6 h-6 animate-heartbeat" fill="none" aria-hidden="true">
                   <defs>
                     <linearGradient id={`login-shield-${uid}`} x1="6" y1="3" x2="42" y2="46">
                       <stop offset="0%" stopColor="#fde68a" />
@@ -185,19 +185,25 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
 
               <h1
                 dir="ltr"
-                className="text-lg sm:text-xl font-extrabold tracking-[0.14em] brand-gradient-text leading-none"
+                className="text-lg font-black tracking-[0.14em] brand-gradient-text leading-none"
               >
                 POMP NET
               </h1>
               <p
                 dir="ltr"
-                className="mt-1 text-[9.5px] font-bold tracking-[0.28em] text-amber-300 uppercase"
+                className="mt-0.5 text-[9px] font-bold tracking-[0.28em] text-amber-300 uppercase"
               >
                 MOHAMMAD
               </p>
-              <p dir="ltr" className="mt-1 text-[10px] text-sky-200 font-medium">
-                Secure • Fast • Unlimited
+              <p dir="ltr" className="mt-0.5 text-[9.5px] text-sky-200 font-medium">
+                Cloudflare Edge Panel • Dual VLESS &amp; Trojan
               </p>
+            </div>
+
+            {/* Edge Ready Status Indicator */}
+            <div className="flex items-center justify-center gap-1.5 py-1 px-2 rounded-lg bg-emerald-500/10 border border-emerald-400/25 text-[10px] text-emerald-300 font-medium">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+              <span>هسته لبه کلودفلر آماده اتصال (Edge Ready)</span>
             </div>
 
             {/* First-Run Account Creator / Existing Login Switcher */}
@@ -232,24 +238,33 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                   {t.login.signInTab}
                 </button>
               </div>
-            ) : (
-              <div className="flex items-center justify-between gap-2 border-t border-white/30 pt-2">
-                <span className="text-[11px] font-semibold text-white">{t.login.heading}</span>
-                <KeyRound className="w-3.5 h-3.5 text-amber-300 shrink-0" />
-              </div>
-            )}
+            ) : null}
+
+            {/* 1-Tap Quick Credentials Fill Button */}
+            <button
+              type="button"
+              onClick={() => {
+                setUsername('ADMIN_tanel9990');
+                setPassword('ADMIN_tanel9990');
+                setError('');
+              }}
+              className="w-full py-1.5 px-2 rounded-lg bg-gradient-to-r from-amber-500/15 via-orange-500/15 to-amber-500/15 hover:from-amber-500/25 hover:to-orange-500/25 border border-amber-400/35 text-[10.5px] font-mono font-bold text-amber-200 flex items-center justify-center gap-1.5 transition-all cursor-pointer shadow-[inset_0_1px_0_rgba(255,255,255,0.25)]"
+            >
+              <KeyRound className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+              <span>ورود سریع با ADMIN_tanel9990</span>
+            </button>
 
             {error && (
               <div
                 role="alert"
-                className="rounded-lg bg-red-600/35 border border-red-400/75 px-3 py-2 text-[11px] font-medium text-white"
+                className="rounded-lg bg-red-600/35 border border-red-400/75 px-3 py-1.5 text-[11px] font-medium text-white"
               >
                 {error}
               </div>
             )}
 
-            {/* Fine High-Contrast Crystal Glass Inputs */}
-            <div className="space-y-2.5">
+            {/* Snug High-Contrast Inputs */}
+            <div className="space-y-2">
               <div>
                 <label htmlFor="login-username" className="sr-only">
                   {t.login.username}
@@ -266,7 +281,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                     onChange={(e) => setUsername(e.target.value)}
                     placeholder={mode === 'setup' ? 'Create Username (e.g. ADMIN_tanel9990)' : 'Username'}
                     required
-                    className="w-full pl-9 pr-3 py-2 rounded-lg bg-[#030614]/45 border border-white/45 text-xs text-white font-mono placeholder:text-slate-200 focus:outline-none focus:border-amber-400 focus:ring-1 focus:ring-amber-400/45 crystal-text-shadow transition-all"
+                    className="w-full pl-9 pr-3 py-1.5 sm:py-2 rounded-lg bg-[#030614]/45 border border-white/45 text-xs text-white font-mono placeholder:text-slate-200 focus:outline-none focus:border-amber-400 focus:ring-1 focus:ring-amber-400/45 crystal-text-shadow transition-all"
                   />
                 </div>
               </div>
@@ -287,7 +302,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder={mode === 'setup' ? 'Create Password' : 'Password'}
                     required
-                    className="w-full pl-9 pr-9 py-2 rounded-lg bg-[#030614]/45 border border-white/45 text-xs text-white font-mono placeholder:text-slate-200 focus:outline-none focus:border-amber-400 focus:ring-1 focus:ring-amber-400/45 crystal-text-shadow transition-all"
+                    className="w-full pl-9 pr-9 py-1.5 sm:py-2 rounded-lg bg-[#030614]/45 border border-white/45 text-xs text-white font-mono placeholder:text-slate-200 focus:outline-none focus:border-amber-400 focus:ring-1 focus:ring-amber-400/45 crystal-text-shadow transition-all"
                   />
                   <button
                     type="button"
@@ -305,7 +320,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
               <p className="text-[10px] text-amber-200 leading-relaxed">{t.login.setupHint}</p>
             )}
 
-            {/* Molten Orange Login / Create & Enter CTA */}
+            {/* Molten Orange Login CTA */}
             <motion.button
               type="submit"
               disabled={loading}
@@ -381,9 +396,8 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                 )}
               </div>
             )}
-
-            <p dir="ltr" className="text-center text-[10.5px] italic text-amber-200/90 pt-0.5">
-              &ldquo;Connect the World&rdquo;
+            <p dir="ltr" className="text-center text-[10px] italic text-amber-200/80 pt-0.5">
+              &ldquo;Connect the World • Ultra Fast &amp; Secure&rdquo;
             </p>
           </div>
         </motion.form>

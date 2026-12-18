@@ -1,5 +1,5 @@
 export type NodeTransport = 'ws' | 'grpc' | 'xhttp';
-export type NodeTag = 'Cloudflare' | 'Worker' | 'Direct';
+export type NodeTag = 'Cloudflare' | 'Worker' | 'Direct' | 'MCI' | 'Irancell' | 'Rightel' | 'Wi-Fi' | 'Trojan';
 export type TlsFingerprint = 'chrome' | 'firefox' | 'safari' | 'ios' | 'randomized';
 export type ProxyProtocol = 'vless' | 'trojan';
 

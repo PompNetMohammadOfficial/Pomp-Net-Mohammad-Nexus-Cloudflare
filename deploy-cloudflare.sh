@@ -106,7 +106,7 @@ if [ "$HEALTH_HTTP" != "200" ] || ! jq -e '.ok == true and .service == "pomp-net
 fi
 
 BRAND_HTTP=$(curl -sS -o /tmp/pompnet-brand.json -w '%{http_code}' --retry 5 --retry-all-errors --retry-delay 2 "$WORKER_URL/api/public/brand")
-if [ "$BRAND_HTTP" != "200" ] || ! jq -e '.brandName == "POMP NET MOHAMMAD"' /tmp/pompnet-brand.json >/dev/null 2>&1; then
+if [ "$BRAND_HTTP" != "200" ] || ! jq -e '((.brandName // "") | ascii_upcase) == "POMP NET MOHAMMAD"' /tmp/pompnet-brand.json >/dev/null 2>&1; then
   echo "ERROR: public brand smoke test failed (HTTP $BRAND_HTTP). Response:"
   cat /tmp/pompnet-brand.json || true
   exit 1

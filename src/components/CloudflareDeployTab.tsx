@@ -267,8 +267,95 @@ npx wrangler deploy`;
     }
   };
 
+  const ONE_CLICK_DEPLOY_URL_PRIMARY =
+    'https://deploy.workers.cloudflare.com/?url=https%3A%2F%2Fgithub.com%2FPompNetMohammadOfficial%2FPomp-Net-Mohammad-Nexus-Cloudflare';
+  const ONE_CLICK_DEPLOY_URL_FORK =
+    'https://deploy.workers.cloudflare.com/?url=https%3A%2F%2Fgithub.com%2Fuxurx7rh7e7xr73uue73e8%2FPomp-Net-Mohammad-Nexus-Cloudflare';
+
   return (
     <div className="space-y-6">
+      {/* 1-Click Instant Deploy Card for All Users */}
+      <div className="relative overflow-hidden rounded-2xl border border-amber-500/40 bg-gradient-to-br from-[#0a1124]/90 via-[#040817]/95 to-[#160b24]/90 p-5 shadow-[0_12px_40px_rgba(0,0,0,0.6)] backdrop-blur-xl">
+        <div className="absolute -right-16 -top-16 h-56 w-56 rounded-full bg-amber-500/15 blur-3xl pointer-events-none" />
+        <div className="absolute -left-16 -bottom-16 h-56 w-56 rounded-full bg-sky-500/15 blur-3xl pointer-events-none" />
+
+        <div className="relative flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-white/10 pb-4">
+          <div className="flex items-start gap-3">
+            <div className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl border border-amber-400/40 bg-gradient-to-br from-amber-500/25 to-orange-500/15 shadow-[0_0_24px_rgba(245,158,11,0.35)]">
+              <Rocket className="h-6 w-6 text-amber-300 animate-pulse" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="rounded-full border border-amber-400/35 bg-amber-400/10 px-2.5 py-0.5 text-[10px] font-black tracking-wider text-amber-300">
+                  OFFICIAL 1-CLICK DEPLOY
+                </span>
+                <span className="rounded-full border border-emerald-400/30 bg-emerald-400/10 px-2 py-0.5 text-[10px] font-bold text-emerald-300">
+                  ۱۰۰٪ بدون سرور و رایگان
+                </span>
+              </div>
+              <h2 className="mt-1.5 text-base sm:text-lg font-black text-white">
+                دیپلوی مستقیم و فوری کلودفلر برای همه کاربران
+              </h2>
+              <p className="mt-1 text-xs text-slate-300/90 leading-relaxed max-w-2xl">
+                با کلیک روی دکمه زیر، مخزن پمپ نت محمد مستقیماً روی حساب Cloudflare شما نصب و فعال می‌شود؛ بدون نیاز به داشتن سرور VPS، بدون نیاز به نصب هیچ نرم‌افزاری و با تمام قابلیت‌های تونل لبه VLESS و Trojan.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 shrink-0">
+            <a
+              href={ONE_CLICK_DEPLOY_URL_PRIMARY}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-gradient-to-r from-amber-500 via-orange-500 to-amber-600 hover:brightness-110 text-white text-xs font-black shadow-[0_8px_24px_rgba(245,158,11,0.4)] transition-all cursor-pointer whitespace-nowrap"
+            >
+              <img
+                src="https://deploy.workers.cloudflare.com/button"
+                alt="Deploy to Cloudflare Workers"
+                className="h-5"
+              />
+            </a>
+            <button
+              type="button"
+              onClick={() => handleCopy('one-click-primary', ONE_CLICK_DEPLOY_URL_PRIMARY)}
+              className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl border border-amber-500/30 bg-[#030614]/60 hover:bg-amber-500/15 text-amber-200 text-xs font-semibold transition-colors cursor-pointer"
+            >
+              {copiedKey === 'one-click-primary' ? <Check className="w-4 h-4 text-emerald-400" /> : <Copy className="w-4 h-4" />}
+              <span>{copiedKey === 'one-click-primary' ? 'کپی شد!' : 'کپی لینک مستقیم'}</span>
+            </button>
+          </div>
+        </div>
+
+        <div className="relative mt-4 grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+          <div className="rounded-xl border border-white/10 bg-black/25 p-3">
+            <div className="font-bold text-amber-300">🔐 مشخصات ورود اولیه</div>
+            <div className="mt-1 text-[11px] text-slate-300 font-mono" dir="ltr">
+              ADMIN_tanel9990 / ADMIN_tanel9990
+            </div>
+            <div className="mt-0.5 text-[10px] text-slate-400">بلافاصله پس از اولین دیپلوی کار می‌کند</div>
+          </div>
+          <div className="rounded-xl border border-white/10 bg-black/25 p-3">
+            <div className="font-bold text-sky-300">⚡ هسته دوگانه VLESS + Trojan</div>
+            <div className="mt-1 text-[11px] text-slate-300">پشتیبانی کامل 0-RTT Early Data و TLS Fragment</div>
+            <div className="mt-0.5 text-[10px] text-slate-400">سازگار با تمامی کلاینت‌های v2rayNG و Sing-box و Clash</div>
+          </div>
+          <div className="rounded-xl border border-white/10 bg-black/25 p-3">
+            <div className="font-bold text-emerald-300">🌐 لینک دیپلوی مخزن جایگزین</div>
+            <div className="mt-1 flex items-center justify-between gap-1">
+              <span className="truncate text-[11px] text-slate-300">مخزن فورک uxurx7rh7e7xr73uue73e8</span>
+              <button
+                type="button"
+                onClick={() => handleCopy('one-click-fork', ONE_CLICK_DEPLOY_URL_FORK)}
+                className="text-[10px] text-amber-400 hover:underline shrink-0"
+              >
+                کپی لینک
+              </button>
+            </div>
+            <div className="mt-0.5 text-[10px] text-slate-400">برای مواقعی که به فورک مستقل نیاز دارید</div>
+          </div>
+        </div>
+      </div>
+
       {/* Official Installer Wizard */}
       <div className="neon-panel-surface rounded-2xl p-4 space-y-4 border border-amber-500/30">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-amber-500/20 pb-4">

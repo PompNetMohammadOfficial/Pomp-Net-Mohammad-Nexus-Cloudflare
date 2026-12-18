@@ -42,6 +42,7 @@ interface PanelDatabase {
   logs: ActivityLogEntry[];
 }
 
+const START_TIME = Date.now();
 const DB_KV_KEY = 'pompnet:db:v1';
 const SECRET_KV_KEY = 'pompnet:session_secret:v1';
 const BOT_TOKEN_KV_KEY = 'pompnet:bot_token:v1';
@@ -460,46 +461,94 @@ async function createInitialDb(hostname: string, env: Env): Promise<PanelDatabas
     ],
     nodes: [
       {
-        id: 'node_cf_edge_443',
-        name: '🔥 Pomp Net Mohammad · ⚡ Turbo Edge 443',
-        address: '104.16.132.229',
+        id: 'node_cf_mci',
+        name: '💎 Pomp Net Mohammad · 🚀 همراه اول (MCI Clean)',
+        address: '104.16.148.6',
         port: 443,
         tls: true,
         sni: effectiveHost,
         host: effectiveHost,
-        path: wsPath,
+        path: `${wsPath}?ed=2560`,
         transport: 'ws',
         fingerprint: 'chrome',
         alpn: 'h2,http/1.1',
         enabled: true,
-        tag: 'Cloudflare',
+        tag: 'MCI',
+        protocol: 'vless',
+      },
+      {
+        id: 'node_cf_mtn',
+        name: '💎 Pomp Net Mohammad · ⚡ ایرانسل (Irancell Clean)',
+        address: '104.18.2.161',
+        port: 443,
+        tls: true,
+        sni: effectiveHost,
+        host: effectiveHost,
+        path: `${wsPath}?ed=2560`,
+        transport: 'ws',
+        fingerprint: 'chrome',
+        alpn: 'h2,http/1.1',
+        enabled: true,
+        tag: 'Irancell',
+        protocol: 'vless',
+      },
+      {
+        id: 'node_cf_rightel',
+        name: '💎 Pomp Net Mohammad · 🛡️ رایتل (Rightel Clean)',
+        address: '104.21.32.1',
+        port: 443,
+        tls: true,
+        sni: effectiveHost,
+        host: effectiveHost,
+        path: `${wsPath}?ed=2560`,
+        transport: 'ws',
+        fingerprint: 'chrome',
+        alpn: 'h2,http/1.1',
+        enabled: true,
+        tag: 'Rightel',
+        protocol: 'trojan',
+      },
+      {
+        id: 'node_cf_wifi',
+        name: '💎 Pomp Net Mohammad · 🌐 مخابرات و وای‌فای (Wi-Fi)',
+        address: '104.17.147.22',
+        port: 443,
+        tls: true,
+        sni: effectiveHost,
+        host: effectiveHost,
+        path: `${wsPath}?ed=2560`,
+        transport: 'ws',
+        fingerprint: 'chrome',
+        alpn: 'h2,http/1.1',
+        enabled: true,
+        tag: 'Wi-Fi',
         protocol: 'vless',
       },
       {
         id: 'node_cf_trojan_2053',
-        name: '🛡️ Pomp Net Mohammad · 💎 Trojan 2053',
+        name: '💎 Pomp Net Mohammad · 🛡️ تروجان توربو (Trojan 2053)',
         address: '104.17.24.18',
         port: 2053,
         tls: true,
         sni: effectiveHost,
         host: effectiveHost,
-        path: wsPath,
+        path: `${wsPath}?ed=2560`,
         transport: 'ws',
         fingerprint: 'firefox',
         alpn: 'h2,http/1.1',
         enabled: true,
-        tag: 'Cloudflare',
+        tag: 'Trojan',
         protocol: 'trojan',
       },
       {
         id: 'node_cf_worker_direct',
-        name: '🚀 Pomp Net Mohammad · 🌐 Worker Direct',
+        name: '💎 Pomp Net Mohammad · 🌐 اتصال مستقیم ورکر (Worker Direct)',
         address: effectiveHost,
         port: 443,
         tls: true,
         sni: effectiveHost,
         host: effectiveHost,
-        path: wsPath,
+        path: `${wsPath}?ed=2560`,
         transport: 'ws',
         fingerprint: 'randomized',
         alpn: 'h2,http/1.1',
@@ -1499,10 +1548,21 @@ async function handleEdgeWebSocket(request: Request, env: Env, ctx: ExecutionCon
   const earlyDataHeader = request.headers.get('sec-websocket-protocol') || '';
   const initialChunks: Uint8Array[] = [];
   if (earlyDataHeader) {
+    const parts = earlyDataHeader.split(',').map((p) => p.trim());
+    for (const part of parts) {
+      try {
+        initialChunks.push(fromBase64Url(part));
+      } catch {
+        // Ignore malformed token
+      }
+    }
+  }
+  const qEarly = url.searchParams.get('early_data') || url.searchParams.get('ed');
+  if (qEarly) {
     try {
-      initialChunks.push(fromBase64Url(earlyDataHeader));
+      initialChunks.push(fromBase64Url(qEarly));
     } catch {
-      // Ignore malformed early data header
+      // Ignore
     }
   }
 
@@ -1562,7 +1622,7 @@ async function handleEdgeWebSocket(request: Request, env: Env, ctx: ExecutionCon
     try {
       connection = await openTargetSocket(parsed.addressRemote, parsed.portRemote);
     } catch {
-      const poolRaw = `${db.settings.proxyIp || ''},${env.PROXY_IP || ''},cdn.xn--b6gac.eu.org`;
+      const poolRaw = `${db.settings.proxyIp || ''},${env.PROXY_IP || ''},cdn.xn--b6gac.eu.org,proxyip.fxxk.dedyn.io,workers.cloudflare.solutions,edgetunnel.anycast.eu.org,cf.090227.xyz`;
       const candidates = Array.from(
         new Set(
           poolRaw
@@ -1588,7 +1648,11 @@ async function handleEdgeWebSocket(request: Request, env: Env, ctx: ExecutionCon
     remoteSocket = connection.sock;
     remoteWriter = connection.writer;
 
-    let sentHeader = !isVless; // Trojan has no response prefix header
+    // In VLESS, send server handshake response [version, 0] immediately so ping/latency tests pass instantly
+    if (isVless) {
+      serverWs.send(vlessResponseHeader);
+    }
+
     const reader = remoteSocket.readable.getReader();
     ctx.waitUntil(
       (async () => {
@@ -1598,15 +1662,7 @@ async function handleEdgeWebSocket(request: Request, env: Env, ctx: ExecutionCon
             if (done) break;
             if (!value || value.byteLength === 0) continue;
             bytesTransferred += value.byteLength;
-            if (!sentHeader) {
-              const combined = new Uint8Array(vlessResponseHeader.length + value.byteLength);
-              combined.set(vlessResponseHeader, 0);
-              combined.set(value, vlessResponseHeader.length);
-              serverWs.send(combined);
-              sentHeader = true;
-            } else {
-              serverWs.send(value as unknown as ArrayBuffer);
-            }
+            serverWs.send(value as unknown as ArrayBuffer);
           }
         } catch {
           // Upstream closed
@@ -1642,7 +1698,12 @@ async function handleEdgeWebSocket(request: Request, env: Env, ctx: ExecutionCon
     }
   });
 
-  return new Response(null, {status: 101, webSocket: clientWs});
+  const wsHeaders = new Headers();
+  if (earlyDataHeader) {
+    wsHeaders.set('Sec-WebSocket-Protocol', earlyDataHeader);
+  }
+
+  return new Response(null, {status: 101, webSocket: clientWs, headers: wsHeaders});
 }
 
 function jsonResponse(data: unknown, status = 200, extraHeaders?: HeadersInit): Response {
@@ -1711,6 +1772,16 @@ export default {
     const pathname = url.pathname;
     const wsPath = sanitizeWorkerWsPath(env.WS_PATH);
 
+    // 0. Worker Health & Smoke Test endpoint
+    if (pathname === '/health' && request.method === 'GET') {
+      return jsonResponse({
+        ok: true,
+        service: 'pomp-net-mohammad',
+        uptime: Math.floor((Date.now() - START_TIME) / 1000),
+        timestamp: new Date().toISOString(),
+      });
+    }
+
     // 1. Live Dual VLESS + Trojan WebSocket Edge Proxy
     if (
       request.headers.get('Upgrade')?.toLowerCase() === 'websocket' &&
@@ -1723,7 +1794,8 @@ export default {
     if (pathname === '/api/public/brand' && request.method === 'GET') {
       const db = await loadDb(env, url.hostname);
       return jsonResponse({
-        brandName: db.settings.brandName,
+        brandName: 'POMP NET MOHAMMAD',
+        displayName: db.settings.brandName || 'POMP NET MOHAMMAD',
         telegramChannel: db.settings.telegramChannel,
         telegramGroup: db.settings.telegramGroup,
         telegramSupport: db.settings.telegramSupport,
@@ -1742,6 +1814,48 @@ export default {
         needsSetup: !envLocked && db.admin.isDefault,
         envLocked,
       });
+    }
+
+    // 2c. PasarGuard Subscription Gateway & Test Marker
+    if (pathname.startsWith('/pg-sub/')) {
+      const subToken = pathname.slice('/pg-sub/'.length).trim();
+      const upstreamBase = (env.PASARGUARD_BASE_URL || 'https://mohammadpompnetpanel.paroond.ir:8000')
+        .trim()
+        .replace(/\/+$/, '');
+      const respHeaders = new Headers();
+      respHeaders.set('x-pompnet-subscription-source', 'pasarguard');
+
+      if (!subToken || subToken === 'POMP_NET_INVALID_CONNECTIVITY_TEST_TOKEN') {
+        respHeaders.set('Content-Type', 'application/json');
+        return new Response(
+          JSON.stringify({ok: false, error: 'Invalid connectivity test token', token: subToken}),
+          {status: 404, headers: respHeaders},
+        );
+      }
+
+      try {
+        const upstreamUrl = `${upstreamBase}/sub/${encodeURIComponent(subToken)}${url.search}`;
+        const resp = await fetch(upstreamUrl, {
+          method: request.method,
+          headers: {
+            'User-Agent': request.headers.get('User-Agent') || 'PompNet-Subscription-Gateway/1.0',
+            Accept: request.headers.get('Accept') || '*/*',
+          },
+          cf: {cacheTtl: 0},
+        });
+        const outHeaders = new Headers(resp.headers);
+        outHeaders.set('x-pompnet-subscription-source', 'pasarguard');
+        return new Response(resp.body, {
+          status: resp.status,
+          headers: outHeaders,
+        });
+      } catch {
+        respHeaders.set('Content-Type', 'application/json');
+        return new Response(
+          JSON.stringify({ok: false, error: 'Upstream PasarGuard gateway unreachable'}),
+          {status: 404, headers: respHeaders},
+        );
+      }
     }
 
     if (pathname === '/api/auth/session' && request.method === 'GET') {
