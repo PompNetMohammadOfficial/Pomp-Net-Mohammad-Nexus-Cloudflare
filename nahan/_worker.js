@@ -389,26 +389,29 @@ export default {
         // Ultra-minimal liveness response: keep this outside all panel initialization
         // and exception-prone application paths. Cloudflare can probe the runtime
         // without touching D1, cached state, request headers, or dashboard rendering.
-        const livenessUrl = new URL(request.url);
-        if (request.method === "GET" && livenessUrl.pathname === "/pomp-login-scene.webp") {
-            const sceneBytes = Uint8Array.from(atob(pompSceneBase64), ch => ch.charCodeAt(0));
-            return new Response(sceneBytes, {
-                headers: {
-                    "content-type": "image/webp",
-                    "cache-control": "public, max-age=31536000, immutable",
-                    "x-content-type-options": "nosniff"
-                }
-            });
-        }
-        const livenessPath = livenessUrl.pathname;
-        if (request.method === "GET" && livenessPath === "/health") {
-            return new Response('{"ok":true,"service":"POMP NET MOHAMMAD","version":"2.9.9","build":"pompnet-liveness-isolated-r8","status":"live"}', {
-                status: 200,
-                headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" }
-            });
-        }
-
         try {
+            console.error("POMP_FETCH_ENTER_V3", request.method);
+            const livenessUrl = new URL(request.url);
+            console.error("POMP_FETCH_URL_PARSED_V3", livenessUrl.pathname);
+            if (request.method === "GET" && livenessUrl.pathname === "/pomp-login-scene.webp") {
+                const sceneBytes = Uint8Array.from(atob(pompSceneBase64), ch => ch.charCodeAt(0));
+                return new Response(sceneBytes, {
+                    headers: {
+                        "content-type": "image/webp",
+                        "cache-control": "public, max-age=31536000, immutable",
+                        "x-content-type-options": "nosniff"
+                    }
+                });
+            }
+            const livenessPath = livenessUrl.pathname;
+            if (request.method === "GET" && livenessPath === "/health") {
+                console.error("POMP_HEALTH_RETURN_V3");
+                return new Response('{"ok":true,"service":"POMP NET MOHAMMAD","version":"2.9.9","build":"pompnet-liveness-isolated-r9","status":"live"}', {
+                    status: 200,
+                    headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" }
+                });
+            }
+
             if (!isolateStartTime) isolateStartTime = Date.now();
 
             // Keep public liveness routes independent from D1-backed panel state.
