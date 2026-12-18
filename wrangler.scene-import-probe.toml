@@ -1,6 +1,0 @@
-name = "pomp-net-mohammad-scene-import-probe"
-main = "diagnostics/scene-import-probe.js"
-compatibility_date = "2026-12-01"
-workers_dev = true
-[observability]
-enabled = true
