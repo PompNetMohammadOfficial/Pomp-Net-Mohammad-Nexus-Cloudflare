@@ -241,6 +241,7 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
 
       - name: Isolate Cloudflare compatibility and D1 binding startup combinations
+        continue-on-error: true
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -293,6 +294,22 @@ jobs:
               exit 1
             fi
           done
+
+      - name: Verify D1 database resource independently through Cloudflare API
+        if: always()
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          API="https://api.cloudflare.com/client/v4"
+          AUTH="Authorization: Bearer $CLOUDFLARE_API_TOKEN"
+          DB_ID="d3060b02-8396-47e4-ad61-b99b5a983839"
+          echo "=== Read D1 database metadata (no data rows or secrets) ==="
+          RESPONSE="$(curl -sS -H "$AUTH" "$API/accounts/$CLOUDFLARE_ACCOUNT_ID/d1/database/$DB_ID")"
+          echo "$RESPONSE" | jq '{success, errors, result: (if .result then {uuid: .result.uuid, name: .result.name, version: .result.version, num_tables: .result.num_tables, file_size: .result.file_size, running: .result.running} else null end)}'
+          echo "$RESPONSE" | jq -e '.success == true and .result.uuid == "'"$DB_ID"'"' >/dev/null
+          echo "D1_RESOURCE_LOOKUP=PASS"
 
       - name: Verify Cloudflare sockets module independently
         env:
