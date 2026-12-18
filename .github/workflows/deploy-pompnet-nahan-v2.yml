@@ -235,12 +235,19 @@ jobs:
           set +e
           API="https://api.cloudflare.com/client/v4"
           AUTH="Authorization: Bearer $CLOUDFLARE_API_TOKEN"
-          for NAME in pomp-net-mohammad-core-preview-v4 pomp-net-mohammad-nahan-direct-core-probe; do
+          for NAME in pomp-net-mohammad-core-preview-v5 pomp-net-mohammad-nahan-direct-core-probe; do
             echo "=== Cloudflare settings for $NAME ==="
             curl -fsS -H "$AUTH" "$API/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/$NAME/settings" | jq '{success, result: {compatibility_date: .result.compatibility_date, compatibility_flags: .result.compatibility_flags, bindings: [.result.bindings[]? | {type, name, class_name, namespace_id, service}], tail_consumers: .result.tail_consumers, logpush: .result.logpush}}'
           done
-          BASE="https://pomp-net-mohammad-core-preview-v4.mobailebartar-app179.workers.dev"
-          timeout 35s npx --yes wrangler@4 tail pomp-net-mohammad-core-preview-v4 --format json > /tmp/nahan-runtime-tail.log 2>&1 &
+          echo "=== Cloudflare zone routes for paroond.ir ==="
+          ZONES="$(curl -sS -H "$AUTH" "$API/zones?name=paroond.ir" || true)"
+          echo "$ZONES" | jq '{success, result: [.result[]? | {id, name, status}]}'
+          ZONE_ID="$(echo "$ZONES" | jq -r '.result[0].id // empty')"
+          if [ -n "$ZONE_ID" ]; then
+            curl -sS -H "$AUTH" "$API/zones/$ZONE_ID/workers/routes" | jq '{success, result: [.result[]? | {id, pattern, script}]}'
+          fi
+          BASE="https://pomp-net-mohammad-core-preview-v5.mobailebartar-app179.workers.dev"
+          timeout 35s npx --yes wrangler@4 tail pomp-net-mohammad-core-preview-v5 --format json > /tmp/nahan-runtime-tail.log 2>&1 &
           TAIL_PID=$!
           sleep 10
           echo "=== Nahan /health probe while Cloudflare tail is attached ==="
@@ -256,7 +263,7 @@ jobs:
 
       - name: Verify live Nahan health and branded dashboard
         run: |
-          BASE="https://pomp-net-mohammad-core-preview-v4.mobailebartar-app179.workers.dev"
+          BASE="https://pomp-net-mohammad-core-preview-v5.mobailebartar-app179.workers.dev"
           HEALTH_STATUS="$(curl --retry 12 --retry-delay 3 --retry-all-errors -sS -o /tmp/health.json -w '%{http_code}' "$BASE/health")"
           echo "HEALTH_HTTP=$HEALTH_STATUS"
           cat /tmp/health.json
@@ -329,7 +336,7 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           set -euo pipefail
-          BASE="https://pomp-net-mohammad-core-preview-v4.mobailebartar-app179.workers.dev"
+          BASE="https://pomp-net-mohammad-core-preview-v5.mobailebartar-app179.workers.dev"
           SMOKE_USER="pompqa$(date +%s)"
           SMOKE_PASSWORD="PompNet-$(openssl rand -hex 12)"
           COOKIE_JAR="/tmp/pomp-account-cookies.txt"
@@ -369,7 +376,7 @@ jobs:
       - name: Verify browser portal session cookie path end-to-end
         run: |
           set -euo pipefail
-          BASE="https://pomp-net-mohammad-core-preview-v4.mobailebartar-app179.workers.dev"
+          BASE="https://pomp-net-mohammad-core-preview-v5.mobailebartar-app179.workers.dev"
           API="$BASE/portal/api/account"
           USER="portalqa$(date +%s)"
           PASS="PompNet-$(openssl rand -hex 12)"
@@ -393,7 +400,7 @@ jobs:
 
       - name: Require admin secret before release approval
         run: |
-          BASE="https://pomp-net-mohammad-core-preview-v4.mobailebartar-app179.workers.dev"
+          BASE="https://pomp-net-mohammad-core-preview-v5.mobailebartar-app179.workers.dev"
           # /health is intentionally minimal liveness and does not expose configuration flags.
           # /health/db reports the D1 and admin configuration state.
           STATUS="$(curl -sS -o /tmp/admin-health.json -w '%{http_code}' "$BASE/health/db")"
@@ -411,7 +418,7 @@ jobs:
           POMP_ADMIN_USERNAME: ADMIN_tanel9990
         run: |
           set -euo pipefail
-          BASE="https://pomp-net-mohammad-core-preview-v4.mobailebartar-app179.workers.dev"
+          BASE="https://pomp-net-mohammad-core-preview-v5.mobailebartar-app179.workers.dev"
           AUTH="$BASE/sync/api/auth"
           GOOD="$(curl -sS -o /tmp/pomp-admin-login.json -w '%{http_code}' -X POST "$AUTH" -H "Content-Type: application/json" --data "$(jq -nc --arg u "$POMP_ADMIN_USERNAME" --arg k "$POMP_ADMIN_KEY" '{username:$u,key:$k}')")"
           echo "REAL_ADMIN_LOGIN_HTTP=$GOOD"
@@ -424,7 +431,7 @@ jobs:
 
       - name: Verify real login and registration buttons in Chromium
         env:
-          POMP_UI_BASE: https://pomp-net-mohammad-core-preview-v4.mobailebartar-app179.workers.dev
+          POMP_UI_BASE: https://pomp-net-mohammad-core-preview-v5.mobailebartar-app179.workers.dev
           POMP_ADMIN_USERNAME: ADMIN_tanel9990
           POMP_ADMIN_KEY: ${{ secrets.POMP_ADMIN_KEY }}
         run: |
