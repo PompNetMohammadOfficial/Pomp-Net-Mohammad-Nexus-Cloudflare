@@ -46,7 +46,7 @@ try {
   admin.on("console", message => { if (message.type() === "error") console.log("BROWSER_CONSOLE_ERROR=" + message.text()); });
   const [wrongResponse] = await Promise.all([
     admin.waitForResponse(response => response.url().includes("/api/auth") && response.request().method() === "POST"),
-    admin.locator('button[onclick="doLogin()"]').click()
+    admin.locator('#admin-login-button').click()
   ]);
   console.log("BROWSER_WRONG_ADMIN_HTTP=" + wrongResponse.status());
   const wrongBody = await wrongResponse.json();
@@ -60,7 +60,7 @@ try {
 
   await admin.locator("#admin-username").fill(adminUsername);
   await admin.locator("#pwd").fill(adminPassword);
-  await admin.locator('button[onclick="doLogin()"]').click();
+  await admin.locator('#admin-login-button').click();
   await admin.waitForFunction(() => {
     const box = document.getElementById("dash-box");
     return box && !box.classList.contains("hidden");
