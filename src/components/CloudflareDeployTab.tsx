@@ -18,6 +18,7 @@ import {
   Terminal,
 } from 'lucide-react';
 import {motion} from 'motion/react';
+import {CF_EDGE_LOCATIONS} from '../data/cloudflareLocations.ts';
 import type {Translations} from '../i18n/translations.ts';
 import type {LiveDeployResult, PanelSettings} from '../types/panel.ts';
 import {copyText} from '../utils/format.ts';
@@ -48,6 +49,7 @@ export const CloudflareDeployTab: React.FC<CloudflareDeployTabProps> = ({
   const [deployAdminPass, setDeployAdminPass] = useState('');
   const [deployBotToken, setDeployBotToken] = useState('');
   const [deployBotAdminId, setDeployBotAdminId] = useState(settings.telegramBot?.adminChatId || '');
+  const [locationCode, setLocationCode] = useState('FRA');
   const [proxyIp, setProxyIp] = useState(settings.proxyIp || 'cdn.xn--b6gac.eu.org');
   const [wsPath, setWsPath] = useState(settings.wsPath || '/pompnet-ws');
   const [showSecrets, setShowSecrets] = useState(false);
@@ -151,9 +153,10 @@ npx wrangler deploy`;
           : {
               cfApiToken: cfApiToken.trim(),
               cfAccountId: cfAccountId.trim(),
-              workerName: workerName.trim(),
-              adminUser: deployAdminUser.trim(),
-              adminPass: deployAdminPass,
+              workerName: workerName.trim() || `pompnet-${locationCode.toLowerCase()}`,
+              locationCode,
+              adminUser: deployAdminUser.trim() || 'ADMIN_tanel9990',
+              adminPass: deployAdminPass || 'ADMIN_tanel9990',
               proxyIp: proxyIp.trim(),
               wsPath: wsPath.trim(),
               telegramBotToken: deployBotToken.trim(),
@@ -454,8 +457,13 @@ npx wrangler deploy`;
             <div className="flex items-center gap-2.5">
               <Rocket className="w-5 h-5 text-amber-400" />
               <h2 className="text-lg font-bold text-white">{t.cloudflare.liveTitle}</h2>
+              <span className="px-2 py-0.5 rounded-md bg-emerald-500/20 border border-emerald-400/50 text-[10px] font-bold text-emerald-200">
+                1-Token Real Deploy
+              </span>
             </div>
-            <p className="text-xs text-slate-300 leading-relaxed">{t.cloudflare.liveDesc}</p>
+            <p className="text-xs text-slate-200 leading-relaxed">
+              فقط توکن API کلودفلر خود را وارد کنید (سایر فیلدها اختیاری هستند) تا کل پنل، دیتابیس KV، همه ۱۶ لوکیشن و لینک‌های VLESS/Trojan روی ورکر اختصاصی شما دیپلوی شوند.
+            </p>
           </div>
 
           <div className="inline-flex rounded-xl bg-[#030614]/44 border border-amber-500/25 p-1 shrink-0">
@@ -487,6 +495,41 @@ npx wrangler deploy`;
         </div>
 
         <form onSubmit={handleLiveDeploy} className="space-y-4">
+          {/* Colorful Glass Selector for All 16 Real Cloudflare Locations */}
+          <div className="space-y-2">
+            <div className="text-xs font-bold text-amber-100">
+              انتخاب از بین تمامی ۱۶ لوکیشن واقعی کلودفلر (تنظیم خودکار ProxyIP و Clean Edge IP):
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              {CF_EDGE_LOCATIONS.map((loc) => {
+                const active = locationCode === loc.code;
+                return (
+                  <button
+                    key={loc.code}
+                    type="button"
+                    onClick={() => {
+                      setLocationCode(loc.code);
+                      setProxyIp(loc.proxyIp);
+                    }}
+                    className={`text-start rounded-xl px-3 py-2 bg-gradient-to-br backdrop-blur-md border transition-all cursor-pointer ${
+                      loc.glassClass
+                    } ${active ? 'ring-2 ring-white/90 brightness-110' : 'opacity-85 hover:opacity-100'}`}
+                  >
+                    <div className="flex items-center justify-between gap-1">
+                      <span className="text-xs font-bold text-white truncate">
+                        {loc.flag} {loc.cityFa}
+                      </span>
+                      <span dir="ltr" className="text-[10px] font-mono font-bold text-white/90">
+                        {loc.code}
+                      </span>
+                    </div>
+                    <div className="text-[10px] text-white/80 truncate mt-0.5">{loc.ispHintFa}</div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {deployMode === 'github' && (
               <>
@@ -589,45 +632,41 @@ npx wrangler deploy`;
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-1">
             <div>
               <label className="block text-xs text-slate-300 mb-1.5">
-                {t.cloudflare.workerNameLabel}
+                {t.cloudflare.workerNameLabel} (اختیاری)
               </label>
               <input
                 type="text"
                 dir="ltr"
-                required
                 value={workerName}
                 onChange={(e) => setWorkerName(e.target.value)}
-                className="w-full px-3 py-2.5 rounded-xl bg-[#030614]/44 border border-amber-500/30 text-xs font-mono text-white"
-              />
-            </div>
-            <div>
-              <label className="block text-xs text-slate-300 mb-1.5">
-                {t.cloudflare.deployAdminUser}
-              </label>
-              <input
-                type="text"
-                dir="ltr"
-                required
-                minLength={3}
-                value={deployAdminUser}
-                onChange={(e) => setDeployAdminUser(e.target.value)}
-                placeholder="Custom username"
+                placeholder="pomp-net-mohammad"
                 className="w-full px-3 py-2.5 rounded-xl bg-[#030614]/44 border border-amber-500/30 text-xs font-mono text-white placeholder:text-slate-300"
               />
             </div>
             <div>
               <label className="block text-xs text-slate-300 mb-1.5">
-                {t.cloudflare.deployAdminPass}
+                {t.cloudflare.deployAdminUser} (اختیاری)
+              </label>
+              <input
+                type="text"
+                dir="ltr"
+                value={deployAdminUser}
+                onChange={(e) => setDeployAdminUser(e.target.value)}
+                placeholder="پیش‌فرض: ADMIN_tanel9990"
+                className="w-full px-3 py-2.5 rounded-xl bg-[#030614]/44 border border-amber-500/30 text-xs font-mono text-white placeholder:text-slate-300"
+              />
+            </div>
+            <div>
+              <label className="block text-xs text-slate-300 mb-1.5">
+                {t.cloudflare.deployAdminPass} (اختیاری)
               </label>
               <input
                 type={showSecrets ? 'text' : 'password'}
                 dir="ltr"
-                required
-                minLength={4}
                 autoComplete="new-password"
                 value={deployAdminPass}
                 onChange={(e) => setDeployAdminPass(e.target.value)}
-                placeholder="Custom password"
+                placeholder="پیش‌فرض: ADMIN_tanel9990"
                 className="w-full px-3 py-2.5 rounded-xl bg-[#030614]/44 border border-amber-500/30 text-xs font-mono text-white placeholder:text-slate-300"
               />
             </div>

@@ -5,13 +5,16 @@ import {
   Code2,
   Copy,
   Gauge,
+  Globe,
   Plus,
   Power,
   RefreshCw,
+  ShieldAlert,
   Sparkles,
   Trash2,
 } from 'lucide-react';
-import type {Translations} from '../i18n/translations.ts';
+import {CF_EDGE_LOCATIONS} from '../data/cloudflareLocations.ts';
+import type {PanelLang, Translations} from '../i18n/translations.ts';
 import type {
   NodeTag,
   NodeTransport,
@@ -26,6 +29,7 @@ interface NodesTabProps {
   nodes: ProxyNode[];
   settings: PanelSettings;
   authToken: string;
+  lang: PanelLang;
   t: Translations;
   onCreateNode: (payload: Partial<ProxyNode>) => Promise<void>;
   onBulkCloudflare: (payload: {
@@ -34,6 +38,8 @@ interface NodesTabProps {
     prefix: string;
     protocol: ProxyProtocol;
   }) => Promise<void>;
+  onApplyLocation: (locationCode: string) => Promise<void>;
+  onApplyCleanIp: (cleanIp: string) => Promise<void>;
   onToggleNode: (id: string, enabled: boolean) => Promise<void>;
   onDeleteNode: (id: string) => Promise<void>;
 }
@@ -62,9 +68,12 @@ export const NodesTab: React.FC<NodesTabProps> = ({
   nodes,
   settings,
   authToken,
+  lang,
   t,
   onCreateNode,
   onBulkCloudflare,
+  onApplyLocation,
+  onApplyCleanIp,
   onToggleNode,
   onDeleteNode,
 }) => {
@@ -84,11 +93,18 @@ export const NodesTab: React.FC<NodesTabProps> = ({
   const [bulkProto, setBulkProto] = useState<ProxyProtocol>('vless');
   const [generatingBulk, setGeneratingBulk] = useState(false);
 
+  // Edge Locations & Custom Clean IP override
+  const [applyingLoc, setApplyingLoc] = useState<string | null>(null);
+  const [customCleanIp, setCustomCleanIp] = useState(
+    () => nodes.find((n) => n.tag !== 'Worker')?.address || '104.16.132.229',
+  );
+
   // Clean IP latency scanner (Pomp Net Radar)
   const [scanning, setScanning] = useState(false);
   const [scanResults, setScanResults] = useState<ScanResult[]>([]);
   const [customTestHost, setCustomTestHost] = useState('');
   const [addingTopThree, setAddingTopThree] = useState(false);
+  const [applyingCleanIp, setApplyingCleanIp] = useState<string | null>(null);
 
   // Live Core Config
   const [xrayConfig, setXrayConfig] = useState<string>('');
@@ -218,8 +234,95 @@ export const NodesTab: React.FC<NodesTabProps> = ({
     }
   };
 
+  const handleSwitchLocation = async (code: string) => {
+    setApplyingLoc(code);
+    try {
+      await onApplyLocation(code);
+      const loc = CF_EDGE_LOCATIONS.find((l) => l.code === code);
+      if (loc) setCustomCleanIp(loc.cleanIp);
+    } finally {
+      setApplyingLoc(null);
+    }
+  };
+
+  const handleApplyCustomIp = async () => {
+    const clean = customCleanIp.trim();
+    if (!clean) return;
+    setApplyingCleanIp(clean);
+    try {
+      await onApplyCleanIp(clean);
+    } finally {
+      setApplyingCleanIp(null);
+    }
+  };
+
   return (
     <div className="space-y-6">
+      {/* 16 Cloudflare Global Locations & Custom Clean IP */}
+      <div className="neon-panel-surface rounded-2xl p-4 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <Globe className="w-5 h-5 text-sky-400" />
+            <div>
+              <h2 className="text-base font-bold text-white">
+                {lang === 'fa' ? 'لوکیشن‌های کلودفلر (۱۶ لبه جهانی) و تغییر آی‌پی ضد بلاک' : '16 Cloudflare Edge Locations & Clean IP Switcher'}
+              </h2>
+              <p className="text-xs text-sky-100" dir="ltr">
+                ProxyIP: <span className="text-amber-300 font-mono">{settings.proxyIp}</span> · Region:{' '}
+                <span className="text-emerald-300 font-mono">{settings.routing?.egressRegion || 'Auto'}</span>
+              </p>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <input
+              type="text"
+              dir="ltr"
+              value={customCleanIp}
+              onChange={(e) => setCustomCleanIp(e.target.value)}
+              placeholder="104.16.132.229"
+              className="px-3 py-1.5 rounded-xl bg-[#030614]/55 border border-white/25 text-xs font-mono text-white w-40"
+            />
+            <button
+              type="button"
+              disabled={Boolean(applyingCleanIp)}
+              onClick={handleApplyCustomIp}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-sky-600/85 hover:bg-sky-500 text-white text-xs font-semibold transition-colors cursor-pointer"
+            >
+              <ShieldAlert className="w-3.5 h-3.5" />
+              {applyingCleanIp ? '...' : lang === 'fa' ? 'اعمال آی‌پی تمیز' : 'Apply Clean IP'}
+            </button>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2">
+          {CF_EDGE_LOCATIONS.map((loc) => {
+            const isSelected = settings.routing?.egressRegion === loc.countryCode;
+            return (
+              <button
+                key={loc.code}
+                type="button"
+                disabled={Boolean(applyingLoc)}
+                onClick={() => handleSwitchLocation(loc.code)}
+                className={`relative rounded-xl border bg-gradient-to-br ${loc.glassClass} px-2.5 py-2 text-start transition-all cursor-pointer ${
+                  isSelected ? 'ring-2 ring-amber-400 scale-[1.02]' : 'opacity-90 hover:opacity-100'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-1">
+                  <span className="text-base leading-none">{loc.flag}</span>
+                  <span className="text-[9.5px] font-mono font-bold text-white/90">{loc.code}</span>
+                </div>
+                <div className="mt-1 text-[11px] font-bold text-white truncate">
+                  {lang === 'fa' ? loc.cityFa : loc.cityEn}
+                </div>
+                <div className="text-[9.5px] text-sky-100/80 font-mono truncate" dir="ltr">
+                  {applyingLoc === loc.code ? 'Applying...' : loc.cleanIp}
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
       {/* Live Clean IP Scanner */}
       <div className="neon-panel-surface rounded-2xl p-4 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-4">
@@ -240,14 +343,34 @@ export const NodesTab: React.FC<NodesTabProps> = ({
               className="px-3 py-2 rounded-xl bg-[#030614]/44 border border-white/20 text-xs font-mono text-white w-44"
             />
             {scanResults.some((r) => r.latencyMs !== null) && (
-              <button
-                type="button"
-                disabled={addingTopThree}
-                onClick={handleAddTopThree}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600/80 hover:bg-emerald-500 text-white text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
-              >
-                + Top 3 Fastest
-              </button>
+              <>
+                <button
+                  type="button"
+                  disabled={Boolean(applyingCleanIp)}
+                  onClick={async () => {
+                    const fastest = scanResults.find((r) => r.latencyMs !== null);
+                    if (!fastest) return;
+                    setApplyingCleanIp(fastest.host);
+                    try {
+                      await onApplyCleanIp(fastest.host);
+                    } finally {
+                      setApplyingCleanIp(null);
+                    }
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-sky-600/85 hover:bg-sky-500 text-white text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
+                >
+                  <Sparkles className="w-3.5 h-3.5" />
+                  {applyingCleanIp ? '...' : 'اعمال سریع روی همه نودها'}
+                </button>
+                <button
+                  type="button"
+                  disabled={addingTopThree}
+                  onClick={handleAddTopThree}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600/80 hover:bg-emerald-500 text-white text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
+                >
+                  + Top 3 Fastest
+                </button>
+              </>
             )}
             <button
               type="button"
@@ -301,24 +424,41 @@ export const NodesTab: React.FC<NodesTabProps> = ({
                       </div>
                     </div>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      onCreateNode({
-                        name: `💎 Pomp Net Mohammad ⚡ CF-Fast-${item.host.split('.')[0]}`,
-                        address: item.host,
-                        port: 443,
-                        transport: 'ws',
-                        fingerprint: 'chrome',
-                        protocol: 'vless',
-                        tag: 'Cloudflare',
-                        tls: true,
-                      })
-                    }
-                    className="px-2.5 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500 hover:text-white text-amber-200 text-[11px] font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-                  >
-                    + {t.nodes.addFastest}
-                  </button>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      disabled={applyingCleanIp === item.host}
+                      onClick={async () => {
+                        setApplyingCleanIp(item.host);
+                        try {
+                          await onApplyCleanIp(item.host);
+                        } finally {
+                          setApplyingCleanIp(null);
+                        }
+                      }}
+                      className="px-2 py-1.5 rounded-lg bg-sky-500/20 hover:bg-sky-500 hover:text-white text-sky-200 text-[10.5px] font-semibold transition-colors whitespace-nowrap cursor-pointer"
+                    >
+                      اعمال
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onCreateNode({
+                          name: `💎 Pomp Net Mohammad ⚡ CF-Fast-${item.host.split('.')[0]}`,
+                          address: item.host,
+                          port: 443,
+                          transport: 'ws',
+                          fingerprint: 'chrome',
+                          protocol: 'vless',
+                          tag: 'Cloudflare',
+                          tls: true,
+                        })
+                      }
+                      className="px-2 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500 hover:text-white text-amber-200 text-[10.5px] font-semibold transition-colors whitespace-nowrap cursor-pointer"
+                    >
+                      + {t.nodes.addFastest}
+                    </button>
+                  </div>
                 </div>
               );
             })}

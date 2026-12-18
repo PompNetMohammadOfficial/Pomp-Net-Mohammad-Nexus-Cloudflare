@@ -274,6 +274,8 @@ export default function App() {
       note?: string;
       resetTraffic?: boolean;
       regenerateToken?: boolean;
+      regenerateUuid?: boolean;
+      uuid?: string;
     },
   ) => {
     if (!panelData) return;
@@ -359,6 +361,27 @@ export default function App() {
     }
   };
 
+  const handleApplyCleanIp = async (cleanIp: string) => {
+    if (!panelData) return;
+    const res = await apiRequest<{
+      nodes: ProxyNode[];
+      updatedCount: number;
+      logs?: ActivityLogEntry[];
+      metrics: SystemMetrics;
+    }>('/api/nodes/apply-clean-ip', {
+      method: 'POST',
+      body: JSON.stringify({cleanIp}),
+    });
+    if (res) {
+      setPanelData({
+        ...panelData,
+        nodes: res.nodes,
+        logs: res.logs || panelData.logs,
+        metrics: res.metrics,
+      });
+    }
+  };
+
   const handleToggleNode = async (id: string, enabled: boolean) => {
     if (!panelData) return;
     const res = await apiRequest<{
@@ -422,6 +445,28 @@ export default function App() {
         telegramSupport: res.settings.telegramSupport,
         githubUrl: res.settings.githubUrl,
         xrayVersion: res.settings.xrayVersion,
+      });
+    }
+  };
+
+  const handleApplyLocation = async (locationCode: string) => {
+    if (!panelData) return;
+    const res = await apiRequest<{
+      settings: PanelSettings;
+      nodes: ProxyNode[];
+      logs?: ActivityLogEntry[];
+      metrics: SystemMetrics;
+    }>('/api/cloudflare/apply-location', {
+      method: 'POST',
+      body: JSON.stringify({locationCode}),
+    });
+    if (res) {
+      setPanelData({
+        ...panelData,
+        settings: res.settings,
+        nodes: res.nodes,
+        logs: res.logs || panelData.logs,
+        metrics: res.metrics,
       });
     }
   };
@@ -664,12 +709,12 @@ export default function App() {
         {/* Full-Width Top Attribution Ribbon + Compact Nav Header */}
         <div className="sticky top-0 z-20 bg-[#030614]/42 border-b border-white/38 shadow-[inset_0_1px_0_rgba(255,255,255,0.42)] crystal-text-shadow">
           <div
-            dir="ltr"
+            dir={t.dir}
             className="w-full py-1 px-2 border-b border-amber-400/45 bg-[#030614]/48 flex items-center justify-center gap-1.5"
           >
             <Flame className="w-3 h-3 text-amber-300 shrink-0" />
-            <span className="font-display text-[9px] sm:text-[10.5px] font-extrabold uppercase tracking-[0.08em] sm:tracking-[0.14em] brand-gradient-text whitespace-nowrap">
-              Coded by Pomp Net Mohammad Team
+            <span className="font-display text-[10px] sm:text-[11px] font-extrabold tracking-wide brand-gradient-text whitespace-nowrap">
+              {t.teamBanner.badge}
             </span>
           </div>
 
@@ -760,6 +805,9 @@ export default function App() {
                 {activeTab === 'clients' && (
                   <ClientsTab
                     clients={panelData.clients}
+                    nodes={panelData.nodes}
+                    serverHost={panelData.settings.serverHost}
+                    wsEarlyData={panelData.settings.wsEarlyData}
                     t={t}
                     lang={lang}
                     onCreateClient={handleCreateClient}
@@ -774,9 +822,12 @@ export default function App() {
                     nodes={panelData.nodes}
                     settings={panelData.settings}
                     authToken={authToken}
+                    lang={lang}
                     t={t}
                     onCreateNode={handleCreateNode}
                     onBulkCloudflare={handleBulkCloudflare}
+                    onApplyLocation={handleApplyLocation}
+                    onApplyCleanIp={handleApplyCleanIp}
                     onToggleNode={handleToggleNode}
                     onDeleteNode={handleDeleteNode}
                   />
@@ -802,6 +853,7 @@ export default function App() {
                         settings: updatedSettings,
                       })
                     }
+                    onRefreshPanel={() => fetchBootstrap(authToken)}
                   />
                 )}
 
@@ -842,6 +894,7 @@ export default function App() {
                     authToken={authToken}
                     t={t}
                     onSaveSettings={handleSaveSettings}
+                    onBackupRestored={() => fetchBootstrap(authToken)}
                     onCredentialsUpdated={(token, username, isDefault) => {
                       setAuthToken(token);
                       setAdminUsername(username);

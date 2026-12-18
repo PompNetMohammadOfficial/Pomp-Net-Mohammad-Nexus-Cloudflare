@@ -15,6 +15,7 @@ import {
   deployToGitHubLive,
   publishGitHubSubMirror,
 } from './deployEngine.ts';
+import {CF_EDGE_LOCATIONS, findCloudflareLocation} from './src/data/cloudflareLocations.ts';
 import type {
   ActivityLogEntry,
   NodeTag,
@@ -32,9 +33,39 @@ dotenv.config();
 const PORT = Number(process.env.PORT || 3000);
 const DATA_DIR = path.resolve(process.cwd(), 'data');
 const DB_PATH = path.join(DATA_DIR, 'panel-db.json');
+const BOT_TOKEN_PATH = path.join(DATA_DIR, '.tg-bot-token');
 const SESSION_SECRET = process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex');
 const SERVER_START_TIME = Date.now();
-let runtimeTelegramBotToken = (process.env.TELEGRAM_BOT_TOKEN || '').trim();
+
+function loadPersistedTelegramToken(): string {
+  const envTok = (process.env.TELEGRAM_BOT_TOKEN || '').trim();
+  if (envTok) return envTok;
+  try {
+    if (fs.existsSync(BOT_TOKEN_PATH)) {
+      return fs.readFileSync(BOT_TOKEN_PATH, 'utf8').trim();
+    }
+  } catch {
+    // ignore read failures
+  }
+  return '';
+}
+
+function persistTelegramToken(token: string): void {
+  try {
+    if (!fs.existsSync(DATA_DIR)) {
+      fs.mkdirSync(DATA_DIR, {recursive: true});
+    }
+    if (token) {
+      fs.writeFileSync(BOT_TOKEN_PATH, token, {encoding: 'utf8', mode: 0o600});
+    } else if (fs.existsSync(BOT_TOKEN_PATH)) {
+      fs.unlinkSync(BOT_TOKEN_PATH);
+    }
+  } catch {
+    // ignore write failures
+  }
+}
+
+let runtimeTelegramBotToken = loadPersistedTelegramToken();
 
 const AI_ROUTING_DOMAINS = [
   'openai.com',
@@ -1546,6 +1577,36 @@ async function startServer(): Promise<void> {
     }
   });
 
+  const tgPendingDeploy = new Map<string, {locationCode: string; expiresAt: number}>();
+
+  const buildColorfulTelegramMenu = (isAdmin: boolean) => ({
+    inline_keyboard: [
+      [{text: '⚡ ساخت کانفیگ فوری | VLESS & Trojan', callback_data: 'btn:create_config', style: 'success'}],
+      [{text: '🚀 دیپلوی پنل کلودفلر با توکن', callback_data: 'btn:cf_deploy_start', style: 'primary'}],
+      [{text: '🌍 لوکیشن‌های کلودفلر (Clean IP)', callback_data: 'btn:locations', style: 'primary'}],
+      ...(isAdmin
+        ? [
+            [
+              {text: '📊 وضعیت سرور | Status', callback_data: 'btn:status', style: 'primary'},
+              {text: '👥 کاربران | Users', callback_data: 'btn:users', style: 'primary'},
+            ],
+            [{text: '🛡️ ضد بلاک: تغییر UUID و آی‌پی', callback_data: 'btn:antiblock', style: 'danger'}],
+            [{text: '🔗 دریافت همه کانفیگ‌ها', callback_data: 'btn:all_configs', style: 'success'}],
+          ]
+        : []),
+    ],
+  });
+
+  const stripTelegramButtonStyles = (markup?: Record<string, unknown>): Record<string, unknown> | undefined => {
+    if (!markup || !Array.isArray(markup.inline_keyboard)) return markup;
+    return {
+      ...markup,
+      inline_keyboard: (markup.inline_keyboard as Array<Array<Record<string, unknown>>>).map((row) =>
+        row.map(({style: _ignored, ...rest}) => rest),
+      ),
+    };
+  };
+
   const sendTelegramRich = async (
     chatId: string,
     text: string,
@@ -1554,17 +1615,29 @@ async function startServer(): Promise<void> {
     const cleanId = chatId.trim();
     if (!runtimeTelegramBotToken || !cleanId) return false;
     try {
-      const tgRes = await fetch(`https://api.telegram.org/bot${runtimeTelegramBotToken}/sendMessage`, {
+      const payload = {
+        chat_id: cleanId,
+        text,
+        parse_mode: 'HTML',
+        ...(replyMarkup ? {reply_markup: replyMarkup} : {}),
+      };
+      let tgRes = await fetch(`https://api.telegram.org/bot${runtimeTelegramBotToken}/sendMessage`, {
         method: 'POST',
         headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({
-          chat_id: cleanId,
-          text,
-          parse_mode: 'HTML',
-          ...(replyMarkup ? {reply_markup: replyMarkup} : {}),
-        }),
+        body: JSON.stringify(payload),
         signal: AbortSignal.timeout(4500),
       });
+      if (!tgRes.ok && replyMarkup) {
+        tgRes = await fetch(`https://api.telegram.org/bot${runtimeTelegramBotToken}/sendMessage`, {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({
+            ...payload,
+            reply_markup: stripTelegramButtonStyles(replyMarkup),
+          }),
+          signal: AbortSignal.timeout(4500),
+        });
+      }
       return tgRes.ok;
     } catch {
       return false;
@@ -1598,6 +1671,413 @@ async function startServer(): Promise<void> {
     for (const id of ids) {
       void sendTelegramText(id, text).catch(() => {});
     }
+  };
+
+  interface TelegramUpdate {
+    update_id?: number;
+    message?: {chat?: {id?: number | string}; from?: {username?: string; first_name?: string}; text?: string};
+    callback_query?: {
+      id?: string;
+      from?: {username?: string; first_name?: string};
+      message?: {chat?: {id?: number | string}};
+      data?: string;
+    };
+  }
+
+  let webhookRegisteredRuntime = false;
+  let telegramPollingActive = false;
+  let telegramPollingGeneration = 0;
+
+  const registerTelegramBotCommands = async (token: string): Promise<void> => {
+    if (!token) return;
+    try {
+      await fetch(`https://api.telegram.org/bot${token}/setMyCommands`, {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+          commands: [
+            {command: 'start', description: 'منوی شیشه‌ای رنگی پمپ نت محمد'},
+            {command: 'deploy', description: 'دیپلوی پنل جدید روی لوکیشن‌های کلودفلر'},
+            {command: 'locations', description: 'تغییر لوکیشن واقعی و Clean IP پنل'},
+            {command: 'antiblock', description: 'تعویض فوری UUID و آی‌پی ضد بلاک'},
+            {command: 'new', description: 'ساخت کاربر و کانفیگ VLESS/Trojan'},
+            {command: 'config', description: 'دریافت لینک‌های اتصال'},
+            {command: 'sub', description: 'دریافت لینک اشتراک /sub'},
+            {command: 'status', description: 'وضعیت لحظه‌ای ترافیک و لبه'},
+            {command: 'users', description: 'لیست کاربران پنل'},
+            {command: 'toggle', description: 'فعال/غیرفعال کردن کاربر'},
+          ],
+        }),
+        signal: AbortSignal.timeout(4500),
+      });
+    } catch {
+      // Fail-safe: never crash panel if Telegram API unreachable
+    }
+  };
+
+  const processTelegramUpdate = async (update: TelegramUpdate): Promise<void> => {
+    const botCfg = db.settings.telegramBot;
+    if (!botCfg?.enabled || !runtimeTelegramBotToken) return;
+
+    const callback = update.callback_query;
+    if (callback?.id) {
+      await answerTelegramCallback(callback.id);
+    }
+
+    const chatId = String(update.message?.chat?.id || callback?.message?.chat?.id || '').trim();
+    const rawText = String(update.message?.text || '').trim();
+    const action = callback?.data ? callback.data : rawText;
+    if (!chatId || !action) return;
+
+    const allowedAdmins = (botCfg.adminChatId || '')
+      .split(/[\s,;]+/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const isAdmin = allowedAdmins.length === 0 || allowedAdmins.includes(chatId);
+    const allowPublic = Boolean(botCfg.allowPublicConfigCreation);
+
+    const sendConfigBundle = async (client: VpnClient, headerTitle: string) => {
+      const enabledNodes = db.nodes.filter((n) => n.enabled);
+      const uris = buildClientUris(client, enabledNodes, db.settings.serverHost).slice(0, 2);
+      const subUrl = `https://${db.settings.serverHost}/sub/${client.subToken}`;
+      const uriLines =
+        uris.length > 0
+          ? `\n\n⚡ <b>Ready Configs:</b>\n${uris.map((u) => `<code>${escapeHtml(u)}</code>`).join('\n\n')}`
+          : '';
+      await sendTelegramText(
+        chatId,
+        `${headerTitle}\n🔗 <b>Subscription Link:</b>\n<code>${escapeHtml(subUrl)}</code>${uriLines}`,
+      );
+    };
+
+    const buildLocationKeyboard = (prefix: string) => ({
+      inline_keyboard: [
+        ...Array.from({length: Math.ceil(CF_EDGE_LOCATIONS.length / 2)}, (_, r) =>
+          CF_EDGE_LOCATIONS.slice(r * 2, r * 2 + 2).map((loc) => ({
+            text: `${loc.flag} ${loc.cityFa}`,
+            callback_data: `${prefix}:${loc.code}`,
+            style: loc.tgStyle,
+          })),
+        ),
+        [{text: '🔙 بازگشت به منوی اصلی', callback_data: '/start', style: 'danger'}],
+      ],
+    });
+
+    const pending = tgPendingDeploy.get(chatId);
+    if (pending && pending.expiresAt > Date.now() && !callback && !rawText.startsWith('/')) {
+      const parts = rawText.split('|').map((s) => s.trim());
+      const cfApiToken = parts[0] || '';
+      const customWorker = parts[1] || '';
+      if (cfApiToken.length < 16) {
+        await sendTelegramRich(
+          chatId,
+          '⚠️ توکن کلودفلر معتبر نیست (حداقل ۱۶ کاراکتر). لطفاً توکن صحیح بفرستید یا انصراف بزنید.',
+          {inline_keyboard: [[{text: '❌ انصراف', callback_data: 'btn:cf_deploy_cancel', style: 'danger'}]]},
+        );
+        return;
+      }
+      tgPendingDeploy.delete(chatId);
+      const loc = findCloudflareLocation(pending.locationCode);
+      await sendTelegramText(
+        chatId,
+        `⏳ <b>در حال دیپلوی واقعی پمپ نت محمد روی کلودفلر...</b>\n📍 لوکیشن: <b>${loc.flag} ${escapeHtml(loc.cityFa)} (${loc.code})</b>\n🌐 ProxyIP: <code>${escapeHtml(loc.proxyIp)}</code>`,
+      );
+      try {
+        const deployed = await deployToCloudflareLive({
+          cfApiToken,
+          workerName: customWorker || `pompnet-${loc.code.toLowerCase()}-${crypto.randomBytes(2).toString('hex')}`,
+          locationCode: loc.code,
+          adminUser: 'ADMIN_tanel9990',
+          adminPass: 'ADMIN_tanel9990',
+          proxyIp: loc.proxyIp,
+          wsPath: db.settings.wsPath,
+          currentSettings: db.settings,
+          currentClients: db.clients,
+          currentNodes: db.nodes,
+        });
+        await sendTelegramRich(
+          chatId,
+          `🎉 <b>پنل اختصاصی پمپ نت محمد با موفقیت دیپلوی شد!</b>\n\n` +
+            `📍 لوکیشن: <b>${loc.flag} ${escapeHtml(loc.cityFa)}</b>\n` +
+            `🌐 آدرس پنل:\n<code>${escapeHtml(deployed.panelUrl)}</code>\n\n` +
+            `🔐 نام کاربری: <code>${escapeHtml(deployed.adminUsername)}</code>\n` +
+            `🔑 رمز عبور: <code>${escapeHtml(deployed.adminPassword)}</code>\n\n` +
+            `🔗 لینک اشتراک آماده:\n<code>${escapeHtml(deployed.subExampleUrl)}</code>`,
+          buildColorfulTelegramMenu(isAdmin),
+        );
+      } catch (err) {
+        await sendTelegramRich(
+          chatId,
+          `❌ <b>خطا در دیپلوی کلودفلر:</b>\n<code>${escapeHtml(err instanceof Error ? err.message : 'Deployment error')}</code>`,
+          buildColorfulTelegramMenu(isAdmin),
+        );
+      }
+      return;
+    }
+
+    const isPublicAllowedCommand =
+      action.startsWith('/start') ||
+      action.startsWith('/menu') ||
+      action.startsWith('/help') ||
+      action.startsWith('/new') ||
+      action.startsWith('/deploy') ||
+      action === 'btn:create_config' ||
+      action === 'btn:cf_deploy_start' ||
+      action === 'btn:cf_deploy_cancel' ||
+      action.startsWith('cf_loc:');
+
+    if (!isAdmin && (!allowPublic || !isPublicAllowedCommand)) {
+      await sendTelegramText(chatId, '⛔ Unauthorized chat ID. Only configured admins can run this command.');
+      return;
+    }
+
+    if (action.startsWith('/start') || action.startsWith('/menu') || action.startsWith('/help')) {
+      tgPendingDeploy.delete(chatId);
+      const cmdSummary = isAdmin
+        ? [
+            '✨ <b>کنسول هوشمند پمپ نت محمد (همیشه آنلاین)</b>',
+            '• /deploy — دیپلوی واقعی پنل روی لوکیشن‌های کلودفلر با توکن',
+            '• /locations — تغییر لوکیشن و Clean IP پنل فعلی',
+            '• /antiblock — تغییر فوری UUID، لینک اشتراک و Clean IP',
+            '• /new &lt;name&gt; &lt;gb&gt; &lt;days&gt; — ساخت کاربر و کانفیگ فوری',
+            '• /config &lt;name&gt; — دریافت لینک‌های VLESS / Trojan',
+            '• /sub &lt;name&gt; — لینک اشتراک همه‌کاره',
+            '• /toggle &lt;name&gt; — روشن/خاموش کردن کاربر',
+            '• /status — وضعیت لحظه‌ای لبه و ترافیک',
+          ].join('\n')
+        : 'از دکمه‌های شیشه‌ای رنگی زیر برای ساخت کانفیگ یا دیپلوی پنل کلودفلر اختصاصی استفاده کنید:';
+      await sendTelegramRich(
+        chatId,
+        `❤️ <b>${escapeHtml(db.settings.brandName)}</b>\n${cmdSummary}`,
+        buildColorfulTelegramMenu(isAdmin),
+      );
+    } else if (action === 'btn:cf_deploy_cancel') {
+      tgPendingDeploy.delete(chatId);
+      await sendTelegramRich(chatId, '❌ عملیات دیپلوی لغو شد.', buildColorfulTelegramMenu(isAdmin));
+    } else if (action === 'btn:cf_deploy_start' || action.startsWith('/deploy')) {
+      await sendTelegramRich(
+        chatId,
+        '🌍 <b>انتخاب لوکیشن واقعی کلودفلر برای دیپلوی</b>\nلطفاً لوکیشن مورد نظر خود را از دکمه‌های شیشه‌ای زیر انتخاب کنید:',
+        buildLocationKeyboard('cf_loc'),
+      );
+    } else if (action.startsWith('cf_loc:')) {
+      const code = action.slice('cf_loc:'.length).trim();
+      const loc = findCloudflareLocation(code);
+      tgPendingDeploy.set(chatId, {locationCode: loc.code, expiresAt: Date.now() + 10 * 60 * 1000});
+      await sendTelegramRich(
+        chatId,
+        `✅ لوکیشن <b>${loc.flag} ${escapeHtml(loc.cityFa)} (${loc.code})</b> انتخاب شد.\n` +
+          `📡 ${escapeHtml(loc.ispHintFa)}\n` +
+          `⚡ Clean IP: <code>${escapeHtml(loc.cleanIp)}</code>\n\n` +
+          `🔑 حالا <b>Cloudflare API Token</b> خود را ارسال کنید:\n` +
+          `<i>(اختیاری: برای نام دلخواه به شکل <code>TOKEN|my-panel</code> بفرستید)</i>`,
+        {inline_keyboard: [[{text: '❌ انصراف', callback_data: 'btn:cf_deploy_cancel', style: 'danger'}]]},
+      );
+    } else if (action === 'btn:locations' || action.startsWith('/locations')) {
+      await sendTelegramRich(
+        chatId,
+        `🌐 <b>لوکیشن فعلی پنل:</b> <code>${escapeHtml(db.settings.routing?.egressRegion || 'DE')}</code> · ProxyIP: <code>${escapeHtml(db.settings.proxyIp)}</code>\nلوکیشن جدید کلودفلر را انتخاب کنید:`,
+        buildLocationKeyboard('set_loc'),
+      );
+    } else if (action.startsWith('set_loc:')) {
+      const code = action.slice('set_loc:'.length).trim();
+      const loc = findCloudflareLocation(code);
+      db.settings.proxyIp = loc.proxyIp;
+      db.settings.routing = {...db.settings.routing, egressRegion: loc.countryCode};
+      db.nodes = db.nodes.map((n) => (n.tag !== 'Worker' ? {...n, address: loc.cleanIp} : n));
+      appendLog('node', `Telegram Bot switched Cloudflare Edge to ${loc.code} (${loc.cleanIp})`);
+      saveDatabase(db);
+      await sendTelegramRich(
+        chatId,
+        `✅ <b>لوکیشن پنل با موفقیت تغییر کرد!</b>\n📍 <b>${loc.flag} ${escapeHtml(loc.cityFa)} (${loc.code})</b>\n⚡ Clean IP: <code>${escapeHtml(loc.cleanIp)}</code>`,
+        buildColorfulTelegramMenu(isAdmin),
+      );
+    } else if (action === 'btn:status' || action.startsWith('/status')) {
+      const m = computeMetrics();
+      await sendTelegramRich(
+        chatId,
+        `📊 <b>${escapeHtml(db.settings.brandName)} Status</b>\n• Active Clients: <b>${m.activeClients}/${m.totalClients}</b>\n• Edge Nodes: <b>${m.enabledNodes}</b>\n• ProxyIP: <code>${escapeHtml(db.settings.proxyIp)}</code>\n• Traffic Used: <b>${formatBytes(m.totalTrafficBytes)}</b>\n• Kill Switch: <b>${db.settings.killSwitch ? 'ON 🔴' : 'OFF 🟢'}</b>`,
+        buildColorfulTelegramMenu(isAdmin),
+      );
+    } else if (action === 'btn:users' || action.startsWith('/users')) {
+      const list = db.clients
+        .slice(0, 12)
+        .map((c) => `• <code>${escapeHtml(c.name)}</code> — ${formatBytes(c.usedBytes)} (${isClientActive(c).reason})`)
+        .join('\n');
+      await sendTelegramText(chatId, `👥 <b>Clients:</b>\n${list || 'No clients yet'}`);
+    } else if (action === 'btn:all_configs') {
+      const first = db.clients[0];
+      if (!first) {
+        await sendTelegramText(chatId, '❌ هنوز کاربری وجود ندارد.');
+      } else {
+        await sendConfigBundle(first, `🔥 <b>${escapeHtml(first.name)} — All Edge Links</b>`);
+      }
+    } else if (action === 'btn:antiblock' || action.startsWith('/antiblock')) {
+      const query = action.startsWith('/antiblock') ? action.split(/\s+/).slice(1).join(' ').toLowerCase() : '';
+      const target = query ? db.clients.find((c) => c.name.toLowerCase().includes(query)) : db.clients[0];
+      const currentCode = db.settings.routing?.egressRegion || 'DE';
+      const curIdx = CF_EDGE_LOCATIONS.findIndex((l) => l.countryCode === currentCode || l.code === currentCode);
+      const nextLoc = CF_EDGE_LOCATIONS[(curIdx + 1) % CF_EDGE_LOCATIONS.length] || CF_EDGE_LOCATIONS[0];
+      db.settings.proxyIp = nextLoc.proxyIp;
+      db.settings.routing = {...db.settings.routing, egressRegion: nextLoc.countryCode};
+      db.nodes = db.nodes.map((n) => (n.tag !== 'Worker' ? {...n, address: nextLoc.cleanIp} : n));
+      if (target) {
+        target.uuid = crypto.randomUUID();
+        target.subToken = `pm_${crypto.randomBytes(9).toString('base64url')}`;
+        appendLog('node', `Telegram Anti-Block rotated UUID/Sub & Edge to ${nextLoc.code} (${nextLoc.cleanIp}) for "${target.name}"`);
+        saveDatabase(db);
+        await sendConfigBundle(
+          target,
+          `🛡️ <b>حالت ضد بلاک فعال شد!</b>\n` +
+            `• کاربر: <b>${escapeHtml(target.name)}</b>\n` +
+            `• UUID جدید: <code>${escapeHtml(target.uuid)}</code>\n` +
+            `• لوکیشن/آی‌پی جدید: <b>${nextLoc.flag} ${escapeHtml(nextLoc.cityFa)}</b> (<code>${escapeHtml(nextLoc.cleanIp)}</code>)`,
+        );
+      } else {
+        appendLog('node', `Telegram Anti-Block switched Edge to ${nextLoc.code} (${nextLoc.cleanIp})`);
+        saveDatabase(db);
+        await sendTelegramRich(
+          chatId,
+          `🛡️ <b>آی‌پی و لوکیشن ضد بلاک تغییر کرد!</b>\n📍 <b>${nextLoc.flag} ${escapeHtml(nextLoc.cityFa)}</b>\n⚡ Clean IP: <code>${escapeHtml(nextLoc.cleanIp)}</code>`,
+          buildColorfulTelegramMenu(isAdmin),
+        );
+      }
+    } else if (action === 'btn:create_config' || action.startsWith('/new')) {
+      const parts = action.startsWith('/new') ? action.split(/\s+/) : [];
+      const senderTag =
+        update.message?.from?.username ||
+        callback?.from?.username ||
+        `TG_${chatId.slice(-4)}`;
+      const defaultName = `TG_${senderTag}_${crypto.randomBytes(2).toString('hex')}`;
+      const name = (parts[1] || defaultName).replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 32);
+      const quotaGb = isAdmin
+        ? Math.max(0, Number(parts[2]) || 50)
+        : Math.max(1, Math.min(500, botCfg.trialQuotaGb ?? 10));
+      const days = isAdmin
+        ? Math.max(1, Number(parts[3]) || 30)
+        : Math.max(1, Math.min(365, botCfg.trialDays ?? 7));
+
+      const newClient: VpnClient = {
+        id: `cli_${crypto.randomBytes(5).toString('hex')}`,
+        name,
+        uuid: crypto.randomUUID(),
+        subToken: `pm_${crypto.randomBytes(9).toString('base64url')}`,
+        enabled: true,
+        quotaBytes: Math.round(quotaGb * 1024 ** 3),
+        usedBytes: 0,
+        uploadBytes: 0,
+        downloadBytes: 0,
+        expiresAt: new Date(Date.now() + days * 86400 * 1000).toISOString(),
+        maxConnections: isAdmin ? 3 : 2,
+        createdAt: new Date().toISOString(),
+        lastSeenAt: null,
+        note: isAdmin ? 'Created via Personal Telegram Bot' : `Bot Self-Service (${chatId})`,
+        protocol: 'both',
+      };
+      db.clients.unshift(newClient);
+      appendLog('client', `Telegram Bot created client "${name}"`);
+      saveDatabase(db);
+      await sendConfigBundle(
+        newClient,
+        `✅ Created <b>${escapeHtml(name)}</b> (${quotaGb} GB / ${days}d)`,
+      );
+    } else if (action.startsWith('/config')) {
+      const query = action.split(/\s+/).slice(1).join(' ').toLowerCase();
+      const found = query ? db.clients.find((c) => c.name.toLowerCase().includes(query)) : db.clients[0];
+      if (!found) {
+        await sendTelegramText(chatId, '❌ Client not found.');
+      } else {
+        await sendConfigBundle(found, `⚙️ <b>${escapeHtml(found.name)}</b>`);
+      }
+    } else if (action.startsWith('/sub')) {
+      const query = action.split(/\s+/).slice(1).join(' ').toLowerCase();
+      const found = query ? db.clients.find((c) => c.name.toLowerCase().includes(query)) : db.clients[0];
+      if (!found) {
+        await sendTelegramText(chatId, '❌ Client not found.');
+      } else {
+        await sendTelegramText(
+          chatId,
+          `🔗 <b>${escapeHtml(found.name)}</b>\n<code>https://${escapeHtml(db.settings.serverHost)}/sub/${escapeHtml(found.subToken)}</code>`,
+        );
+      }
+    } else if (action.startsWith('/toggle')) {
+      const query = action.split(/\s+/).slice(1).join(' ').toLowerCase();
+      const found = query ? db.clients.find((c) => c.name.toLowerCase().includes(query)) : undefined;
+      if (!found) {
+        await sendTelegramText(chatId, '❌ Specify client name: /toggle &lt;name&gt;');
+      } else {
+        found.enabled = !found.enabled;
+        appendLog('client', `Telegram Bot toggled "${found.name}" (${found.enabled ? 'ON' : 'OFF'})`);
+        saveDatabase(db);
+        await sendTelegramText(
+          chatId,
+          `🔁 Client <b>${escapeHtml(found.name)}</b> is now <b>${found.enabled ? 'ENABLED ✅' : 'DISABLED ⛔'}</b>`,
+        );
+      }
+    }
+  };
+
+  const stopTelegramPolling = () => {
+    telegramPollingGeneration++;
+    telegramPollingActive = false;
+  };
+
+  const startTelegramPolling = () => {
+    const gen = ++telegramPollingGeneration;
+    if (!db.settings.telegramBot?.enabled || !runtimeTelegramBotToken || webhookRegisteredRuntime) {
+      telegramPollingActive = false;
+      return;
+    }
+    telegramPollingActive = true;
+    void (async () => {
+      try {
+        await fetch(`https://api.telegram.org/bot${runtimeTelegramBotToken}/deleteWebhook`, {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({drop_pending_updates: false}),
+          signal: AbortSignal.timeout(4500),
+        });
+      } catch {
+        // Ignore transient network errors
+      }
+      let offset = 0;
+      while (
+        gen === telegramPollingGeneration &&
+        db.settings.telegramBot?.enabled &&
+        runtimeTelegramBotToken &&
+        !webhookRegisteredRuntime
+      ) {
+        try {
+          const pollRes = await fetch(`https://api.telegram.org/bot${runtimeTelegramBotToken}/getUpdates`, {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({offset, timeout: 10, allowed_updates: ['message', 'callback_query']}),
+            signal: AbortSignal.timeout(15000),
+          });
+          if (!pollRes.ok) {
+            await new Promise((r) => setTimeout(r, 3000));
+            continue;
+          }
+          const payload = (await pollRes.json().catch(() => ({}))) as {
+            ok?: boolean;
+            result?: TelegramUpdate[];
+          };
+          if (payload.ok && Array.isArray(payload.result)) {
+            for (const upd of payload.result) {
+              if (typeof upd.update_id === 'number' && upd.update_id >= offset) {
+                offset = upd.update_id + 1;
+              }
+              await processTelegramUpdate(upd).catch(() => {});
+            }
+          }
+        } catch {
+          await new Promise((r) => setTimeout(r, 2000));
+        }
+      }
+      if (gen === telegramPollingGeneration) {
+        telegramPollingActive = false;
+      }
+    })();
   };
 
   app.get('/api/auth/status', (_req: Request, res: Response) => {
@@ -1878,6 +2358,8 @@ async function startServer(): Promise<void> {
       extendDays?: number;
       resetTraffic?: boolean;
       regenerateToken?: boolean;
+      regenerateUuid?: boolean;
+      uuid?: string;
     };
 
     if (typeof body.name === 'string' && body.name.trim()) {
@@ -1906,6 +2388,14 @@ async function startServer(): Promise<void> {
     }
     if (body.regenerateToken) {
       current.subToken = `pm_${crypto.randomBytes(9).toString('base64url')}`;
+    }
+    if (body.regenerateUuid) {
+      current.uuid = crypto.randomUUID();
+    } else if (
+      typeof body.uuid === 'string' &&
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(body.uuid.trim())
+    ) {
+      current.uuid = body.uuid.trim().toLowerCase();
     }
 
     db.clients[idx] = current;
@@ -1937,7 +2427,16 @@ async function startServer(): Promise<void> {
     }
 
     const allowedTransports: NodeTransport[] = ['ws', 'grpc', 'xhttp'];
-    const allowedTags: NodeTag[] = ['Cloudflare', 'Worker', 'Direct'];
+    const allowedTags: NodeTag[] = [
+      'Cloudflare',
+      'Worker',
+      'Direct',
+      'MCI',
+      'Irancell',
+      'Rightel',
+      'Wi-Fi',
+      'Trojan',
+    ];
     const allowedFps: TlsFingerprint[] = ['chrome', 'firefox', 'safari', 'ios', 'randomized'];
     const allowedProtos: ProxyProtocol[] = ['vless', 'trojan'];
 
@@ -2012,6 +2511,24 @@ async function startServer(): Promise<void> {
     appendLog('node', `Generated ${created.length} Cloudflare ${proto.toUpperCase()} nodes`);
     saveDatabase(db);
     res.status(201).json({nodes: created, logs: db.logs, metrics: computeMetrics()});
+  });
+
+  app.post('/api/nodes/apply-clean-ip', requireAuth, (req: Request, res: Response) => {
+    const body = req.body as {cleanIp?: unknown};
+    const cleanIp = typeof body.cleanIp === 'string' ? body.cleanIp.trim() : '';
+    if (!cleanIp || cleanIp.length > 128) {
+      res.status(400).json({error: 'Valid Clean IP or domain is required'});
+      return;
+    }
+    let updatedCount = 0;
+    db.nodes = db.nodes.map((node) => {
+      if (node.tag === 'Worker') return node;
+      updatedCount += 1;
+      return {...node, address: cleanIp};
+    });
+    appendLog('node', `Applied Clean IP "${cleanIp}" across ${updatedCount} edge nodes`);
+    saveDatabase(db);
+    res.json({nodes: db.nodes, updatedCount, logs: db.logs, metrics: computeMetrics()});
   });
 
   app.patch('/api/nodes/:id', requireAuth, (req: Request, res: Response) => {
@@ -2216,11 +2733,43 @@ async function startServer(): Promise<void> {
     });
   });
 
+  app.post('/api/panel/import', requireAuth, (req: Request, res: Response) => {
+    const body = req.body as {
+      clients?: VpnClient[];
+      nodes?: ProxyNode[];
+      settings?: Partial<PanelSettings>;
+    };
+    if (Array.isArray(body.clients)) {
+      db.clients = body.clients.slice(0, 500);
+    }
+    if (Array.isArray(body.nodes)) {
+      db.nodes = body.nodes.slice(0, 100);
+    }
+    if (body.settings && typeof body.settings === 'object') {
+      db.settings = {
+        ...db.settings,
+        ...body.settings,
+        telegramBot: db.settings.telegramBot,
+      };
+    }
+    appendLog('system', 'Restored panel configuration from JSON backup');
+    saveDatabase(db);
+    res.json({
+      ok: true,
+      settings: db.settings,
+      clients: db.clients,
+      nodes: db.nodes,
+      logs: db.logs,
+      metrics: computeMetrics(),
+    });
+  });
+
   app.post('/api/deploy/cloudflare', requireAuth, async (req: Request, res: Response) => {
     const body = req.body as {
       cfApiToken?: unknown;
       cfAccountId?: unknown;
       workerName?: unknown;
+      locationCode?: unknown;
       adminUser?: unknown;
       adminPass?: unknown;
       proxyIp?: unknown;
@@ -2228,21 +2777,39 @@ async function startServer(): Promise<void> {
       telegramBotToken?: unknown;
       telegramAdminId?: unknown;
     };
-    const cfApiToken = typeof body.cfApiToken === 'string' ? body.cfApiToken : '';
-    const cfAccountId = typeof body.cfAccountId === 'string' ? body.cfAccountId : '';
-    const workerName = typeof body.workerName === 'string' ? body.workerName : 'pomp-net-mohammad';
-    const adminUser = typeof body.adminUser === 'string' ? body.adminUser : '';
-    const adminPass = typeof body.adminPass === 'string' ? body.adminPass : '';
-    const proxyIp = typeof body.proxyIp === 'string' ? body.proxyIp : db.settings.proxyIp;
-    const wsPath = typeof body.wsPath === 'string' ? body.wsPath : db.settings.wsPath;
-    const telegramBotToken = typeof body.telegramBotToken === 'string' ? body.telegramBotToken.trim() : '';
-    const telegramAdminId = typeof body.telegramAdminId === 'string' ? body.telegramAdminId.trim() : '';
+    const cfApiToken = typeof body.cfApiToken === 'string' ? body.cfApiToken.trim() : '';
+    const cfAccountId = typeof body.cfAccountId === 'string' ? body.cfAccountId.trim() : '';
+    const locationCode = typeof body.locationCode === 'string' && body.locationCode.trim() ? body.locationCode.trim() : undefined;
+    const loc = findCloudflareLocation(locationCode);
+    const workerName =
+      typeof body.workerName === 'string' && body.workerName.trim()
+        ? body.workerName.trim()
+        : `pompnet-${loc.code.toLowerCase()}`;
+    const adminUser =
+      typeof body.adminUser === 'string' && body.adminUser.trim()
+        ? body.adminUser.trim()
+        : 'ADMIN_tanel9990';
+    const adminPass =
+      typeof body.adminPass === 'string' && body.adminPass.trim()
+        ? body.adminPass
+        : 'ADMIN_tanel9990';
+    const proxyIp = typeof body.proxyIp === 'string' && body.proxyIp.trim() ? body.proxyIp.trim() : loc.proxyIp;
+    const wsPath = typeof body.wsPath === 'string' && body.wsPath.trim() ? body.wsPath.trim() : db.settings.wsPath;
+    const telegramBotToken =
+      typeof body.telegramBotToken === 'string' && body.telegramBotToken.trim()
+        ? body.telegramBotToken.trim()
+        : runtimeTelegramBotToken || '';
+    const telegramAdminId =
+      typeof body.telegramAdminId === 'string' && body.telegramAdminId.trim()
+        ? body.telegramAdminId.trim()
+        : db.settings.telegramBot?.adminChatId || '';
 
     try {
       const result = await deployToCloudflareLive({
         cfApiToken,
         cfAccountId,
         workerName,
+        locationCode,
         adminUser,
         adminPass,
         proxyIp,
@@ -2367,6 +2934,7 @@ async function startServer(): Promise<void> {
     const newToken = typeof body.botToken === 'string' ? body.botToken.trim() : '';
     if (newToken && !newToken.includes('...')) {
       runtimeTelegramBotToken = newToken;
+      persistTelegramToken(newToken);
     }
 
     const currentBot = db.settings.telegramBot!;
@@ -2404,24 +2972,107 @@ async function startServer(): Promise<void> {
         ? body.webhookBaseUrl.replace(/\/+$/, '')
         : '';
 
-    if (db.settings.telegramBot.enabled && runtimeTelegramBotToken && baseUrl) {
-      const hookUrl = `${baseUrl}/api/telegram/webhook/${webhookSecret}`;
-      try {
-        const hookRes = await fetch(`https://api.telegram.org/bot${runtimeTelegramBotToken}/setWebhook`, {
-          method: 'POST',
-          headers: {'Content-Type': 'application/json'},
-          body: JSON.stringify({url: hookUrl}),
-          signal: AbortSignal.timeout(4500),
-        });
-        webhookRegistered = hookRes.ok;
-      } catch {
-        webhookRegistered = false;
+    const isPublicHttps =
+      baseUrl.startsWith('https://') &&
+      !baseUrl.includes('localhost') &&
+      !baseUrl.includes('127.0.0.1') &&
+      !baseUrl.includes('ais-dev-') &&
+      !baseUrl.includes('ais-pre-');
+
+    if (db.settings.telegramBot.enabled && runtimeTelegramBotToken) {
+      void registerTelegramBotCommands(runtimeTelegramBotToken);
+      if (isPublicHttps) {
+        const hookUrl = `${baseUrl}/api/telegram/webhook/${webhookSecret}`;
+        try {
+          const hookRes = await fetch(`https://api.telegram.org/bot${runtimeTelegramBotToken}/setWebhook`, {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({url: hookUrl}),
+            signal: AbortSignal.timeout(4500),
+          });
+          webhookRegistered = hookRes.ok;
+        } catch {
+          webhookRegistered = false;
+        }
       }
+    }
+
+    webhookRegisteredRuntime = webhookRegistered;
+    if (db.settings.telegramBot.enabled && runtimeTelegramBotToken && !webhookRegistered) {
+      startTelegramPolling();
+    } else {
+      stopTelegramPolling();
     }
 
     appendLog('system', 'Updated personal Telegram Bot configuration');
     saveDatabase(db);
-    res.json({settings: db.settings, webhookRegistered, logs: db.logs});
+    res.json({
+      settings: db.settings,
+      webhookRegistered,
+      pollingActive: telegramPollingActive,
+      logs: db.logs,
+    });
+  });
+
+  app.get('/api/telegram/status', requireAuth, async (_req: Request, res: Response) => {
+    const botCfg = db.settings.telegramBot;
+    const configured = Boolean(runtimeTelegramBotToken);
+    const enabled = Boolean(botCfg?.enabled);
+    if (!configured) {
+      res.json({
+        configured: false,
+        enabled,
+        pollingActive: false,
+        webhookRegistered: false,
+        botUsername: '',
+        firstName: '',
+        webhookUrl: '',
+        pendingUpdateCount: 0,
+      });
+      return;
+    }
+    try {
+      const [meRes, hookRes] = await Promise.all([
+        fetch(`https://api.telegram.org/bot${runtimeTelegramBotToken}/getMe`, {
+          signal: AbortSignal.timeout(4500),
+        }),
+        fetch(`https://api.telegram.org/bot${runtimeTelegramBotToken}/getWebhookInfo`, {
+          signal: AbortSignal.timeout(4500),
+        }),
+      ]);
+      const meJson = (await meRes.json().catch(() => ({}))) as {
+        ok?: boolean;
+        result?: {username?: string; first_name?: string};
+      };
+      const hookJson = (await hookRes.json().catch(() => ({}))) as {
+        ok?: boolean;
+        result?: {url?: string; pending_update_count?: number; last_error_message?: string};
+      };
+      const webhookUrl = hookJson.result?.url || '';
+      res.json({
+        configured: true,
+        enabled,
+        pollingActive: telegramPollingActive,
+        webhookRegistered: Boolean(webhookUrl),
+        botUsername: meJson.result?.username || '',
+        firstName: meJson.result?.first_name || '',
+        webhookUrl,
+        pendingUpdateCount: hookJson.result?.pending_update_count || 0,
+        error: !meRes.ok ? 'Telegram token rejected by Bot API' : hookJson.result?.last_error_message || '',
+      });
+    } catch {
+      res.json({
+        configured: true,
+        enabled,
+        pollingActive: telegramPollingActive,
+        webhookRegistered: webhookRegisteredRuntime,
+        botUsername: '',
+        firstName: '',
+        webhookUrl: '',
+        pendingUpdateCount: 0,
+        error: 'Unable to reach Telegram API right now (panel remains always-on)',
+      });
+    }
   });
 
   app.post('/api/telegram/test', requireAuth, async (_req: Request, res: Response) => {
@@ -2445,6 +3096,46 @@ async function startServer(): Promise<void> {
     res.json({sent: true});
   });
 
+  app.post('/api/telegram/send-menu', requireAuth, async (_req: Request, res: Response) => {
+    const rawIds = db.settings.telegramBot?.adminChatId || '';
+    const firstChatId = rawIds
+      .split(/[\s,;]+/)
+      .map((s) => s.trim())
+      .filter(Boolean)[0];
+    if (!runtimeTelegramBotToken || !firstChatId) {
+      res.status(400).json({error: 'Configure Bot Token and Admin Chat ID first'});
+      return;
+    }
+    const ok = await sendTelegramRich(
+      firstChatId,
+      `🎨 <b>منوی شیشه‌ای رنگی ${escapeHtml(db.settings.brandName)}</b>\nدکمه‌های زیر همیشه آنلاین هستند و روی کلودفلر بدون قطعی کار می‌کنند:`,
+      buildColorfulTelegramMenu(true),
+    );
+    if (!ok) {
+      res.status(400).json({error: 'Telegram rejected menu or timed out. Panel remains online.'});
+      return;
+    }
+    res.json({sent: true});
+  });
+
+  app.post('/api/cloudflare/apply-location', requireAuth, (req: Request, res: Response) => {
+    const body = req.body as {locationCode?: unknown};
+    const loc = findCloudflareLocation(typeof body.locationCode === 'string' ? body.locationCode : '');
+    db.settings.proxyIp = loc.proxyIp;
+    db.settings.routing = {...db.settings.routing, egressRegion: loc.countryCode};
+    db.nodes = db.nodes.map((n) => (n.tag !== 'Worker' ? {...n, address: loc.cleanIp} : n));
+    appendLog('node', `Switched Cloudflare Edge location to ${loc.flag} ${loc.code} (${loc.cleanIp})`);
+    saveDatabase(db);
+    res.json({
+      ok: true,
+      location: loc,
+      settings: db.settings,
+      nodes: db.nodes,
+      logs: db.logs,
+      metrics: computeMetrics(),
+    });
+  });
+
   app.post('/api/telegram/webhook/:secret', async (req: Request, res: Response) => {
     try {
       const expectedSecret = db.settings.telegramBot?.webhookSecret || '';
@@ -2452,186 +3143,7 @@ async function startServer(): Promise<void> {
         res.status(403).json({error: 'Forbidden'});
         return;
       }
-
-      const botCfg = db.settings.telegramBot;
-      if (!botCfg?.enabled || !runtimeTelegramBotToken) {
-        res.json({ok: true});
-        return;
-      }
-
-      const update = req.body as {
-        message?: {chat?: {id?: number | string}; from?: {username?: string; first_name?: string}; text?: string};
-        callback_query?: {
-          id?: string;
-          from?: {username?: string; first_name?: string};
-          message?: {chat?: {id?: number | string}};
-          data?: string;
-        };
-      };
-
-      const callback = update.callback_query;
-      if (callback?.id) {
-        await answerTelegramCallback(callback.id);
-      }
-
-      const chatId = String(update.message?.chat?.id || callback?.message?.chat?.id || '').trim();
-      const rawText = String(update.message?.text || '').trim();
-      const action = callback?.data ? callback.data : rawText;
-
-      if (!chatId || !action) {
-        res.json({ok: true});
-        return;
-      }
-
-      const allowedAdmins = (botCfg.adminChatId || '')
-        .split(/[\s,;]+/)
-        .map((s) => s.trim())
-        .filter(Boolean);
-      const isAdmin = allowedAdmins.length === 0 || allowedAdmins.includes(chatId);
-      const allowPublic = Boolean(botCfg.allowPublicConfigCreation);
-
-      const sendConfigBundle = async (client: VpnClient, headerTitle: string) => {
-        const enabledNodes = db.nodes.filter((n) => n.enabled);
-        const uris = buildClientUris(client, enabledNodes, db.settings.serverHost).slice(0, 2);
-        const subUrl = `https://${db.settings.serverHost}/sub/${client.subToken}`;
-        const uriLines =
-          uris.length > 0
-            ? `\n\n⚡ <b>Ready Configs:</b>\n${uris.map((u) => `<code>${escapeHtml(u)}</code>`).join('\n\n')}`
-            : '';
-        await sendTelegramText(
-          chatId,
-          `${headerTitle}\n🔗 <b>Subscription Link:</b>\n<code>${escapeHtml(subUrl)}</code>${uriLines}`,
-        );
-      };
-
-      const buildStartKeyboard = () => ({
-        inline_keyboard: [
-          [{text: '⚡ ساخت کانفیگ فوری | Create Config', callback_data: 'btn:create_config'}],
-          ...(isAdmin
-            ? [
-                [
-                  {text: '📊 وضعیت سرور | Status', callback_data: 'btn:status'},
-                  {text: '👥 کاربران | Users', callback_data: 'btn:users'},
-                ],
-              ]
-            : []),
-        ],
-      });
-
-      const isPublicAllowedCommand =
-        action.startsWith('/start') ||
-        action.startsWith('/menu') ||
-        action.startsWith('/help') ||
-        action.startsWith('/new') ||
-        action === 'btn:create_config';
-
-      if (!isAdmin && (!allowPublic || !isPublicAllowedCommand)) {
-        await sendTelegramText(chatId, '⛔ Unauthorized chat ID. Only configured admins can run this command.');
-        res.json({ok: true});
-        return;
-      }
-
-      if (action.startsWith('/start') || action.startsWith('/menu') || action.startsWith('/help')) {
-        const cmdSummary = isAdmin
-          ? [
-              '• /new &lt;name&gt; &lt;gb&gt; &lt;days&gt; — Create client + configs',
-              '• /config &lt;name&gt; — Send VLESS/Trojan configs',
-              '• /sub &lt;name&gt; — Get subscription link',
-              '• /toggle &lt;name&gt; — Enable/disable client',
-              '• /status — Live server stats',
-              '• /users — Recent clients list',
-            ].join('\n')
-          : 'Tap the button below or send /new to generate your personal config.';
-        await sendTelegramRich(
-          chatId,
-          `❤️ <b>${escapeHtml(db.settings.brandName)}</b>\n${cmdSummary}`,
-          buildStartKeyboard(),
-        );
-      } else if (action === 'btn:status' || action.startsWith('/status')) {
-        const m = computeMetrics();
-        await sendTelegramText(
-          chatId,
-          `📊 <b>${escapeHtml(db.settings.brandName)} Status</b>\n• Active Clients: <b>${m.activeClients}/${m.totalClients}</b>\n• Edge Nodes: <b>${m.enabledNodes}</b>\n• Traffic Used: <b>${formatBytes(m.totalTrafficBytes)}</b>\n• Kill Switch: <b>${db.settings.killSwitch ? 'ON 🔴' : 'OFF 🟢'}</b>`,
-        );
-      } else if (action === 'btn:users' || action.startsWith('/users')) {
-        const list = db.clients
-          .slice(0, 12)
-          .map((c) => `• <code>${escapeHtml(c.name)}</code> — ${formatBytes(c.usedBytes)} (${isClientActive(c).reason})`)
-          .join('\n');
-        await sendTelegramText(chatId, `👥 <b>Clients:</b>\n${list || 'No clients yet'}`);
-      } else if (action === 'btn:create_config' || action.startsWith('/new')) {
-        const parts = action.startsWith('/new') ? action.split(/\s+/) : [];
-        const senderTag =
-          update.message?.from?.username ||
-          callback?.from?.username ||
-          `TG_${chatId.slice(-4)}`;
-        const defaultName = `TG_${senderTag}_${crypto.randomBytes(2).toString('hex')}`;
-        const name = (parts[1] || defaultName).replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 32);
-        const quotaGb = isAdmin
-          ? Math.max(0, Number(parts[2]) || 50)
-          : Math.max(1, Math.min(500, botCfg.trialQuotaGb ?? 10));
-        const days = isAdmin
-          ? Math.max(1, Number(parts[3]) || 30)
-          : Math.max(1, Math.min(365, botCfg.trialDays ?? 7));
-
-        const newClient: VpnClient = {
-          id: `cli_${crypto.randomBytes(5).toString('hex')}`,
-          name,
-          uuid: crypto.randomUUID(),
-          subToken: `pm_${crypto.randomBytes(9).toString('base64url')}`,
-          enabled: true,
-          quotaBytes: Math.round(quotaGb * 1024 ** 3),
-          usedBytes: 0,
-          uploadBytes: 0,
-          downloadBytes: 0,
-          expiresAt: new Date(Date.now() + days * 86400 * 1000).toISOString(),
-          maxConnections: isAdmin ? 3 : 2,
-          createdAt: new Date().toISOString(),
-          lastSeenAt: null,
-          note: isAdmin ? 'Created via Personal Telegram Bot' : `Bot Self-Service (${chatId})`,
-          protocol: 'both',
-        };
-        db.clients.unshift(newClient);
-        appendLog('client', `Telegram Bot created client "${name}"`);
-        saveDatabase(db);
-        await sendConfigBundle(
-          newClient,
-          `✅ Created <b>${escapeHtml(name)}</b> (${quotaGb} GB / ${days}d)`,
-        );
-      } else if (action.startsWith('/config')) {
-        const query = action.split(/\s+/).slice(1).join(' ').toLowerCase();
-        const found = query ? db.clients.find((c) => c.name.toLowerCase().includes(query)) : db.clients[0];
-        if (!found) {
-          await sendTelegramText(chatId, '❌ Client not found.');
-        } else {
-          await sendConfigBundle(found, `⚙️ <b>${escapeHtml(found.name)}</b>`);
-        }
-      } else if (action.startsWith('/sub')) {
-        const query = action.split(/\s+/).slice(1).join(' ').toLowerCase();
-        const found = query ? db.clients.find((c) => c.name.toLowerCase().includes(query)) : db.clients[0];
-        if (!found) {
-          await sendTelegramText(chatId, '❌ Client not found.');
-        } else {
-          await sendTelegramText(
-            chatId,
-            `🔗 <b>${escapeHtml(found.name)}</b>\n<code>https://${escapeHtml(db.settings.serverHost)}/sub/${escapeHtml(found.subToken)}</code>`,
-          );
-        }
-      } else if (action.startsWith('/toggle')) {
-        const query = action.split(/\s+/).slice(1).join(' ').toLowerCase();
-        const found = query ? db.clients.find((c) => c.name.toLowerCase().includes(query)) : undefined;
-        if (!found) {
-          await sendTelegramText(chatId, '❌ Specify client name: /toggle &lt;name&gt;');
-        } else {
-          found.enabled = !found.enabled;
-          appendLog('client', `Telegram Bot toggled "${found.name}" (${found.enabled ? 'ON' : 'OFF'})`);
-          saveDatabase(db);
-          await sendTelegramText(
-            chatId,
-            `🔁 Client <b>${escapeHtml(found.name)}</b> is now <b>${found.enabled ? 'ENABLED ✅' : 'DISABLED ⛔'}</b>`,
-          );
-        }
-      }
+      await processTelegramUpdate(req.body as TelegramUpdate);
       res.json({ok: true});
     } catch {
       res.json({ok: true});
@@ -2742,7 +3254,13 @@ async function startServer(): Promise<void> {
     const parsedPath = rawUrl.split('?')[0];
     const wsPath = db.settings.wsPath || '/pompnet-ws';
 
-    if (parsedPath === wsPath || parsedPath.startsWith(`${wsPath}/`) || rawUrl.startsWith(wsPath)) {
+    if (
+      parsedPath === wsPath ||
+      parsedPath.startsWith(`${wsPath}/`) ||
+      rawUrl.startsWith(wsPath) ||
+      parsedPath === '/pompnet-ws' ||
+      parsedPath === '/ws'
+    ) {
       if (!db.settings.xrayRunning || db.settings.killSwitch) {
         socket.write('HTTP/1.1 503 Service Unavailable\r\n\r\n');
         socket.destroy();
@@ -2757,8 +3275,8 @@ async function startServer(): Promise<void> {
   wss.on('connection', (ws: any) => {
     let targetSocket: net.Socket | null = null;
     let authenticatedClient: VpnClient | null = null;
-    let sentVlessHeader = false;
-    let isVless = false;
+    let isUdpDnsSession = false;
+    let udpVlessHeaderSent = false;
     let vlessResponseHeader: Buffer = Buffer.from([0, 0]);
     let bytesReceived = 0;
     let bytesSent = 0;
@@ -2782,9 +3300,46 @@ async function startServer(): Promise<void> {
       }
     };
 
+    const handleUdpDns = async (rawBuf: Buffer) => {
+      let offset = 0;
+      while (offset + 2 <= rawBuf.length) {
+        const dnsLen = rawBuf.readUInt16BE(offset);
+        offset += 2;
+        if (dnsLen === 0 || offset + dnsLen > rawBuf.length) break;
+        const dnsQuery = rawBuf.subarray(offset, offset + dnsLen);
+        offset += dnsLen;
+        try {
+          const dohRes = await fetch('https://1.1.1.1/dns-query', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/dns-message', Accept: 'application/dns-message'},
+            body: dnsQuery as unknown as BodyInit,
+          });
+          if (dohRes.ok && ws.readyState === 1) {
+            const ans = Buffer.from(await dohRes.arrayBuffer());
+            bytesSent += ans.length;
+            const lenPrefix = Buffer.allocUnsafe(2);
+            lenPrefix.writeUInt16BE(ans.length, 0);
+            if (!udpVlessHeaderSent) {
+              udpVlessHeaderSent = true;
+              ws.send(Buffer.concat([vlessResponseHeader, lenPrefix, ans]));
+            } else {
+              ws.send(Buffer.concat([lenPrefix, ans]));
+            }
+          }
+        } catch {
+          // ignore DoH error
+        }
+      }
+    };
+
     ws.on('message', (data: unknown) => {
       const chunk = Buffer.isBuffer(data) ? data : Buffer.from(data as ArrayBuffer);
       bytesReceived += chunk.length;
+
+      if (isUdpDnsSession) {
+        void handleUdpDns(chunk);
+        return;
+      }
 
       if (!targetSocket) {
         const parsed = parseTunnelHandshakeNode(chunk, db);
@@ -2798,14 +3353,27 @@ async function startServer(): Promise<void> {
         }
 
         authenticatedClient = parsed.client;
-        isVless = parsed.protocol === 'vless';
+        const isVless = parsed.protocol === 'vless';
         vlessResponseHeader = Buffer.from([parsed.vlessVersion || 0, 0]);
-        sentVlessHeader = !isVless;
-
         const firstPayload = chunk.subarray(parsed.rawDataIndex || 0);
+
+        if (parsed.isUdp && parsed.portRemote === 53) {
+          isUdpDnsSession = true;
+          udpVlessHeaderSent = !isVless;
+          if (firstPayload.length > 0) {
+            void handleUdpDns(firstPayload);
+          } else if (isVless && !udpVlessHeaderSent) {
+            udpVlessHeaderSent = true;
+            ws.send(vlessResponseHeader);
+          }
+          return;
+        }
 
         try {
           const clientSock = net.connect(parsed.portRemote, parsed.addressRemote, () => {
+            if (isVless && ws.readyState === 1) {
+              ws.send(vlessResponseHeader);
+            }
             if (firstPayload.length > 0) {
               clientSock.write(firstPayload);
             }
@@ -2813,14 +3381,8 @@ async function startServer(): Promise<void> {
 
           clientSock.on('data', (remoteData: Buffer) => {
             bytesSent += remoteData.length;
-            if (ws.readyState === 1) { // OPEN
-              if (!sentVlessHeader) {
-                const combined = Buffer.concat([vlessResponseHeader, remoteData]);
-                ws.send(combined);
-                sentVlessHeader = true;
-              } else {
-                ws.send(remoteData);
-              }
+            if (ws.readyState === 1) {
+              ws.send(remoteData);
             }
           });
 
@@ -2867,20 +3429,35 @@ async function startServer(): Promise<void> {
 
     const botCfg = db.settings.telegramBot;
     const appUrl = (process.env.APP_URL || '').trim().replace(/\/+$/, '');
-    if (
-      botCfg?.enabled &&
-      runtimeTelegramBotToken &&
-      botCfg.webhookSecret &&
-      appUrl.startsWith('https://') &&
-      !appUrl.includes('MY_APP_URL')
-    ) {
-      const hookUrl = `${appUrl}/api/telegram/webhook/${botCfg.webhookSecret}`;
-      void fetch(`https://api.telegram.org/bot${runtimeTelegramBotToken}/setWebhook`, {
-        method: 'POST',
-        headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({url: hookUrl}),
-        signal: AbortSignal.timeout(4500),
-      }).catch(() => {});
+    if (botCfg?.enabled && runtimeTelegramBotToken) {
+      void registerTelegramBotCommands(runtimeTelegramBotToken);
+      const hasPublicUrl =
+        Boolean(botCfg.webhookSecret) &&
+        appUrl.startsWith('https://') &&
+        !appUrl.includes('MY_APP_URL') &&
+        !appUrl.includes('localhost') &&
+        !appUrl.includes('127.0.0.1') &&
+        !appUrl.includes('ais-dev-') &&
+        !appUrl.includes('ais-pre-');
+      if (hasPublicUrl) {
+        const hookUrl = `${appUrl}/api/telegram/webhook/${botCfg.webhookSecret}`;
+        void fetch(`https://api.telegram.org/bot${runtimeTelegramBotToken}/setWebhook`, {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({url: hookUrl}),
+          signal: AbortSignal.timeout(4500),
+        })
+          .then((r) => {
+            webhookRegisteredRuntime = r.ok;
+            if (!r.ok) startTelegramPolling();
+          })
+          .catch(() => {
+            webhookRegisteredRuntime = false;
+            startTelegramPolling();
+          });
+      } else {
+        startTelegramPolling();
+      }
     }
   });
 }

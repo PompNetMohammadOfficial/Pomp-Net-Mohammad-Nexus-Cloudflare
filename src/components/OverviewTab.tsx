@@ -20,8 +20,17 @@ import {
 } from 'lucide-react';
 import {motion} from 'motion/react';
 import type {Translations} from '../i18n/translations.ts';
-import type {ActivityLogEntry, PanelSettings, SystemMetrics, VpnClient} from '../types/panel.ts';
-import {formatBytes, formatUptime, getClientStatus} from '../utils/format.ts';
+import type {
+  ActivityLogEntry,
+  PanelSettings,
+  SystemMetrics,
+  VpnClient,
+} from '../types/panel.ts';
+import {
+  formatBytes,
+  formatUptime,
+  getClientStatus,
+} from '../utils/format.ts';
 
 interface OverviewTabProps {
   settings: PanelSettings;
@@ -395,7 +404,7 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
         </motion.div>
       </div>
 
-      {/* Main Split: Interactive SVG Telemetry Chart + Core & Official Hub */}
+      {/* Main Split: Interactive SVG Telemetry Chart + Engine & Official Hub */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
         <div className="lg:col-span-7 neon-panel-surface rounded-xl p-4 flex flex-col justify-between">
           <div className="flex flex-wrap items-start justify-between gap-3 mb-3">
@@ -560,7 +569,7 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
           </div>
         </div>
 
-        {/* Engine & Official Links Card */}
+        {/* Engine & Quick Menu Shortcuts */}
         <div className="lg:col-span-5 neon-panel-surface rounded-xl p-4 flex flex-col justify-between gap-3.5">
           <div>
             <div className="flex items-center justify-between gap-2 pb-3 border-b border-white/15">
@@ -571,7 +580,7 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
                 <div className="min-w-0">
                   <h2 className="text-sm font-bold text-white truncate">{t.overview.engineTitle}</h2>
                   <p className="text-[10.5px] text-sky-100 font-mono truncate" dir="ltr">
-                    v{settings.xrayVersion} · {settings.wsPath}
+                    v{settings.xrayVersion} · ProxyIP: {settings.proxyIp}
                   </p>
                 </div>
               </div>

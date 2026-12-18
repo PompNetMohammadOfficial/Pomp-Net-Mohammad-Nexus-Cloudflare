@@ -321,7 +321,7 @@ export const TRANSLATIONS: Record<PanelLang, Translations> = {
     langLabel: 'فارسی',
     switchLangLabel: 'English',
     teamBanner: {
-      badge: 'Coded by Pomp Net Mohammad Team',
+      badge: 'کدنویسی شده توسط تیم پمپ نت محمد',
       quote: 'تپش آزادِ اینترنت در قلب لبه کلودفلر — پرسرعت، ضد فیلتر و شکست‌ناپذیر',
     },
     dock: {

@@ -1,4 +1,5 @@
 import {connect} from 'cloudflare:sockets';
+import {CF_EDGE_LOCATIONS, findCloudflareLocation} from '../src/data/cloudflareLocations.ts';
 import type {
   ActivityLogEntry,
   NodeTag,
@@ -10,6 +11,8 @@ import type {
   TlsFingerprint,
   VpnClient,
 } from '../src/types/panel.ts';
+import {deployCloudflareWorkerFromEdge} from '../src/utils/edgeCloudflareDeploy.ts';
+import {buildStandaloneEdgeWorkerSource} from '../src/utils/standaloneEdgeWorkerSource.ts';
 
 export interface Env {
   POMPNET_KV?: KVNamespace;
@@ -25,6 +28,8 @@ export interface Env {
   PROXY_IP?: string;
   TELEGRAM_BOT_TOKEN?: string;
   TELEGRAM_ADMIN_ID?: string;
+  PASARGUARD_BASE_URL?: string;
+  PASARGUARD_API_KEY?: string;
 }
 
 interface StoredAdmin {
@@ -46,6 +51,87 @@ const START_TIME = Date.now();
 const DB_KV_KEY = 'pompnet:db:v1';
 const SECRET_KV_KEY = 'pompnet:session_secret:v1';
 const BOT_TOKEN_KV_KEY = 'pompnet:bot_token:v1';
+
+interface TgDeploySession {
+  step: 'await_cf_token';
+  locationCode: string;
+  expiresAt: number;
+}
+
+const tgDeployMemMap = new Map<string, TgDeploySession>();
+
+async function getTgDeploySession(env: Env, chatId: string): Promise<TgDeploySession | null> {
+  const key = `pompnet:tg_deploy:${chatId}`;
+  const kv = getKvBinding(env);
+  if (kv) {
+    try {
+      const raw = await kv.get(key);
+      if (raw) {
+        const parsed = JSON.parse(raw) as TgDeploySession;
+        if (parsed.expiresAt > Date.now()) return parsed;
+      }
+    } catch {}
+  }
+  const mem = tgDeployMemMap.get(chatId);
+  if (mem && mem.expiresAt > Date.now()) return mem;
+  return null;
+}
+
+async function setTgDeploySession(env: Env, chatId: string, session: TgDeploySession | null): Promise<void> {
+  const key = `pompnet:tg_deploy:${chatId}`;
+  const kv = getKvBinding(env);
+  if (!session) {
+    tgDeployMemMap.delete(chatId);
+    if (kv) {
+      try { await kv.delete(key); } catch {}
+    }
+    return;
+  }
+  tgDeployMemMap.set(chatId, session);
+  if (kv) {
+    try { await kv.put(key, JSON.stringify(session)); } catch {}
+  }
+}
+
+function buildColorfulTelegramMenu(isAdmin: boolean) {
+  return {
+    inline_keyboard: [
+      [
+        {text: '⚡ ساخت کانفیگ فوری | VLESS & Trojan', callback_data: 'btn:create_config', style: 'success'},
+      ],
+      [
+        {text: '🚀 دیپلوی پنل کلودفلر با توکن', callback_data: 'btn:cf_deploy_start', style: 'primary'},
+      ],
+      [
+        {text: '🌍 لوکیشن‌های کلودفلر (Clean IP)', callback_data: 'btn:locations', style: 'primary'},
+      ],
+      ...(isAdmin
+        ? [
+            [
+              {text: '📊 وضعیت سرور | Status', callback_data: 'btn:status', style: 'primary'},
+              {text: '👥 کاربران | Users', callback_data: 'btn:users', style: 'primary'},
+            ],
+            [
+              {text: '🛡️ ضد بلاک: تغییر UUID و آی‌پی', callback_data: 'btn:antiblock', style: 'danger'},
+            ],
+            [
+              {text: '🔗 دریافت همه کانفیگ‌ها', callback_data: 'btn:all_configs', style: 'success'},
+            ],
+          ]
+        : []),
+    ],
+  };
+}
+
+function stripTelegramButtonStyles(markup?: Record<string, unknown>): Record<string, unknown> | undefined {
+  if (!markup || !Array.isArray(markup.inline_keyboard)) return markup;
+  return {
+    ...markup,
+    inline_keyboard: (markup.inline_keyboard as Array<Array<Record<string, unknown>>>).map((row) =>
+      row.map(({style: _ignored, ...rest}) => rest),
+    ),
+  };
+}
 
 const AI_ROUTING_DOMAINS = [
   'openai.com',
@@ -149,6 +235,15 @@ function toBase64Url(bytes: Uint8Array): string {
     binary += String.fromCharCode(bytes[i]);
   }
   return btoa(binary).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '');
+}
+
+function utf8ToBase64(text: string): string {
+  const bytes = new TextEncoder().encode(text);
+  let binary = '';
+  for (let i = 0; i < bytes.length; i++) {
+    binary += String.fromCharCode(bytes[i]);
+  }
+  return btoa(binary);
 }
 
 function fromBase64Url(str: string): Uint8Array {
@@ -1586,8 +1681,61 @@ async function handleEdgeWebSocket(request: Request, env: Env, ctx: ExecutionCon
     );
   };
 
+  let isUdpDnsSession = false;
+  let udpVlessHeaderSent = false;
+  let udpVlessHeader = new Uint8Array([0, 0]);
+
+  const handleUdpDnsChunk = async (rawBytes: Uint8Array) => {
+    let offset = 0;
+    while (offset + 2 <= rawBytes.byteLength) {
+      const dnsLen = (rawBytes[offset] << 8) | rawBytes[offset + 1];
+      offset += 2;
+      if (dnsLen === 0 || offset + dnsLen > rawBytes.byteLength) break;
+      const dnsQuery = rawBytes.subarray(offset, offset + dnsLen);
+      offset += dnsLen;
+      try {
+        let dohRes = await fetch('https://1.1.1.1/dns-query', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/dns-message', Accept: 'application/dns-message'},
+          body: dnsQuery as unknown as BodyInit,
+        });
+        if (!dohRes.ok) {
+          dohRes = await fetch('https://dns.google/dns-query', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/dns-message', Accept: 'application/dns-message'},
+            body: dnsQuery as unknown as BodyInit,
+          });
+        }
+        if (dohRes.ok) {
+          const dnsAnswer = new Uint8Array(await dohRes.arrayBuffer());
+          bytesTransferred += dnsAnswer.byteLength;
+          const lenPrefix = new Uint8Array([(dnsAnswer.byteLength >> 8) & 0xff, dnsAnswer.byteLength & 0xff]);
+          if (!udpVlessHeaderSent) {
+            udpVlessHeaderSent = true;
+            const packet = new Uint8Array(udpVlessHeader.length + 2 + dnsAnswer.byteLength);
+            packet.set(udpVlessHeader, 0);
+            packet.set(lenPrefix, udpVlessHeader.length);
+            packet.set(dnsAnswer, udpVlessHeader.length + 2);
+            serverWs.send(packet);
+          } else {
+            const packet = new Uint8Array(2 + dnsAnswer.byteLength);
+            packet.set(lenPrefix, 0);
+            packet.set(dnsAnswer, 2);
+            serverWs.send(packet);
+          }
+        }
+      } catch {
+        // Ignore single DoH lookup error
+      }
+    }
+  };
+
   const processChunk = async (chunk: Uint8Array) => {
     bytesTransferred += chunk.byteLength;
+    if (isUdpDnsSession) {
+      await handleUdpDnsChunk(chunk);
+      return;
+    }
     if (remoteWriter) {
       await remoteWriter.write(chunk);
       return;
@@ -1608,6 +1756,19 @@ async function handleEdgeWebSocket(request: Request, env: Env, ctx: ExecutionCon
     const isVless = parsed.protocol === 'vless';
     const vlessResponseHeader = new Uint8Array([parsed.vlessVersion || 0, 0]);
     const firstPayload = chunk.subarray(parsed.rawDataIndex || 0);
+
+    if (parsed.isUdp && parsed.portRemote === 53) {
+      isUdpDnsSession = true;
+      udpVlessHeader = vlessResponseHeader;
+      udpVlessHeaderSent = !isVless;
+      if (firstPayload.byteLength > 0) {
+        await handleUdpDnsChunk(firstPayload);
+      } else if (isVless && !udpVlessHeaderSent) {
+        udpVlessHeaderSent = true;
+        serverWs.send(vlessResponseHeader);
+      }
+      return;
+    }
 
     const openTargetSocket = async (hostname: string, port: number) => {
       const sock = connect({hostname, port});
@@ -1785,7 +1946,12 @@ export default {
     // 1. Live Dual VLESS + Trojan WebSocket Edge Proxy
     if (
       request.headers.get('Upgrade')?.toLowerCase() === 'websocket' &&
-      (pathname === wsPath || pathname === '/pompnet-ws')
+      (pathname === wsPath ||
+        pathname.startsWith(`${wsPath}/`) ||
+        pathname === '/pompnet-ws' ||
+        pathname.startsWith('/pompnet-ws/') ||
+        pathname === '/ws' ||
+        pathname === '/')
     ) {
       return handleEdgeWebSocket(request, env, ctx);
     }
@@ -2057,7 +2223,7 @@ export default {
         'Subscription-Userinfo',
         `upload=${client.uploadBytes}; download=${client.downloadBytes}; total=${client.quotaBytes}; expire=${expireUnix}`,
       );
-      headers.set('Profile-Title', `base64:${btoa(`${db.settings.brandName} · ${client.name}`)}`);
+      headers.set('Profile-Title', `base64:${utf8ToBase64(`${db.settings.brandName} · ${client.name}`)}`);
       headers.set('Profile-Update-Interval', '6');
 
       const format = (url.searchParams.get('format') || url.searchParams.get('flag') || '').toLowerCase();
@@ -2096,7 +2262,7 @@ export default {
             ua.includes('curl')))
       ) {
         headers.set('Content-Type', 'text/plain; charset=utf-8');
-        return new Response(btoa(uris.join('\n')), {headers});
+        return new Response(utf8ToBase64(uris.join('\n')), {headers});
       }
 
       headers.set('Content-Type', 'text/html; charset=utf-8');
@@ -2127,17 +2293,29 @@ export default {
         ) => {
           if (!botToken || !chatId) return false;
           try {
-            const r = await fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
+            const payload = {
+              chat_id: chatId,
+              text,
+              parse_mode: 'HTML',
+              ...(replyMarkup ? {reply_markup: replyMarkup} : {}),
+            };
+            let r = await fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
               method: 'POST',
               headers: {'Content-Type': 'application/json'},
-              body: JSON.stringify({
-                chat_id: chatId,
-                text,
-                parse_mode: 'HTML',
-                ...(replyMarkup ? {reply_markup: replyMarkup} : {}),
-              }),
+              body: JSON.stringify(payload),
               signal: AbortSignal.timeout(4500),
             });
+            if (!r.ok && replyMarkup) {
+              r = await fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({
+                  ...payload,
+                  reply_markup: stripTelegramButtonStyles(replyMarkup),
+                }),
+                signal: AbortSignal.timeout(4500),
+              });
+            }
             return r.ok;
           } catch {
             return false;
@@ -2205,26 +2383,85 @@ export default {
           );
         };
 
-        const buildStartKeyboard = () => ({
+        const buildLocationKeyboard = (prefix: string) => ({
           inline_keyboard: [
-            [{text: '⚡ ساخت کانفیگ فوری | Create Config', callback_data: 'btn:create_config'}],
-            ...(isAdmin
-              ? [
-                  [
-                    {text: '📊 وضعیت سرور | Status', callback_data: 'btn:status'},
-                    {text: '👥 کاربران | Users', callback_data: 'btn:users'},
-                  ],
-                ]
-              : []),
+            ...Array.from({length: Math.ceil(CF_EDGE_LOCATIONS.length / 2)}, (_, r) =>
+              CF_EDGE_LOCATIONS.slice(r * 2, r * 2 + 2).map((loc) => ({
+                text: `${loc.flag} ${loc.cityFa}`,
+                callback_data: `${prefix}:${loc.code}`,
+                style: loc.tgStyle,
+              })),
+            ),
+            [{text: '🔙 بازگشت به منوی اصلی', callback_data: '/start', style: 'danger'}],
           ],
         });
+
+        // Handle active token input step for interactive Cloudflare Deployment
+        const pendingDeploy = await getTgDeploySession(env, chatId);
+        if (pendingDeploy && !update.callback_query && !rawText.startsWith('/')) {
+          const parts = rawText.split('|').map((s) => s.trim());
+          const cfApiToken = parts[0] || '';
+          const customWorker = parts[1] || '';
+          if (cfApiToken.length < 16) {
+            await sendTgRich(
+              chatId,
+              '⚠️ توکن کلودفلر معتبر نیست (باید حداقل ۱۶ کاراکتر باشد). لطفاً توکن صحیح بفرستید یا انصراف بزنید.',
+              {
+                inline_keyboard: [[{text: '❌ انصراف', callback_data: 'btn:cf_deploy_cancel', style: 'danger'}]],
+              },
+            );
+            return jsonResponse({ok: true});
+          }
+
+          await setTgDeploySession(env, chatId, null);
+          const loc = findCloudflareLocation(pendingDeploy.locationCode);
+          await sendTg(
+            chatId,
+            `⏳ <b>در حال دیپلوی واقعی پمپ نت محمد روی کلودفلر...</b>\n📍 لوکیشن: <b>${loc.flag} ${escapeHtml(loc.cityFa)} (${loc.code})</b>\n🌐 ProxyIP: <code>${escapeHtml(loc.proxyIp)}</code>`,
+          );
+          try {
+            const deployed = await deployCloudflareWorkerFromEdge({
+              cfApiToken,
+              workerName: customWorker || `pompnet-${loc.code.toLowerCase()}-${toHex(crypto.getRandomValues(new Uint8Array(2)))}`,
+              locationCode: loc.code,
+              adminUser: 'ADMIN_tanel9990',
+              adminPass: 'ADMIN_tanel9990',
+              wsPath: db.settings.wsPath,
+              proxyIp: loc.proxyIp,
+              currentSettings: db.settings,
+              currentClients: db.clients,
+              currentNodes: db.nodes,
+            });
+            await sendTgRich(
+              chatId,
+              `🎉 <b>پنل اختصاصی پمپ نت محمد با موفقیت دیپلوی شد!</b>\n\n` +
+                `📍 لوکیشن: <b>${loc.flag} ${escapeHtml(loc.cityFa)}</b>\n` +
+                `🌐 آدرس پنل:\n<code>${escapeHtml(deployed.panelUrl)}</code>\n\n` +
+                `🔐 نام کاربری: <code>${escapeHtml(deployed.adminUsername)}</code>\n` +
+                `🔑 رمز عبور: <code>${escapeHtml(deployed.adminPassword)}</code>\n\n` +
+                `🔗 لینک اشتراک آماده (v2rayNG / Hiddify / Sing-box):\n<code>${escapeHtml(deployed.subExampleUrl)}</code>`,
+              buildColorfulTelegramMenu(isAdmin),
+            );
+          } catch (err) {
+            await sendTgRich(
+              chatId,
+              `❌ <b>خطا در دیپلوی کلودفلر:</b>\n<code>${escapeHtml(err instanceof Error ? err.message : 'Unknown error')}</code>\n\nمطمئن شوید توکن دارای دسترسی <b>Edit Cloudflare Workers</b> و <b>Workers KV Storage</b> است.`,
+              buildColorfulTelegramMenu(isAdmin),
+            );
+          }
+          return jsonResponse({ok: true});
+        }
 
         const isPublicAllowedCommand =
           action.startsWith('/start') ||
           action.startsWith('/menu') ||
           action.startsWith('/help') ||
           action.startsWith('/new') ||
-          action === 'btn:create_config';
+          action.startsWith('/deploy') ||
+          action === 'btn:create_config' ||
+          action === 'btn:cf_deploy_start' ||
+          action === 'btn:cf_deploy_cancel' ||
+          action.startsWith('cf_loc:');
 
         if (!isAdmin && (!allowPublic || !isPublicAllowedCommand)) {
           await sendTg(chatId, '⛔ Unauthorized chat ID. Only configured admins can run this command.');
@@ -2232,26 +2469,78 @@ export default {
         }
 
         if (action.startsWith('/start') || action.startsWith('/menu') || action.startsWith('/help')) {
+          await setTgDeploySession(env, chatId, null);
           const cmdSummary = isAdmin
             ? [
-                '• /new &lt;name&gt; &lt;gb&gt; &lt;days&gt; — Create client + configs',
-                '• /config &lt;name&gt; — Send VLESS/Trojan configs',
-                '• /sub &lt;name&gt; — Get subscription link',
-                '• /toggle &lt;name&gt; — Enable/disable client',
-                '• /status — Live server stats',
-                '• /users — Recent clients list',
+                '✨ <b>کنسول هوشمند پمپ نت محمد (همیشه آنلاین)</b>',
+                '• /deploy — دیپلوی واقعی پنل روی لوکیشن‌های کلودفلر با توکن',
+                '• /locations — تغییر لوکیشن و Clean IP پنل فعلی',
+                '• /antiblock — تغییر فوری UUID، لینک اشتراک و Clean IP',
+                '• /new &lt;name&gt; &lt;gb&gt; &lt;days&gt; — ساخت کاربر و کانفیگ فوری',
+                '• /config &lt;name&gt; — دریافت لینک‌های VLESS / Trojan',
+                '• /sub &lt;name&gt; — لینک اشتراک همه‌کاره',
+                '• /toggle &lt;name&gt; — روشن/خاموش کردن کاربر',
+                '• /status — وضعیت لحظه‌ای لبه و ترافیک',
               ].join('\n')
-            : 'Tap the button below or send /new to generate your personal config.';
+            : 'از دکمه‌های شیشه‌ای رنگی زیر برای ساخت کانفیگ یا دیپلوی پنل کلودفلر اختصاصی استفاده کنید:';
           await sendTgRich(
             chatId,
             `❤️ <b>${escapeHtml(db.settings.brandName)}</b>\n${cmdSummary}`,
-            buildStartKeyboard(),
+            buildColorfulTelegramMenu(isAdmin),
+          );
+        } else if (action === 'btn:cf_deploy_cancel') {
+          await setTgDeploySession(env, chatId, null);
+          await sendTgRich(chatId, '❌ عملیات دیپلوی لغو شد.', buildColorfulTelegramMenu(isAdmin));
+        } else if (action === 'btn:cf_deploy_start' || action.startsWith('/deploy')) {
+          await sendTgRich(
+            chatId,
+            '🌍 <b>انتخاب لوکیشن واقعی کلودفلر برای دیپلوی</b>\nلطفاً لوکیشن مورد نظر خود را از دکمه‌های شیشه‌ای زیر انتخاب کنید:',
+            buildLocationKeyboard('cf_loc'),
+          );
+        } else if (action.startsWith('cf_loc:')) {
+          const code = action.slice('cf_loc:'.length).trim();
+          const loc = findCloudflareLocation(code);
+          await setTgDeploySession(env, chatId, {
+            step: 'await_cf_token',
+            locationCode: loc.code,
+            expiresAt: Date.now() + 10 * 60 * 1000,
+          });
+          await sendTgRich(
+            chatId,
+            `✅ لوکیشن <b>${loc.flag} ${escapeHtml(loc.cityFa)} (${loc.code})</b> انتخاب شد.\n` +
+              `📡 ${escapeHtml(loc.ispHintFa)}\n` +
+              `⚡ Clean IP: <code>${escapeHtml(loc.cleanIp)}</code>\n\n` +
+              `🔑 حالا <b>Cloudflare API Token</b> خود را ارسال کنید:\n` +
+              `<i>(اختیاری: برای نام‌گذاری دلخواه به شکل <code>TOKEN|my-panel</code> بفرستید)</i>`,
+            {
+              inline_keyboard: [[{text: '❌ انصراف', callback_data: 'btn:cf_deploy_cancel', style: 'danger'}]],
+            },
+          );
+        } else if (action === 'btn:locations' || action.startsWith('/locations')) {
+          await sendTgRich(
+            chatId,
+            `🌐 <b>لوکیشن فعلی پنل:</b> <code>${escapeHtml(db.settings.routing?.egressRegion || 'DE')}</code> · ProxyIP: <code>${escapeHtml(db.settings.proxyIp)}</code>\nلوکیشن جدید کلودفلر را انتخاب کنید:`,
+            buildLocationKeyboard('set_loc'),
+          );
+        } else if (action.startsWith('set_loc:')) {
+          const code = action.slice('set_loc:'.length).trim();
+          const loc = findCloudflareLocation(code);
+          db.settings.proxyIp = loc.proxyIp;
+          db.settings.routing = {...db.settings.routing, egressRegion: loc.countryCode};
+          db.nodes = db.nodes.map((n) => (n.tag !== 'Worker' ? {...n, address: loc.cleanIp} : n));
+          appendLog(db, 'node', `Telegram Bot switched Cloudflare Edge to ${loc.code} (${loc.cleanIp})`);
+          await saveDb(env, db);
+          await sendTgRich(
+            chatId,
+            `✅ <b>لوکیشن پنل با موفقیت تغییر کرد!</b>\n📍 <b>${loc.flag} ${escapeHtml(loc.cityFa)} (${loc.code})</b>\n⚡ Clean IP: <code>${escapeHtml(loc.cleanIp)}</code>\n🌐 ProxyIP: <code>${escapeHtml(loc.proxyIp)}</code>`,
+            buildColorfulTelegramMenu(isAdmin),
           );
         } else if (action === 'btn:status' || action.startsWith('/status')) {
           const m = computeMetrics(db, env);
-          await sendTg(
+          await sendTgRich(
             chatId,
-            `📊 <b>${escapeHtml(db.settings.brandName)} Edge Status</b>\n• Active Clients: <b>${m.activeClients}/${m.totalClients}</b>\n• Edge Nodes: <b>${m.enabledNodes}</b>\n• Traffic Used: <b>${formatBytes(m.totalTrafficBytes)}</b>\n• Kill Switch: <b>${db.settings.killSwitch ? 'ON 🔴' : 'OFF 🟢'}</b>`,
+            `📊 <b>${escapeHtml(db.settings.brandName)} Edge Status</b>\n• Active Clients: <b>${m.activeClients}/${m.totalClients}</b>\n• Edge Nodes: <b>${m.enabledNodes}</b>\n• ProxyIP: <code>${escapeHtml(db.settings.proxyIp)}</code>\n• Traffic Used: <b>${formatBytes(m.totalTrafficBytes)}</b>\n• Kill Switch: <b>${db.settings.killSwitch ? 'ON 🔴' : 'OFF 🟢'}</b>`,
+            buildColorfulTelegramMenu(isAdmin),
           );
         } else if (action === 'btn:users' || action.startsWith('/users')) {
           const list = db.clients
@@ -2259,6 +2548,43 @@ export default {
             .map((c) => `• <code>${escapeHtml(c.name)}</code> — ${formatBytes(c.usedBytes)} (${isClientActive(db, c).reason})`)
             .join('\n');
           await sendTg(chatId, `👥 <b>Clients:</b>\n${list || 'No clients yet'}`);
+        } else if (action === 'btn:all_configs') {
+          const first = db.clients[0];
+          if (!first) {
+            await sendTg(chatId, '❌ هنوز کاربری وجود ندارد.');
+          } else {
+            await sendConfigBundle(first, `🔥 <b>${escapeHtml(first.name)} — All Edge Links</b>`);
+          }
+        } else if (action === 'btn:antiblock' || action.startsWith('/antiblock')) {
+          const query = action.startsWith('/antiblock') ? action.split(/\s+/).slice(1).join(' ').toLowerCase() : '';
+          const target = query ? db.clients.find((c) => c.name.toLowerCase().includes(query)) : db.clients[0];
+          const currentCode = db.settings.routing?.egressRegion || 'DE';
+          const curIdx = CF_EDGE_LOCATIONS.findIndex((l) => l.countryCode === currentCode || l.code === currentCode);
+          const nextLoc = CF_EDGE_LOCATIONS[(curIdx + 1) % CF_EDGE_LOCATIONS.length] || CF_EDGE_LOCATIONS[0];
+          db.settings.proxyIp = nextLoc.proxyIp;
+          db.settings.routing = {...db.settings.routing, egressRegion: nextLoc.countryCode};
+          db.nodes = db.nodes.map((n) => (n.tag !== 'Worker' ? {...n, address: nextLoc.cleanIp} : n));
+          if (target) {
+            target.uuid = crypto.randomUUID();
+            target.subToken = `pm_${toBase64Url(crypto.getRandomValues(new Uint8Array(9)))}`;
+            appendLog(db, 'node', `Telegram Anti-Block rotated UUID/Sub & Edge to ${nextLoc.code} (${nextLoc.cleanIp}) for "${target.name}"`);
+            await saveDb(env, db);
+            await sendConfigBundle(
+              target,
+              `🛡️ <b>حالت ضد بلاک فعال شد!</b>\n` +
+                `• کاربر: <b>${escapeHtml(target.name)}</b>\n` +
+                `• UUID جدید: <code>${escapeHtml(target.uuid)}</code>\n` +
+                `• لوکیشن/آی‌پی جدید: <b>${nextLoc.flag} ${escapeHtml(nextLoc.cityFa)}</b> (<code>${escapeHtml(nextLoc.cleanIp)}</code>)`,
+            );
+          } else {
+            appendLog(db, 'node', `Telegram Anti-Block switched Edge to ${nextLoc.code} (${nextLoc.cleanIp})`);
+            await saveDb(env, db);
+            await sendTgRich(
+              chatId,
+              `🛡️ <b>آی‌پی و لوکیشن ضد بلاک تغییر کرد!</b>\n📍 <b>${nextLoc.flag} ${escapeHtml(nextLoc.cityFa)}</b>\n⚡ Clean IP: <code>${escapeHtml(nextLoc.cleanIp)}</code>`,
+              buildColorfulTelegramMenu(isAdmin),
+            );
+          }
         } else if (action === 'btn:create_config' || action.startsWith('/new')) {
           const parts = action.startsWith('/new') ? action.split(/\s+/) : [];
           const senderTag =
@@ -2494,6 +2820,8 @@ export default {
             extendDays?: number;
             resetTraffic?: boolean;
             regenerateToken?: boolean;
+            regenerateUuid?: boolean;
+            uuid?: string;
           };
           if (typeof body.name === 'string' && body.name.trim()) {
             current.name = body.name.trim().slice(0, 48);
@@ -2523,6 +2851,14 @@ export default {
           if (body.regenerateToken) {
             current.subToken = `pm_${toBase64Url(crypto.getRandomValues(new Uint8Array(9)))}`;
           }
+          if (body.regenerateUuid) {
+            current.uuid = crypto.randomUUID();
+          } else if (
+            typeof body.uuid === 'string' &&
+            /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(body.uuid.trim())
+          ) {
+            current.uuid = body.uuid.trim().toLowerCase();
+          }
           db.clients[idx] = current;
           appendLog(db, 'client', `Updated client "${current.name}"`);
           await saveDb(env, db);
@@ -2546,7 +2882,16 @@ export default {
           return jsonResponse({error: 'Node name and address are required'}, 400);
         }
         const allowedTransports: NodeTransport[] = ['ws', 'grpc', 'xhttp'];
-        const allowedTags: NodeTag[] = ['Cloudflare', 'Worker', 'Direct'];
+        const allowedTags: NodeTag[] = [
+          'Cloudflare',
+          'Worker',
+          'Direct',
+          'MCI',
+          'Irancell',
+          'Rightel',
+          'Wi-Fi',
+          'Trojan',
+        ];
         const allowedFps: TlsFingerprint[] = ['chrome', 'firefox', 'safari', 'ios', 'randomized'];
         const allowedProtos: ProxyProtocol[] = ['vless', 'trojan'];
 
@@ -2620,6 +2965,23 @@ export default {
         appendLog(db, 'node', `Generated ${created.length} Cloudflare ${proto.toUpperCase()} nodes`);
         await saveDb(env, db);
         return jsonResponse({nodes: created, logs: db.logs, metrics: computeMetrics(db, env)}, 201);
+      }
+
+      if (pathname === '/api/nodes/apply-clean-ip' && request.method === 'POST') {
+        const body = (await request.json().catch(() => ({}))) as {cleanIp?: unknown};
+        const cleanIp = typeof body.cleanIp === 'string' ? body.cleanIp.trim() : '';
+        if (!cleanIp || cleanIp.length > 128) {
+          return jsonResponse({error: 'Valid Clean IP or domain is required'}, 400);
+        }
+        let updatedCount = 0;
+        db.nodes = db.nodes.map((node) => {
+          if (node.tag === 'Worker') return node;
+          updatedCount += 1;
+          return {...node, address: cleanIp};
+        });
+        appendLog(db, 'node', `Applied Clean IP "${cleanIp}" across ${updatedCount} edge nodes`);
+        await saveDb(env, db);
+        return jsonResponse({nodes: db.nodes, updatedCount, logs: db.logs, metrics: computeMetrics(db, env)});
       }
 
       if (pathname.startsWith('/api/nodes/')) {
@@ -2817,24 +3179,107 @@ export default {
             ? body.webhookBaseUrl.replace(/\/+$/, '')
             : url.origin;
 
-        if (db.settings.telegramBot.enabled && activeToken && baseUrl.startsWith('https://')) {
-          const hookUrl = `${baseUrl}/api/telegram/webhook/${webhookSecret}`;
+        if (db.settings.telegramBot.enabled && activeToken) {
           try {
-            const hookRes = await fetch(`https://api.telegram.org/bot${activeToken}/setWebhook`, {
+            await fetch(`https://api.telegram.org/bot${activeToken}/setMyCommands`, {
               method: 'POST',
               headers: {'Content-Type': 'application/json'},
-              body: JSON.stringify({url: hookUrl}),
+              body: JSON.stringify({
+                commands: [
+                  {command: 'start', description: 'منوی شیشه‌ای رنگی پمپ نت محمد'},
+                  {command: 'deploy', description: 'دیپلوی پنل جدید روی لوکیشن‌های کلودفلر'},
+                  {command: 'locations', description: 'تغییر لوکیشن واقعی و Clean IP پنل'},
+                  {command: 'antiblock', description: 'تعویض فوری UUID و آی‌پی ضد بلاک'},
+                  {command: 'new', description: 'ساخت کاربر و کانفیگ VLESS/Trojan'},
+                  {command: 'config', description: 'دریافت لینک‌های اتصال'},
+                  {command: 'sub', description: 'دریافت لینک اشتراک /sub'},
+                  {command: 'status', description: 'وضعیت لحظه‌ای ترافیک و لبه'},
+                  {command: 'users', description: 'لیست کاربران پنل'},
+                  {command: 'toggle', description: 'فعال/غیرفعال کردن کاربر'},
+                ],
+              }),
               signal: AbortSignal.timeout(4500),
             });
-            webhookRegistered = hookRes.ok;
           } catch {
-            webhookRegistered = false;
+            // Non-blocking fail-safe
+          }
+
+          if (baseUrl.startsWith('https://')) {
+            const hookUrl = `${baseUrl}/api/telegram/webhook/${webhookSecret}`;
+            try {
+              const hookRes = await fetch(`https://api.telegram.org/bot${activeToken}/setWebhook`, {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({url: hookUrl}),
+                signal: AbortSignal.timeout(4500),
+              });
+              webhookRegistered = hookRes.ok;
+            } catch {
+              webhookRegistered = false;
+            }
           }
         }
 
         appendLog(db, 'system', 'Updated personal Telegram Bot configuration');
         await saveDb(env, db);
         return jsonResponse({settings: db.settings, webhookRegistered, logs: db.logs});
+      }
+
+      if (pathname === '/api/telegram/status' && request.method === 'GET') {
+        const activeToken = await getBotToken(env);
+        const enabled = Boolean(db.settings.telegramBot?.enabled);
+        if (!activeToken) {
+          return jsonResponse({
+            configured: false,
+            enabled,
+            pollingActive: false,
+            webhookRegistered: false,
+            botUsername: '',
+            firstName: '',
+            webhookUrl: '',
+            pendingUpdateCount: 0,
+          });
+        }
+        try {
+          const [meRes, hookRes] = await Promise.all([
+            fetch(`https://api.telegram.org/bot${activeToken}/getMe`, {
+              signal: AbortSignal.timeout(4500),
+            }),
+            fetch(`https://api.telegram.org/bot${activeToken}/getWebhookInfo`, {
+              signal: AbortSignal.timeout(4500),
+            }),
+          ]);
+          const meJson = (await meRes.json().catch(() => ({}))) as {
+            result?: {username?: string; first_name?: string};
+          };
+          const hookJson = (await hookRes.json().catch(() => ({}))) as {
+            result?: {url?: string; pending_update_count?: number; last_error_message?: string};
+          };
+          const webhookUrl = hookJson.result?.url || '';
+          return jsonResponse({
+            configured: true,
+            enabled,
+            pollingActive: false,
+            webhookRegistered: Boolean(webhookUrl),
+            botUsername: meJson.result?.username || '',
+            firstName: meJson.result?.first_name || '',
+            webhookUrl,
+            pendingUpdateCount: hookJson.result?.pending_update_count || 0,
+            error: !meRes.ok ? 'Telegram token rejected by Bot API' : hookJson.result?.last_error_message || '',
+          });
+        } catch {
+          return jsonResponse({
+            configured: true,
+            enabled,
+            pollingActive: false,
+            webhookRegistered: Boolean(enabled),
+            botUsername: '',
+            firstName: '',
+            webhookUrl: '',
+            pendingUpdateCount: 0,
+            error: 'Unable to reach Telegram API right now (Worker remains always-on)',
+          });
+        }
       }
 
       if (pathname === '/api/telegram/test' && request.method === 'POST') {
@@ -2902,6 +3347,373 @@ export default {
         });
       }
 
+      if (pathname === '/api/telegram/send-menu' && request.method === 'POST') {
+        const activeToken = await getBotToken(env);
+        const firstChatId = (db.settings.telegramBot?.adminChatId || '')
+          .split(/[\s,;]+/)
+          .map((s) => s.trim())
+          .filter(Boolean)[0];
+        if (!activeToken || !firstChatId) {
+          return jsonResponse({error: 'Configure Bot Token and Admin Chat ID first'}, 400);
+        }
+        const menuMarkup = buildColorfulTelegramMenu(true);
+        const payload = {
+          chat_id: firstChatId,
+          parse_mode: 'HTML',
+          text: `🎨 <b>منوی شیشه‌ای رنگی ${escapeHtml(db.settings.brandName)}</b>\nدکمه‌های زیر همیشه آنلاین هستند و از طریق Cloudflare Webhook بدون قطعی کار می‌کنند:`,
+          reply_markup: menuMarkup,
+        };
+        try {
+          let tgRes = await fetch(`https://api.telegram.org/bot${activeToken}/sendMessage`, {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify(payload),
+            signal: AbortSignal.timeout(4500),
+          });
+          if (!tgRes.ok) {
+            tgRes = await fetch(`https://api.telegram.org/bot${activeToken}/sendMessage`, {
+              method: 'POST',
+              headers: {'Content-Type': 'application/json'},
+              body: JSON.stringify({...payload, reply_markup: stripTelegramButtonStyles(menuMarkup)}),
+              signal: AbortSignal.timeout(4500),
+            });
+          }
+          if (!tgRes.ok) return jsonResponse({error: 'Telegram rejected interactive menu'}, 400);
+          return jsonResponse({sent: true});
+        } catch {
+          return jsonResponse({error: 'Unable to contact Telegram API right now. Panel remains online.'}, 400);
+        }
+      }
+
+      if (pathname === '/api/cloudflare/apply-location' && request.method === 'POST') {
+        const body = (await request.json().catch(() => ({}))) as {locationCode?: unknown};
+        const loc = findCloudflareLocation(typeof body.locationCode === 'string' ? body.locationCode : '');
+        db.settings.proxyIp = loc.proxyIp;
+        db.settings.routing = {...db.settings.routing, egressRegion: loc.countryCode};
+        db.nodes = db.nodes.map((n) => (n.tag !== 'Worker' ? {...n, address: loc.cleanIp} : n));
+        appendLog(db, 'node', `Switched Cloudflare Edge location to ${loc.flag} ${loc.code} (${loc.cleanIp})`);
+        await saveDb(env, db);
+        return jsonResponse({
+          ok: true,
+          location: loc,
+          settings: db.settings,
+          nodes: db.nodes,
+          logs: db.logs,
+          metrics: computeMetrics(db, env),
+        });
+      }
+
+      if (pathname === '/api/deploy/cloudflare' && request.method === 'POST') {
+        const body = (await request.json().catch(() => ({}))) as {
+          cfApiToken?: unknown;
+          cfAccountId?: unknown;
+          workerName?: unknown;
+          locationCode?: unknown;
+          adminUser?: unknown;
+          adminPass?: unknown;
+          proxyIp?: unknown;
+          wsPath?: unknown;
+          telegramBotToken?: unknown;
+          telegramAdminId?: unknown;
+        };
+        try {
+          const result = await deployCloudflareWorkerFromEdge({
+            cfApiToken: typeof body.cfApiToken === 'string' ? body.cfApiToken.trim() : '',
+            cfAccountId: typeof body.cfAccountId === 'string' && body.cfAccountId.trim() ? body.cfAccountId.trim() : undefined,
+            workerName: typeof body.workerName === 'string' && body.workerName.trim() ? body.workerName.trim() : undefined,
+            locationCode: typeof body.locationCode === 'string' && body.locationCode.trim() ? body.locationCode.trim() : undefined,
+            adminUser: typeof body.adminUser === 'string' && body.adminUser.trim() ? body.adminUser.trim() : undefined,
+            adminPass: typeof body.adminPass === 'string' && body.adminPass.trim() ? body.adminPass : undefined,
+            proxyIp: typeof body.proxyIp === 'string' && body.proxyIp.trim() ? body.proxyIp.trim() : db.settings.proxyIp,
+            wsPath: typeof body.wsPath === 'string' && body.wsPath.trim() ? body.wsPath.trim() : db.settings.wsPath,
+            telegramBotToken: typeof body.telegramBotToken === 'string' && body.telegramBotToken.trim() ? body.telegramBotToken.trim() : undefined,
+            telegramAdminId: typeof body.telegramAdminId === 'string' && body.telegramAdminId.trim() ? body.telegramAdminId.trim() : undefined,
+            currentSettings: db.settings,
+            currentClients: db.clients,
+            currentNodes: db.nodes,
+          });
+          appendLog(db, 'system', `Deployed edge worker (${result.panelUrl})`);
+          await saveDb(env, db);
+          return jsonResponse(result);
+        } catch (err) {
+          return jsonResponse({error: err instanceof Error ? err.message : 'Cloudflare deployment failed'}, 400);
+        }
+      }
+
+      if (pathname === '/api/deploy/single-worker' && request.method === 'GET') {
+        const loc = findCloudflareLocation(db.settings.routing?.egressRegion);
+        const code = buildStandaloneEdgeWorkerSource({
+          brandName: db.settings.brandName,
+          serverHost: db.settings.serverHost || url.hostname,
+          wsPath: db.settings.wsPath,
+          proxyIp: db.settings.proxyIp || loc.proxyIp,
+          location: loc,
+          telegramChannel: db.settings.telegramChannel,
+          telegramGroup: db.settings.telegramGroup,
+          telegramSupport: db.settings.telegramSupport,
+          githubUrl: db.settings.githubUrl,
+        });
+        return jsonResponse({filename: '_worker.js', code});
+      }
+
+      if (pathname === '/api/deploy/github-mirror' && request.method === 'POST') {
+        const body = (await request.json().catch(() => ({}))) as {
+          ghToken?: unknown;
+          repo?: unknown;
+          branch?: unknown;
+        };
+        const ghToken = typeof body.ghToken === 'string' ? body.ghToken.trim() : '';
+        if (ghToken.length < 16) {
+          return jsonResponse({error: 'Valid GitHub Personal Access Token is required.'}, 400);
+        }
+        const repoRaw =
+          typeof body.repo === 'string' && body.repo.trim()
+            ? body.repo.trim()
+            : db.settings.githubMirror?.repo || '';
+        const repoClean = repoRaw
+          .replace(/^https?:\/\/github\.com\//i, '')
+          .replace(/\.git$/, '')
+          .replace(/\/+$/, '');
+        if (!/^[a-zA-Z0-9._-]+\/[a-zA-Z0-9._-]+$/.test(repoClean)) {
+          return jsonResponse({error: 'Repository must be in "owner/repo" format.'}, 400);
+        }
+        const branchClean =
+          (typeof body.branch === 'string' ? body.branch.trim() : db.settings.githubMirror?.branch || 'main') ||
+          'main';
+        if (!/^[a-zA-Z0-9._/-]{1,64}$/.test(branchClean)) {
+          return jsonResponse({error: 'Invalid branch name.'}, 400);
+        }
+
+        const enabledNodes = db.nodes.filter((n) => n.enabled);
+        const activeClients = db.clients.filter((c) => isClientActive(db, c).active);
+        const mirrors: Array<{clientName: string; subToken: string; rawUrl: string}> = [];
+
+        try {
+          for (const client of activeClients) {
+            if (!/^[a-zA-Z0-9_-]{8,64}$/.test(client.subToken)) continue;
+            const uris = buildClientUris(db, client, enabledNodes, db.settings.serverHost || url.hostname);
+            const payload = utf8ToBase64(uris.join('\n'));
+            const filePath = `subs/${client.subToken}.txt`;
+            let existingSha: string | undefined;
+            const checkRes = await fetch(
+              `https://api.github.com/repos/${repoClean}/contents/${filePath}?ref=${encodeURIComponent(branchClean)}`,
+              {
+                headers: {
+                  Authorization: `Bearer ${ghToken}`,
+                  Accept: 'application/vnd.github+json',
+                  'User-Agent': 'Pomp-Net-Mohammad-Panel',
+                },
+              },
+            );
+            if (checkRes.ok) {
+              const exJson = (await checkRes.json().catch(() => ({}))) as {sha?: string};
+              existingSha = exJson.sha;
+            }
+            const putRes = await fetch(`https://api.github.com/repos/${repoClean}/contents/${filePath}`, {
+              method: 'PUT',
+              headers: {
+                Authorization: `Bearer ${ghToken}`,
+                Accept: 'application/vnd.github+json',
+                'Content-Type': 'application/json',
+                'User-Agent': 'Pomp-Net-Mohammad-Panel',
+              },
+              body: JSON.stringify({
+                message: `mirror: sync subscription ${client.name}`,
+                content: utf8ToBase64(payload),
+                branch: branchClean,
+                ...(existingSha ? {sha: existingSha} : {}),
+              }),
+            });
+            if (!putRes.ok) {
+              const errTxt = await putRes.text();
+              return jsonResponse({error: `GitHub API error (${putRes.status}): ${errTxt.slice(0, 180)}`}, 400);
+            }
+            mirrors.push({
+              clientName: client.name,
+              subToken: client.subToken,
+              rawUrl: `https://raw.githubusercontent.com/${repoClean}/${branchClean}/${filePath}`,
+            });
+          }
+
+          const syncedAt = new Date().toISOString();
+          db.settings.githubMirror = {repo: repoClean, branch: branchClean, lastSyncedAt: syncedAt};
+          appendLog(db, 'system', `Synced ${mirrors.length} failover sub links to GitHub (${repoClean})`);
+          await saveDb(env, db);
+          return jsonResponse({
+            repo: repoClean,
+            branch: branchClean,
+            syncedAt,
+            mirrors,
+            settings: db.settings,
+          });
+        } catch (err) {
+          return jsonResponse({error: err instanceof Error ? err.message : 'GitHub mirror sync failed'}, 400);
+        }
+      }
+
+      if (pathname === '/api/deploy/github' && request.method === 'POST') {
+        const body = (await request.json().catch(() => ({}))) as {
+          ghToken?: unknown;
+          cfApiToken?: unknown;
+          cfAccountId?: unknown;
+          repoName?: unknown;
+          workerName?: unknown;
+          locationCode?: unknown;
+          adminUser?: unknown;
+          adminPass?: unknown;
+          proxyIp?: unknown;
+          wsPath?: unknown;
+          telegramBotToken?: unknown;
+          telegramAdminId?: unknown;
+        };
+        const ghToken = typeof body.ghToken === 'string' ? body.ghToken.trim() : '';
+        const cfApiToken = typeof body.cfApiToken === 'string' ? body.cfApiToken.trim() : '';
+        if (ghToken.length < 16 || cfApiToken.length < 16) {
+          return jsonResponse({error: 'Both GitHub PAT and Cloudflare API Token are required.'}, 400);
+        }
+        try {
+          // 1. Deploy live Cloudflare Worker immediately so URL, KV, and credentials work right away
+          const cfResult = await deployCloudflareWorkerFromEdge({
+            cfApiToken,
+            cfAccountId: typeof body.cfAccountId === 'string' ? body.cfAccountId : undefined,
+            workerName: typeof body.workerName === 'string' ? body.workerName : undefined,
+            locationCode: typeof body.locationCode === 'string' ? body.locationCode : undefined,
+            adminUser: typeof body.adminUser === 'string' ? body.adminUser : undefined,
+            adminPass: typeof body.adminPass === 'string' ? body.adminPass : undefined,
+            proxyIp: typeof body.proxyIp === 'string' ? body.proxyIp : db.settings.proxyIp,
+            wsPath: typeof body.wsPath === 'string' ? body.wsPath : db.settings.wsPath,
+            telegramBotToken: typeof body.telegramBotToken === 'string' ? body.telegramBotToken : undefined,
+            telegramAdminId: typeof body.telegramAdminId === 'string' ? body.telegramAdminId : undefined,
+            currentSettings: db.settings,
+            currentClients: db.clients,
+            currentNodes: db.nodes,
+          });
+          // 2. Push standalone _worker.js + wrangler.toml to user's GitHub repository for auto-sync
+          const ghUserRes = await fetch('https://api.github.com/user', {
+            headers: {
+              Authorization: `Bearer ${ghToken}`,
+              Accept: 'application/vnd.github+json',
+              'User-Agent': 'Pomp-Net-Mohammad-Panel',
+            },
+          });
+          if (!ghUserRes.ok) {
+            return jsonResponse({error: 'Invalid GitHub Personal Access Token.'}, 400);
+          }
+          const ghUser = (await ghUserRes.json()) as {login: string};
+          const owner = ghUser.login;
+          const repoSlug =
+            String(body.repoName || 'pomp-net-mohammad')
+              .trim()
+              .toLowerCase()
+              .replace(/[^a-z0-9._-]/g, '-') || 'pomp-net-mohammad';
+          const repoCheck = await fetch(`https://api.github.com/repos/${owner}/${repoSlug}`, {
+            headers: {
+              Authorization: `Bearer ${ghToken}`,
+              Accept: 'application/vnd.github+json',
+              'User-Agent': 'Pomp-Net-Mohammad-Panel',
+            },
+          });
+          if (!repoCheck.ok) {
+            await fetch('https://api.github.com/user/repos', {
+              method: 'POST',
+              headers: {
+                Authorization: `Bearer ${ghToken}`,
+                Accept: 'application/vnd.github+json',
+                'Content-Type': 'application/json',
+                'User-Agent': 'Pomp-Net-Mohammad-Panel',
+              },
+              body: JSON.stringify({
+                name: repoSlug,
+                private: true,
+                auto_init: true,
+                description: `${db.settings.brandName} — Cloudflare Edge Panel`,
+              }),
+            });
+          }
+          const loc = findCloudflareLocation(typeof body.locationCode === 'string' ? body.locationCode : '');
+          const workerSource = buildStandaloneEdgeWorkerSource({
+            brandName: db.settings.brandName,
+            serverHost: new URL(cfResult.panelUrl).hostname,
+            wsPath: typeof body.wsPath === 'string' && body.wsPath.trim() ? body.wsPath.trim() : db.settings.wsPath,
+            proxyIp: typeof body.proxyIp === 'string' && body.proxyIp.trim() ? body.proxyIp.trim() : loc.proxyIp,
+            location: loc,
+            telegramChannel: db.settings.telegramChannel,
+            telegramGroup: db.settings.telegramGroup,
+            telegramSupport: db.settings.telegramSupport,
+            githubUrl: `https://github.com/${owner}/${repoSlug}`,
+          });
+          const existingWorker = await fetch(
+            `https://api.github.com/repos/${owner}/${repoSlug}/contents/_worker.js`,
+            {
+              headers: {
+                Authorization: `Bearer ${ghToken}`,
+                Accept: 'application/vnd.github+json',
+                'User-Agent': 'Pomp-Net-Mohammad-Panel',
+              },
+            },
+          );
+          const existingSha = existingWorker.ok
+            ? ((await existingWorker.json().catch(() => ({}))) as {sha?: string}).sha
+            : undefined;
+          await fetch(`https://api.github.com/repos/${owner}/${repoSlug}/contents/_worker.js`, {
+            method: 'PUT',
+            headers: {
+              Authorization: `Bearer ${ghToken}`,
+              Accept: 'application/vnd.github+json',
+              'Content-Type': 'application/json',
+              'User-Agent': 'Pomp-Net-Mohammad-Panel',
+            },
+            body: JSON.stringify({
+              message: `deploy: push ${cfResult.workerName} edge worker`,
+              content: utf8ToBase64(workerSource),
+              ...(existingSha ? {sha: existingSha} : {}),
+            }),
+          });
+          const repoUrl = `https://github.com/${owner}/${repoSlug}`;
+          appendLog(db, 'system', `Deployed to Cloudflare (${cfResult.panelUrl}) & synced to GitHub (${repoUrl})`);
+          await saveDb(env, db);
+          return jsonResponse({
+            ...cfResult,
+            mode: 'github',
+            githubRepoUrl: repoUrl,
+            githubActionsUrl: repoUrl,
+          });
+        } catch (err) {
+          return jsonResponse({error: err instanceof Error ? err.message : 'GitHub deploy failed'}, 400);
+        }
+      }
+
+      if (pathname === '/api/panel/import' && request.method === 'POST') {
+        const body = (await request.json().catch(() => ({}))) as {
+          clients?: VpnClient[];
+          nodes?: ProxyNode[];
+          settings?: Partial<PanelSettings>;
+        };
+        if (Array.isArray(body.clients)) {
+          db.clients = body.clients.slice(0, 500);
+        }
+        if (Array.isArray(body.nodes)) {
+          db.nodes = body.nodes.slice(0, 100);
+        }
+        if (body.settings && typeof body.settings === 'object') {
+          db.settings = {
+            ...db.settings,
+            ...body.settings,
+            telegramBot: db.settings.telegramBot,
+          };
+        }
+        appendLog(db, 'system', 'Restored panel configuration from JSON backup');
+        await saveDb(env, db);
+        return jsonResponse({
+          ok: true,
+          settings: db.settings,
+          clients: db.clients,
+          nodes: db.nodes,
+          logs: db.logs,
+          metrics: computeMetrics(db, env),
+        });
+      }
+
       return jsonResponse({error: 'Not found'}, 404);
     }
 
@@ -2933,6 +3745,25 @@ export default {
     }
 
     return servePanelAsset(request);
+  },
+
+  async scheduled(_event: unknown, env: Env): Promise<void> {
+    try {
+      const db = await loadDb(env, env.SERVER_HOST || 'pomp-net-mohammad.workers.dev');
+      const token = await getBotToken(env);
+      const bot = db.settings.telegramBot;
+      if (bot?.enabled && token && bot.webhookSecret && db.settings.serverHost?.includes('.')) {
+        const hookUrl = `https://${db.settings.serverHost}/api/telegram/webhook/${bot.webhookSecret}`;
+        await fetch(`https://api.telegram.org/bot${token}/setWebhook`, {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({url: hookUrl}),
+          signal: AbortSignal.timeout(4000),
+        }).catch(() => {});
+      }
+    } catch {
+      // Fail-safe keepalive never throws
+    }
   },
 };
 
@@ -3142,7 +3973,7 @@ function renderStandaloneWorkerPanelHtml(db: PanelDatabase, env: Env, origin: st
           if (d && d.needsSetup) {
             mode = 'setup';
             authTitle.textContent = 'ساخت حساب مدیر یا ورود با رمز پیش‌فرض';
-            authBtn.textContent = 'ساخت حساب و ورود خودکار';
+            authBtn.textContent = 'ساخت حساب و ورود به پنل';
           }
         });
       }).catch(function () {});

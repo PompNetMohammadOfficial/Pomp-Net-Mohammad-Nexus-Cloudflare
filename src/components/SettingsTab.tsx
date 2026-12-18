@@ -1,5 +1,5 @@
-import React, {useState} from 'react';
-import {Download, KeyRound, Save, ShieldAlert, Sliders} from 'lucide-react';
+import React, {useRef, useState} from 'react';
+import {Download, KeyRound, Save, ShieldAlert, Sliders, Upload} from 'lucide-react';
 import type {Translations} from '../i18n/translations.ts';
 import type {PanelSettings} from '../types/panel.ts';
 
@@ -10,6 +10,7 @@ interface SettingsTabProps {
   authToken: string;
   t: Translations;
   onSaveSettings: (payload: Partial<PanelSettings>) => Promise<void>;
+  onBackupRestored?: () => Promise<void>;
   onCredentialsUpdated: (token: string, username: string, isDefault: boolean) => void;
 }
 
@@ -20,8 +21,11 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
   authToken,
   t,
   onSaveSettings,
+  onBackupRestored,
   onCredentialsUpdated,
 }) => {
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const [importingBackup, setImportingBackup] = useState(false);
   const [brandName, setBrandName] = useState(settings.brandName);
   const [serverHost, setServerHost] = useState(settings.serverHost);
   const [inboundPort, setInboundPort] = useState(String(settings.inboundPort));
@@ -128,13 +132,42 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
     URL.revokeObjectURL(url);
   };
 
+  const handleImportBackup = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setImportingBackup(true);
+    try {
+      const text = await file.text();
+      const parsed = JSON.parse(text);
+      const res = await fetch('/api/panel/import', {
+        method: 'POST',
+        credentials: 'include',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${authToken}`,
+        },
+        body: JSON.stringify(parsed),
+      });
+      if (res.ok) {
+        setSettingsSavedMsg('بکاپ با موفقیت بازیابی شد!');
+        if (onBackupRestored) await onBackupRestored();
+        setTimeout(() => setSettingsSavedMsg(''), 2600);
+      }
+    } catch {
+      setSettingsSavedMsg('فایل بکاپ نامعتبر است');
+    } finally {
+      setImportingBackup(false);
+      if (fileInputRef.current) fileInputRef.current.value = '';
+    }
+  };
+
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
       <form
         onSubmit={handleSettingsSubmit}
         className="lg:col-span-7 neon-panel-surface rounded-2xl p-4 space-y-5"
       >
-        <div className="flex items-center justify-between border-b border-amber-500/20 pb-4">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-500/20 pb-4">
           <div className="flex items-center gap-2.5">
             <Sliders className="w-5 h-5 text-sky-400" />
             <div>
@@ -142,14 +175,32 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
               <p className="text-xs text-sky-100">{t.settings.panelSub}</p>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={handleExportBackup}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#030614]/44 hover:bg-white/15 border border-white/25 text-xs font-medium text-amber-100 transition-colors cursor-pointer"
-          >
-            <Download className="w-3.5 h-3.5" />
-            {t.settings.exportJson}
-          </button>
+          <div className="flex items-center gap-2">
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="application/json,.json"
+              onChange={handleImportBackup}
+              className="hidden"
+            />
+            <button
+              type="button"
+              disabled={importingBackup}
+              onClick={() => fileInputRef.current?.click()}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#030614]/44 hover:bg-white/15 border border-sky-400/35 text-xs font-medium text-sky-100 transition-colors cursor-pointer"
+            >
+              <Upload className="w-3.5 h-3.5" />
+              {importingBackup ? '...' : 'بازیابی بکاپ'}
+            </button>
+            <button
+              type="button"
+              onClick={handleExportBackup}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#030614]/44 hover:bg-white/15 border border-white/25 text-xs font-medium text-amber-100 transition-colors cursor-pointer"
+            >
+              <Download className="w-3.5 h-3.5" />
+              {t.settings.exportJson}
+            </button>
+          </div>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

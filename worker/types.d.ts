@@ -56,6 +56,13 @@ interface ResponseInit {
   webSocket?: WebSocket;
 }
 
+interface RequestInit {
+  cf?: {
+    cacheTtl?: number;
+    [key: string]: unknown;
+  };
+}
+
 interface WebSocket {
   accept(): void;
 }

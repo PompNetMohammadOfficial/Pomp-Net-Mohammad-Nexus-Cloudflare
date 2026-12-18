@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import * as esbuild from 'esbuild';
 import sodium from 'libsodium-wrappers';
+import {findCloudflareLocation} from './src/data/cloudflareLocations.ts';
 import type {LiveDeployResult, PanelSettings, ProxyNode, VpnClient} from './src/types/panel.ts';
 
 interface CloudflareApiResponse<T> {
@@ -15,6 +16,7 @@ export interface DirectDeployInput {
   cfApiToken: string;
   cfAccountId?: string;
   workerName: string;
+  locationCode?: string;
   adminUser: string;
   adminPass: string;
   proxyIp: string;
@@ -130,6 +132,7 @@ async function provisionCloudflareResources(
   overrideGithubUrl?: string,
   telegramBotToken?: string,
   telegramAdminId?: string,
+  locationCode?: string,
 ): Promise<{
   accountId: string;
   subdomain: string;
@@ -139,6 +142,7 @@ async function provisionCloudflareResources(
   webhookSecret: string;
   steps: Array<{label: string; detail: string; status: 'done' | 'info'}>;
 }> {
+  const loc = findCloudflareLocation(locationCode);
   const steps: Array<{label: string; detail: string; status: 'done' | 'info'}> = [];
 
   await cfFetch<{id: string; status: string}>('/user/tokens/verify', cfApiToken);
@@ -223,12 +227,12 @@ async function provisionCloudflareResources(
           },
         ];
 
-  const seededNodes: ProxyNode[] = currentNodes.map((n) => ({
+  const seededNodes: ProxyNode[] = currentNodes.map((n, idx) => ({
     ...n,
     sni: workerHost,
     host: workerHost,
     path: wsPath,
-    address: n.tag === 'Worker' ? workerHost : n.address,
+    address: n.tag === 'Worker' ? workerHost : idx === 0 && locationCode ? loc.cleanIp : n.address,
   }));
 
   const cleanBotToken = (telegramBotToken || '').trim();
@@ -247,7 +251,11 @@ async function provisionCloudflareResources(
       ...currentSettings,
       serverHost: workerHost,
       wsPath,
-      proxyIp,
+      proxyIp: proxyIp || loc.proxyIp,
+      routing: {
+        ...currentSettings.routing,
+        egressRegion: locationCode ? loc.countryCode : currentSettings.routing?.egressRegion || loc.countryCode,
+      },
       githubUrl: overrideGithubUrl || currentSettings.githubUrl,
       telegramBot: {
         enabled: Boolean(cleanBotToken) || Boolean(currentSettings.telegramBot?.enabled),
@@ -340,9 +348,9 @@ export async function deployToCloudflareLive(input: DirectDeployInput): Promise<
   if (cfToken.length < 16) {
     throw new Error('Valid Cloudflare API Token is required.');
   }
-  const workerName = sanitizeSlug(input.workerName, 'pomp-net-mohammad');
-  const adminUser = input.adminUser.trim();
-  const adminPass = input.adminPass;
+  const workerName = sanitizeSlug(input.workerName || '', 'pomp-net-mohammad');
+  const adminUser = (input.adminUser || '').trim() || 'ADMIN_tanel9990';
+  const adminPass = input.adminPass && input.adminPass.length > 0 ? input.adminPass : 'ADMIN_tanel9990';
   if (adminUser.length < 3 || adminUser.length > 32) {
     throw new Error('Admin username must be between 3 and 32 characters.');
   }
@@ -350,7 +358,8 @@ export async function deployToCloudflareLive(input: DirectDeployInput): Promise<
     throw new Error('Admin password must be between 4 and 64 characters.');
   }
   const wsPath = input.wsPath.trim().startsWith('/') ? input.wsPath.trim() : `/${input.wsPath.trim()}`;
-  const proxyIp = input.proxyIp.trim() || 'cdn.xn--b6gac.eu.org';
+  const loc = findCloudflareLocation(input.locationCode);
+  const proxyIp = (input.proxyIp || loc.proxyIp).trim() || loc.proxyIp;
 
   const prov = await provisionCloudflareResources(
     cfToken,
@@ -366,6 +375,7 @@ export async function deployToCloudflareLive(input: DirectDeployInput): Promise<
     undefined,
     input.telegramBotToken,
     input.telegramAdminId,
+    input.locationCode,
   );
   const steps = [...prov.steps];
 

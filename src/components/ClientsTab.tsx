@@ -1,8 +1,11 @@
 import React, {useMemo, useState} from 'react';
 import {
   Check,
+  ChevronDown,
+  ChevronUp,
   Copy,
   Edit3,
+  Link2,
   Plus,
   Power,
   QrCode,
@@ -13,9 +16,11 @@ import {
   X,
 } from 'lucide-react';
 import type {PanelLang, Translations} from '../i18n/translations.ts';
-import type {ProxyProtocol, VpnClient} from '../types/panel.ts';
+import type {ProxyNode, ProxyProtocol, VpnClient} from '../types/panel.ts';
 import {
   buildSubscriptionUrl,
+  buildTrojanLink,
+  buildVlessLink,
   copyText,
   formatBytes,
   getClientStatus,
@@ -24,6 +29,9 @@ import {
 
 interface ClientsTabProps {
   clients: VpnClient[];
+  nodes?: ProxyNode[];
+  serverHost?: string;
+  wsEarlyData?: boolean;
   t: Translations;
   lang: PanelLang;
   onCreateClient: (payload: {
@@ -38,6 +46,7 @@ interface ClientsTabProps {
     id: string,
     payload: {
       name?: string;
+      uuid?: string;
       enabled?: boolean;
       quotaGb?: number;
       extendDays?: number;
@@ -46,6 +55,7 @@ interface ClientsTabProps {
       note?: string;
       resetTraffic?: boolean;
       regenerateToken?: boolean;
+      regenerateUuid?: boolean;
     },
   ) => Promise<void>;
   onDeleteClient: (id: string) => Promise<void>;
@@ -54,6 +64,9 @@ interface ClientsTabProps {
 
 export const ClientsTab: React.FC<ClientsTabProps> = ({
   clients,
+  nodes = [],
+  serverHost = '',
+  wsEarlyData = true,
   t,
   lang,
   onCreateClient,
@@ -66,6 +79,8 @@ export const ClientsTab: React.FC<ClientsTabProps> = ({
   const [showAddModal, setShowAddModal] = useState(false);
   const [editingClient, setEditingClient] = useState<VpnClient | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [copiedFmtKey, setCopiedFmtKey] = useState<string | null>(null);
+  const [expandedExportId, setExpandedExportId] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
 
   const [newName, setNewName] = useState('');
@@ -79,6 +94,7 @@ export const ClientsTab: React.FC<ClientsTabProps> = ({
   const [savingNew, setSavingNew] = useState(false);
 
   const [editName, setEditName] = useState('');
+  const [editUuid, setEditUuid] = useState('');
   const [editQuotaGb, setEditQuotaGb] = useState('50');
   const [editExtendDays, setEditExtendDays] = useState('0');
   const [editMaxIps, setEditMaxIps] = useState('2');
@@ -133,6 +149,7 @@ export const ClientsTab: React.FC<ClientsTabProps> = ({
   const openEdit = (client: VpnClient) => {
     setEditingClient(client);
     setEditName(client.name);
+    setEditUuid(client.uuid);
     setEditQuotaGb(client.quotaBytes > 0 ? String(Math.round(client.quotaBytes / 1024 ** 3)) : '0');
     setEditExtendDays('0');
     setEditMaxIps(String(client.maxConnections));
@@ -140,14 +157,49 @@ export const ClientsTab: React.FC<ClientsTabProps> = ({
     setEditNote(client.note);
   };
 
+  const handleCopyFormat = async (key: string, value: string) => {
+    const ok = await copyText(value);
+    if (ok) {
+      setCopiedFmtKey(key);
+      setTimeout(() => setCopiedFmtKey(null), 1600);
+    }
+  };
+
+  const fallbackNode: ProxyNode = useMemo(() => {
+    const enabled = nodes.find((n) => n.enabled);
+    if (enabled) return enabled;
+    const h = serverHost || (typeof window !== 'undefined' ? window.location.hostname : 'edge.workers.dev');
+    return {
+      id: 'fallback',
+      name: 'Pomp Net Edge',
+      address: '104.16.132.229',
+      port: 443,
+      tls: true,
+      sni: h,
+      host: h,
+      path: '/pompnet-ws',
+      transport: 'ws',
+      fingerprint: 'chrome',
+      alpn: 'h2,http/1.1',
+      enabled: true,
+      tag: 'Cloudflare',
+      protocol: 'vless',
+    };
+  }, [nodes, serverHost]);
+
   const handleEditSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingClient) return;
     setSavingEdit(true);
     try {
       const extend = Number(editExtendDays) || 0;
+      const trimmedUuid = editUuid.trim().toLowerCase();
       await onUpdateClient(editingClient.id, {
         name: editName.trim() || editingClient.name,
+        uuid:
+          trimmedUuid && trimmedUuid !== editingClient.uuid.toLowerCase()
+            ? trimmedUuid
+            : undefined,
         quotaGb: Math.max(0, Number(editQuotaGb) || 0),
         extendDays: extend > 0 ? extend : undefined,
         maxConnections: Math.max(1, Number(editMaxIps) || 2),
@@ -241,133 +293,207 @@ export const ClientsTab: React.FC<ClientsTabProps> = ({
                 const isBusy = busyId === client.id;
                 const protoLabel = (client.protocol || 'both').toUpperCase();
 
+                const isExpanded = expandedExportId === client.id;
+                const subUrl = buildSubscriptionUrl(client.subToken);
+                const hostName = serverHost || (typeof window !== 'undefined' ? window.location.hostname : 'edge.workers.dev');
+                const vlessNode = nodes.find((n) => n.enabled && (n.protocol || 'vless') === 'vless') || fallbackNode;
+                const trojanNode = nodes.find((n) => n.enabled && n.protocol === 'trojan') || fallbackNode;
+
                 return (
-                  <tr key={client.id} className="hover:bg-white/5 transition-colors">
-                    <td className="py-2.5 px-4">
-                      <div className="flex items-center gap-1.5">
-                        <span className="font-semibold text-white text-xs">{client.name}</span>
-                        <span className="text-[10px] font-mono text-amber-300">
-                          · {protoLabel}
-                        </span>
-                      </div>
-                      <div className="text-[10.5px] font-mono text-sky-100 mt-0.5" dir="ltr">
-                        {client.uuid}
-                      </div>
-                      {client.note && (
-                        <div className="text-[10.5px] text-sky-100/75 mt-0.5">{client.note}</div>
-                      )}
-                    </td>
-                    <td className="py-2.5 px-3">
-                      <span
-                        className={`text-[11px] font-semibold ${
-                          status.key === 'active'
-                            ? 'text-emerald-300'
+                  <React.Fragment key={client.id}>
+                    <tr className="hover:bg-white/5 transition-colors">
+                      <td className="py-2.5 px-4">
+                        <div className="flex items-center gap-1.5">
+                          <span className="font-semibold text-white text-xs">{client.name}</span>
+                          <span className="text-[10px] font-mono text-amber-300">
+                            · {protoLabel}
+                          </span>
+                        </div>
+                        <div className="text-[10.5px] font-mono text-sky-100 mt-0.5" dir="ltr">
+                          {client.uuid}
+                        </div>
+                        {client.note && (
+                          <div className="text-[10.5px] text-sky-100/75 mt-0.5">{client.note}</div>
+                        )}
+                      </td>
+                      <td className="py-2.5 px-3">
+                        <span
+                          className={`text-[11px] font-semibold ${
+                            status.key === 'active'
+                              ? 'text-emerald-300'
+                              : status.key === 'disabled'
+                                ? 'text-sky-200/70'
+                                : 'text-red-300'
+                          }`}
+                        >
+                          {status.key === 'active'
+                            ? t.clients.activeLabel
                             : status.key === 'disabled'
-                              ? 'text-sky-200/70'
-                              : 'text-red-300'
-                        }`}
-                      >
-                        {status.key === 'active'
-                          ? t.clients.activeLabel
-                          : status.key === 'disabled'
-                            ? t.clients.disabledLabel
-                            : status.key === 'over_quota'
-                              ? t.clients.overQuotaLabel
-                              : t.clients.expiredLabel}
-                      </span>
-                    </td>
-                    <td className="py-2.5 px-3 min-w-[140px]">
-                      <div className="flex items-center justify-between text-[11px] font-mono tabular-nums mb-1" dir="ltr">
-                        <span className="text-white">{formatBytes(client.usedBytes)}</span>
-                        <span className="text-sky-100">
-                          {client.quotaBytes > 0 ? formatBytes(client.quotaBytes) : t.clients.unlimited}
+                              ? t.clients.disabledLabel
+                              : status.key === 'over_quota'
+                                ? t.clients.overQuotaLabel
+                                : t.clients.expiredLabel}
                         </span>
-                      </div>
-                      <div className="h-1 w-full rounded-full bg-white/15 overflow-hidden">
-                        <div
-                          className={`h-full rounded-full ${
-                            pct >= 90 ? 'bg-red-500' : 'bg-gradient-to-r from-sky-400 to-amber-500'
-                          }`}
-                          style={{width: client.quotaBytes > 0 ? `${pct}%` : '18%'}}
-                        />
-                      </div>
-                    </td>
-                    <td className="py-2.5 px-3 text-[11px] font-mono text-sky-100 tabular-nums">
-                      {getRemainingDaysLabel(client.expiresAt, lang)}
-                    </td>
-                    <td className="py-2.5 px-3 text-end font-mono text-[11px] text-amber-200 tabular-nums">
-                      {client.maxConnections}
-                    </td>
-                    <td className="py-2.5 px-4">
-                      <div className="flex items-center justify-end gap-1">
-                        <button
-                          type="button"
-                          onClick={() => onOpenQr(client)}
-                          title="QR & Subscription"
-                          className="p-1.5 rounded-md bg-amber-500/20 hover:bg-amber-500/35 text-amber-200 transition-colors cursor-pointer"
-                        >
-                          <QrCode className="w-3.5 h-3.5" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleCopySub(client)}
-                          title="Copy Universal Sub URL"
-                          className="p-1.5 rounded-md bg-sky-500/20 hover:bg-sky-500/35 text-sky-200 transition-colors cursor-pointer"
-                        >
-                          {copiedId === client.id ? (
-                            <Check className="w-3.5 h-3.5 text-emerald-300" />
-                          ) : (
-                            <Copy className="w-3.5 h-3.5" />
-                          )}
-                        </button>
-                        <button
-                          type="button"
-                          disabled={isBusy}
-                          onClick={() =>
-                            runRowAction(client.id, () =>
-                              onUpdateClient(client.id, {enabled: !client.enabled}),
-                            )
-                          }
-                          className={`p-1.5 rounded-md transition-colors cursor-pointer ${
-                            client.enabled
-                              ? 'bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300'
-                              : 'bg-white/10 hover:bg-white/20 text-sky-200'
-                          }`}
-                        >
-                          <Power className="w-3.5 h-3.5" />
-                        </button>
-                        <button
-                          type="button"
-                          disabled={isBusy}
-                          onClick={() =>
-                            runRowAction(client.id, () =>
-                              onUpdateClient(client.id, {resetTraffic: true}),
-                            )
-                          }
-                          className="p-1.5 rounded-md bg-[#030614]/44 hover:bg-white/15 border border-white/20 text-sky-200 transition-colors cursor-pointer"
-                        >
-                          <RotateCcw className="w-3.5 h-3.5" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => openEdit(client)}
-                          className="p-1.5 rounded-md bg-[#030614]/44 hover:bg-white/15 border border-white/20 text-sky-200 transition-colors cursor-pointer"
-                        >
-                          <Edit3 className="w-3.5 h-3.5" />
-                        </button>
-                        <button
-                          type="button"
-                          disabled={isBusy}
-                          onClick={() =>
-                            runRowAction(client.id, () => onDeleteClient(client.id))
-                          }
-                          className="p-1.5 rounded-md bg-red-500/15 hover:bg-red-500/30 text-red-200 transition-colors cursor-pointer"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
+                      </td>
+                      <td className="py-2.5 px-3 min-w-[140px]">
+                        <div className="flex items-center justify-between text-[11px] font-mono tabular-nums mb-1" dir="ltr">
+                          <span className="text-white">{formatBytes(client.usedBytes)}</span>
+                          <span className="text-sky-100">
+                            {client.quotaBytes > 0 ? formatBytes(client.quotaBytes) : t.clients.unlimited}
+                          </span>
+                        </div>
+                        <div className="h-1 w-full rounded-full bg-white/15 overflow-hidden">
+                          <div
+                            className={`h-full rounded-full ${
+                              pct >= 90 ? 'bg-red-500' : 'bg-gradient-to-r from-sky-400 to-amber-500'
+                            }`}
+                            style={{width: client.quotaBytes > 0 ? `${pct}%` : '18%'}}
+                          />
+                        </div>
+                      </td>
+                      <td className="py-2.5 px-3 text-[11px] font-mono text-sky-100 tabular-nums">
+                        {getRemainingDaysLabel(client.expiresAt, lang)}
+                      </td>
+                      <td className="py-2.5 px-3 text-end font-mono text-[11px] text-amber-200 tabular-nums">
+                        {client.maxConnections}
+                      </td>
+                      <td className="py-2.5 px-4">
+                        <div className="flex items-center justify-end gap-1">
+                          <button
+                            type="button"
+                            onClick={() => setExpandedExportId(isExpanded ? null : client.id)}
+                            title={lang === 'fa' ? 'فرمت‌های اشتراک و کانفیگ' : 'Formats & Configs'}
+                            className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-[10.5px] font-semibold transition-colors cursor-pointer ${
+                              isExpanded
+                                ? 'bg-sky-500 text-white'
+                                : 'bg-sky-500/20 hover:bg-sky-500/35 text-sky-200'
+                            }`}
+                          >
+                            <Link2 className="w-3 h-3" />
+                            <span>{lang === 'fa' ? 'لینک‌ها' : 'Links'}</span>
+                            {isExpanded ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => onOpenQr(client)}
+                            title="QR & Subscription"
+                            className="p-1.5 rounded-md bg-amber-500/20 hover:bg-amber-500/35 text-amber-200 transition-colors cursor-pointer"
+                          >
+                            <QrCode className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleCopySub(client)}
+                            title="Copy Universal Sub URL"
+                            className="p-1.5 rounded-md bg-sky-500/20 hover:bg-sky-500/35 text-sky-200 transition-colors cursor-pointer"
+                          >
+                            {copiedId === client.id ? (
+                              <Check className="w-3.5 h-3.5 text-emerald-300" />
+                            ) : (
+                              <Copy className="w-3.5 h-3.5" />
+                            )}
+                          </button>
+                          <button
+                            type="button"
+                            disabled={isBusy}
+                            onClick={() =>
+                              runRowAction(client.id, () =>
+                                onUpdateClient(client.id, {enabled: !client.enabled}),
+                              )
+                            }
+                            className={`p-1.5 rounded-md transition-colors cursor-pointer ${
+                              client.enabled
+                                ? 'bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300'
+                                : 'bg-white/10 hover:bg-white/20 text-sky-200'
+                            }`}
+                          >
+                            <Power className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            disabled={isBusy}
+                            onClick={() =>
+                              runRowAction(client.id, () =>
+                                onUpdateClient(client.id, {resetTraffic: true}),
+                              )
+                            }
+                            className="p-1.5 rounded-md bg-[#030614]/44 hover:bg-white/15 border border-white/20 text-sky-200 transition-colors cursor-pointer"
+                          >
+                            <RotateCcw className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => openEdit(client)}
+                            className="p-1.5 rounded-md bg-[#030614]/44 hover:bg-white/15 border border-white/20 text-sky-200 transition-colors cursor-pointer"
+                          >
+                            <Edit3 className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            disabled={isBusy}
+                            title={lang === 'fa' ? 'تغییر آیدی (UUID + لینک اشتراک ضد بلاک)' : 'Anti-Block: Rotate UUID & Sub'}
+                            onClick={() =>
+                              runRowAction(client.id, () =>
+                                onUpdateClient(client.id, {regenerateUuid: true, regenerateToken: true}),
+                              )
+                            }
+                            className="p-1.5 rounded-md bg-violet-500/20 hover:bg-violet-500/35 border border-violet-400/40 text-violet-200 transition-colors cursor-pointer"
+                          >
+                            <RefreshCw className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            disabled={isBusy}
+                            onClick={() =>
+                              runRowAction(client.id, () => onDeleteClient(client.id))
+                            }
+                            className="p-1.5 rounded-md bg-red-500/15 hover:bg-red-500/30 text-red-200 transition-colors cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                    {isExpanded && (
+                      <tr className="bg-[#030614]/65">
+                        <td colSpan={6} className="px-4 py-3 border-t border-white/10">
+                          <div className="flex flex-wrap items-center gap-2">
+                            {[
+                              {id: 'sub', label: 'Universal Sub', val: subUrl},
+                              {id: 'v2rayng', label: 'v2rayNG (Base64)', val: `${subUrl}?format=v2rayng`},
+                              {id: 'clash', label: 'Clash Meta YAML', val: `${subUrl}?format=clash`},
+                              {id: 'singbox', label: 'Sing-box JSON', val: `${subUrl}?format=singbox`},
+                              {id: 'xray', label: 'Xray Core JSON', val: `${subUrl}?format=xray`},
+                              ...(client.protocol !== 'trojan'
+                                ? [{id: 'vless', label: 'VLESS URI', val: buildVlessLink(client, vlessNode, hostName, wsEarlyData)}]
+                                : []),
+                              ...(client.protocol !== 'vless'
+                                ? [{id: 'trojan', label: 'Trojan URI', val: buildTrojanLink(client, trojanNode, hostName, wsEarlyData)}]
+                                : []),
+                            ].map((item) => {
+                              const key = `${client.id}:${item.id}`;
+                              const done = copiedFmtKey === key;
+                              return (
+                                <button
+                                  key={item.id}
+                                  type="button"
+                                  onClick={() => handleCopyFormat(key, item.val)}
+                                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#030614]/75 hover:bg-sky-500/25 border border-white/25 text-[11px] font-mono text-sky-100 transition-colors cursor-pointer"
+                                >
+                                  {done ? (
+                                    <Check className="w-3 h-3 text-emerald-300" />
+                                  ) : (
+                                    <Copy className="w-3 h-3 text-amber-300" />
+                                  )}
+                                  <span>{done ? (lang === 'fa' ? 'کپی شد!' : 'Copied!') : item.label}</span>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </td>
+                      </tr>
+                    )}
+                  </React.Fragment>
                 );
               })}
               {filteredClients.length === 0 && (
@@ -630,6 +756,30 @@ export const ClientsTab: React.FC<ClientsTabProps> = ({
               </div>
 
               <div>
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="text-xs font-medium text-amber-100/85">
+                    {lang === 'fa' ? 'آیدی کاربر (UUID)' : 'Client UUID'}
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => setEditUuid(crypto.randomUUID())}
+                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-sky-300 hover:text-sky-200 cursor-pointer"
+                  >
+                    <RefreshCw className="w-3 h-3" />
+                    {lang === 'fa' ? 'تولید UUID جدید' : 'Generate UUID'}
+                  </button>
+                </div>
+                <input
+                  type="text"
+                  dir="ltr"
+                  value={editUuid}
+                  onChange={(e) => setEditUuid(e.target.value)}
+                  pattern="[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"
+                  className="w-full px-3 py-2 rounded-xl bg-[#030614]/44 border border-white/20 text-xs font-mono text-sky-100"
+                />
+              </div>
+
+              <div>
                 <label className="block text-xs font-medium text-amber-100/85 mb-1.5">
                   {t.clients.note}
                 </label>
@@ -641,17 +791,17 @@ export const ClientsTab: React.FC<ClientsTabProps> = ({
                 />
               </div>
 
-              <div className="pt-2">
+              <div className="pt-2 flex flex-wrap items-center gap-4">
                 <button
                   type="button"
                   onClick={async () => {
-                    await onUpdateClient(editingClient.id, {regenerateToken: true});
+                    await onUpdateClient(editingClient.id, {regenerateUuid: true, regenerateToken: true});
                     setEditingClient(null);
                   }}
-                  className="inline-flex items-center gap-1.5 text-xs font-medium text-amber-300 hover:text-amber-200 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-300 hover:text-amber-200 cursor-pointer"
                 >
                   <RefreshCw className="w-3.5 h-3.5" />
-                  {t.clients.rotateToken}
+                  {lang === 'fa' ? 'ضد بلاک: تغییر فوری UUID + لینک اشتراک' : 'Anti-Block: Rotate UUID & Sub Link'}
                 </button>
               </div>
             </div>

@@ -94,6 +94,26 @@
   animation: ecg-sweep 3s linear infinite;
 }
 
+@keyframes ecg-cardiac-sweep {
+  0% {
+    stroke-dashoffset: 360;
+    opacity: 0.72;
+  }
+  45% {
+    opacity: 1;
+  }
+  100% {
+    stroke-dashoffset: 0;
+    opacity: 0.72;
+  }
+}
+
+.animate-ecg-cardiac {
+  stroke-dasharray: 180 180;
+  animation: ecg-cardiac-sweep 2.1s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  filter: drop-shadow(0 0 6px rgba(249, 115, 22, 0.95)) drop-shadow(0 0 12px rgba(56, 189, 248, 0.75));
+}
+
 .brand-gradient-text {
   background: linear-gradient(110deg, #ffffff 0%, #bae6fd 32%, #fde68a 58%, #fb923c 82%, #ffffff 100%);
   background-size: 220% auto;
@@ -127,6 +147,40 @@
     0 1px 1px rgba(0, 0, 0, 1),
     0 0 4px rgba(0, 0, 0, 0.98),
     0 0 10px rgba(0, 0, 0, 0.94);
+}
+
+/* Zero-Matte, Zero-Blur Pure Crystal Frame for Login Console (Crisp High Contrast) */
+.crystal-pane-clear {
+  position: relative;
+  background: linear-gradient(155deg, rgba(3, 7, 19, 0.36) 0%, rgba(2, 5, 14, 0.48) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.65);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.72),
+    inset 0 -1px 0 rgba(245, 158, 11, 0.48),
+    0 18px 44px -10px rgba(0, 0, 0, 0.55);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  text-shadow:
+    0 1px 2px rgba(0, 0, 0, 1),
+    0 0 6px rgba(0, 0, 0, 0.98),
+    0 0 14px rgba(0, 0, 0, 0.95);
+}
+
+.crystal-pane-clear p,
+.crystal-pane-clear span,
+.crystal-pane-clear div,
+.crystal-pane-clear label,
+.crystal-pane-clear button,
+.crystal-pane-clear h1,
+.crystal-pane-clear h2 {
+  text-shadow:
+    0 1px 2px rgba(0, 0, 0, 1),
+    0 0 6px rgba(0, 0, 0, 0.98),
+    0 0 12px rgba(0, 0, 0, 0.92);
+}
+
+.crystal-pane-clear svg {
+  filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.98));
 }
 
 .neon-panel-surface svg {

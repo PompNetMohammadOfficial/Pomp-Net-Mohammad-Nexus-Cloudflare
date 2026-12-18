@@ -1,5 +1,6 @@
 import React, {useState} from 'react';
 import {AlertTriangle, ArrowLeftRight, Flame, Globe2, Save, Shield, ShieldAlert, Sparkles, Wifi, Zap} from 'lucide-react';
+import {CF_EDGE_LOCATIONS} from '../data/cloudflareLocations.ts';
 import type {PanelLang, Translations} from '../i18n/translations.ts';
 import type {PanelSettings, TlsFingerprint} from '../types/panel.ts';
 
@@ -452,14 +453,11 @@ export const TuningTab: React.FC<TuningTabProps> = ({settings, t, onSaveTuning})
               className="w-full px-3 py-2 rounded-xl bg-[#030614]/44 border border-amber-500/30 text-xs text-white"
             >
               <option value="auto">Auto Anycast (Fastest Edge / سریع‌ترین لبه)</option>
-              <option value="fra">Frankfurt, Germany (FRA) - فرانکفورت آلمان</option>
-              <option value="ams">Amsterdam, Netherlands (AMS) - آمستردام هلند</option>
-              <option value="lhr">London, United Kingdom (LHR) - لندن انگلستان</option>
-              <option value="hel">Helsinki, Finland (HEL) - هلسینکی فنلاند</option>
-              <option value="nrt">Tokyo, Japan (NRT) - توکیو ژاپن</option>
-              <option value="sin">Singapore (SIN) - سنگاپور</option>
-              <option value="lax">Los Angeles, USA (LAX) - لوس آنجلس آمریکا</option>
-              <option value="zrh">Zurich, Switzerland (ZRH) - زوریخ سوئیس</option>
+              {CF_EDGE_LOCATIONS.map((loc) => (
+                <option key={loc.code} value={loc.countryCode}>
+                  {loc.flag} {loc.cityFa} ({loc.code}) — {loc.countryCode}
+                </option>
+              ))}
             </select>
             <p className="text-[11px] text-sky-100 mt-1">{t.tuning.egressRegionDesc}</p>
           </div>
