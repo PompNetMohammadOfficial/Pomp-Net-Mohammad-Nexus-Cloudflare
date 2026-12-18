@@ -193,6 +193,12 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           set +e
+          API="https://api.cloudflare.com/client/v4"
+          AUTH="Authorization: Bearer $CLOUDFLARE_API_TOKEN"
+          for NAME in pomp-net-mohammad-core-preview-v4 pomp-net-mohammad-nahan-direct-core-probe; do
+            echo "=== Cloudflare settings for $NAME ==="
+            curl -fsS -H "$AUTH" "$API/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/$NAME/settings" | jq '{success, result: {compatibility_date: .result.compatibility_date, compatibility_flags: .result.compatibility_flags, bindings: [.result.bindings[]? | {type, name, class_name, namespace_id, service}], tail_consumers: .result.tail_consumers, logpush: .result.logpush}}'
+          done
           BASE="https://pomp-net-mohammad-core-preview-v4.mobailebartar-app179.workers.dev"
           timeout 35s npx --yes wrangler@4 tail pomp-net-mohammad-core-preview-v4 --format json > /tmp/nahan-runtime-tail.log 2>&1 &
           TAIL_PID=$!
