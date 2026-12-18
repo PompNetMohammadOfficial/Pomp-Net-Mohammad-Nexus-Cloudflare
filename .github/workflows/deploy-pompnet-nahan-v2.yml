@@ -267,12 +267,24 @@ jobs:
           set -euo pipefail
           npx --yes wrangler@4 deploy --config wrangler.scene-import-probe.toml
           BASE="https://pomp-net-mohammad-scene-import-probe.mobailebartar-app179.workers.dev"
-          HEALTH_STATUS="$(curl --retry 10 --retry-delay 2 --retry-all-errors -sS -o /tmp/scene-probe-health.json -w '%{http_code}' "$BASE/health")"
+          HEALTH_STATUS=000
+          for attempt in $(seq 1 30); do
+            HEALTH_STATUS="$(curl --max-time 10 -sS -o /tmp/scene-probe-health.json -w '%{http_code}' "$BASE/health" || true)"
+            echo "SCENE_IMPORT_HEALTH_ATTEMPT=$attempt HTTP=$HEALTH_STATUS"
+            if [ "$HEALTH_STATUS" = "200" ]; then break; fi
+            sleep 3
+          done
           echo "SCENE_IMPORT_HEALTH_HTTP=$HEALTH_STATUS"
-          cat /tmp/scene-probe-health.json
+          cat /tmp/scene-probe-health.json || true
           test "$HEALTH_STATUS" = "200"
           jq -e '.ok == true and .assetType == "string" and .assetLength > 4000 and (.assetPrefix | startswith("UklGR"))' /tmp/scene-probe-health.json >/dev/null
-          ASSET_STATUS="$(curl --retry 5 --retry-delay 2 --retry-all-errors -sS -o /tmp/scene-probe.webp -w '%{http_code}' "$BASE/asset")"
+          ASSET_STATUS=000
+          for attempt in $(seq 1 20); do
+            ASSET_STATUS="$(curl --max-time 10 -sS -o /tmp/scene-probe.webp -w '%{http_code}' "$BASE/asset" || true)"
+            echo "SCENE_IMPORT_ASSET_ATTEMPT=$attempt HTTP=$ASSET_STATUS"
+            if [ "$ASSET_STATUS" = "200" ]; then break; fi
+            sleep 3
+          done
           echo "SCENE_IMPORT_ASSET_HTTP=$ASSET_STATUS"
           test "$ASSET_STATUS" = "200"
           test "$(wc -c < /tmp/scene-probe.webp)" -gt 4000
