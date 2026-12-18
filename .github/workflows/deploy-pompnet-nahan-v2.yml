@@ -123,6 +123,7 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
 
       - name: Test Nahan core as the direct Worker entrypoint
+        id: direct-core-probe
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -148,6 +149,8 @@ jobs:
             echo "DIRECT_PROBE_ADMIN_SECRETS_CONFIGURED=YES"
           fi
           BASE="https://pomp-net-mohammad-nahan-direct-core-probe.mobailebartar-app179.workers.dev"
+          echo "failed=false" >> "$GITHUB_OUTPUT"
+          set +e
           for ROUTE in /sync/dash /portal /health; do
             STATUS=000
             for attempt in $(seq 1 30); do
@@ -159,8 +162,12 @@ jobs:
             echo "NAHAN_DIRECT_ROUTE=$ROUTE HTTP=$STATUS"
             head -c 500 /tmp/nahan-direct-route.txt
             echo
-            test "$STATUS" = "200"
+            if [ "$STATUS" != "200" ]; then
+              echo "failed=true" >> "$GITHUB_OUTPUT"
+              echo "::warning::Direct Nahan route failed; continue only to capture Cloudflare runtime diagnostics."
+            fi
           done
+          set -e
 
       - name: Test fresh production-named Nahan Worker with D1 and admin secrets
         env:
@@ -227,6 +234,7 @@ jobs:
           POMP_ADMIN_USERNAME: ADMIN_tanel9990
 
       - name: Capture Cloudflare runtime exception for Nahan health probe
+        if: always()
         continue-on-error: true
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -250,20 +258,38 @@ jobs:
             echo "=== DNS records for known POMP panel hostname ==="
             curl -sS -H "$AUTH" "$API/zones/$ZONE_ID/dns_records?name=mohammadpompnetpanel.paroond.ir" | jq '{success, result: [.result[]? | {id, type, name, content, proxied}]}'
           fi
-          BASE="https://pomp-net-mohammad-core-preview-v5.mobailebartar-app179.workers.dev"
-          timeout 35s npx --yes wrangler@4 tail pomp-net-mohammad-core-preview-v5 --format json > /tmp/nahan-runtime-tail.log 2>&1 &
-          TAIL_PID=$!
-          sleep 10
-          echo "=== Nahan /health probe while Cloudflare tail is attached ==="
-          curl -sS -D /tmp/nahan-health-headers.txt -o /tmp/nahan-health-body.txt "$BASE/health"
-          cat /tmp/nahan-health-headers.txt
-          cat /tmp/nahan-health-body.txt
-          sleep 5
-          kill "$TAIL_PID" 2>/dev/null
-          wait "$TAIL_PID" 2>/dev/null
-          echo "=== Cloudflare runtime tail output ==="
-          cat /tmp/nahan-runtime-tail.log
+          for NAME in pomp-net-mohammad-nahan-direct-core-probe pomp-net-mohammad-core-preview-v5; do
+            BASE="https://$NAME.mobailebartar-app179.workers.dev"
+            LOG="/tmp/$NAME-runtime-tail.log"
+            echo "=== Attach Cloudflare tail to $NAME ==="
+            timeout 35s npx --yes wrangler@4 tail "$NAME" --format json > "$LOG" 2>&1 &
+            TAIL_PID=$!
+            sleep 8
+            for ROUTE in /health /sync/dash /portal; do
+              echo "=== Runtime probe $NAME$ROUTE ==="
+              curl --max-time 10 -sS -D "/tmp/$NAME-headers.txt" -o "/tmp/$NAME-body.txt" "$BASE$ROUTE" || true
+              head -c 1000 "/tmp/$NAME-headers.txt" || true
+              head -c 2000 "/tmp/$NAME-body.txt" || true
+              echo
+              sleep 2
+            done
+            sleep 3
+            kill "$TAIL_PID" 2>/dev/null || true
+            wait "$TAIL_PID" 2>/dev/null || true
+            echo "=== Cloudflare runtime tail output for $NAME ==="
+            cat "$LOG"
+          done
           exit 0
+
+      - name: Preserve failure status after collecting runtime diagnostics
+        if: always()
+        env:
+          DIRECT_CORE_PROBE_FAILED: ${{ steps.direct-core-probe.outputs.failed }}
+        run: |
+          if [ "$DIRECT_CORE_PROBE_FAILED" = "true" ]; then
+            echo "::error::Direct Nahan core route failed; release remains blocked."
+            exit 1
+          fi
 
       - name: Verify live Nahan health and branded dashboard
         run: |
