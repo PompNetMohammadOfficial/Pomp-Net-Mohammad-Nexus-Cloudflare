@@ -611,6 +611,7 @@ function computeMetrics(db: PanelDatabase, env: Env): SystemMetrics {
     enabledNodes: db.nodes.filter((n) => n.enabled).length,
     totalTrafficBytes,
     totalQuotaBytes,
+    telemetryAvailable: true,
     trafficSeries,
   };
 }
