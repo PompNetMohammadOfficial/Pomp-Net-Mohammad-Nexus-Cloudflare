@@ -126,6 +126,29 @@ jobs:
           grep -q 'dash-box' /tmp/upstream-nahan-dashboard.html
           echo "PRISTINE_UPSTREAM_NAHAN_BASELINE=PASS"
 
+      - name: Isolate customized Nahan core without D1 or secrets
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          npx --yes wrangler@4 deploy --config wrangler.custom-core-no-d1-probe.toml
+          BASE="https://pomp-net-mohammad-custom-core-no-d1-probe.mobailebartar-app179.workers.dev"
+          for ROUTE in /health /sync/dash /portal; do
+            STATUS=000
+            for attempt in $(seq 1 25); do
+              STATUS="$(curl --max-time 10 -sS -o /tmp/custom-no-d1-route.out -w '%{http_code}' "$BASE$ROUTE" || true)"
+              echo "CUSTOM_CORE_NO_D1_ROUTE=$ROUTE HTTP=$STATUS ATTEMPT=$attempt"
+              if [ "$STATUS" = "200" ]; then break; fi
+              sleep 3
+            done
+            echo "CUSTOM_CORE_NO_D1_BODY:"
+            head -c 1000 /tmp/custom-no-d1-route.out || true
+            echo
+            test "$STATUS" = "200"
+          done
+          echo "CUSTOM_CORE_NO_D1_ISOLATION=PASS"
+
       - name: Deploy and verify minimal Cloudflare runtime isolation probe
         run: |
           npx --yes wrangler@4 deploy --config wrangler.runtime-isolation.toml
