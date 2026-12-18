@@ -245,6 +245,8 @@ jobs:
           ZONE_ID="$(echo "$ZONES" | jq -r '.result[0].id // empty')"
           if [ -n "$ZONE_ID" ]; then
             curl -sS -H "$AUTH" "$API/zones/$ZONE_ID/workers/routes" | jq '{success, result: [.result[]? | {id, pattern, script}]}'
+            echo "=== DNS records for known POMP panel hostname ==="
+            curl -sS -H "$AUTH" "$API/zones/$ZONE_ID/dns_records?name=mohammadpompnetpanel.paroond.ir" | jq '{success, result: [.result[]? | {id, type, name, content, proxied}]}'
           fi
           BASE="https://pomp-net-mohammad-core-preview-v5.mobailebartar-app179.workers.dev"
           timeout 35s npx --yes wrangler@4 tail pomp-net-mohammad-core-preview-v5 --format json > /tmp/nahan-runtime-tail.log 2>&1 &
@@ -437,6 +439,6 @@ jobs:
         run: |
           set -euo pipefail
           test -n "$POMP_ADMIN_KEY"
-          npm install --no-save --no-audit --no-fund playwright@1.55.0
+          npm install --no-save --no-audit --no-fund playwright@1.61.1
           npx playwright install --with-deps chromium
           node scripts/ui-smoke.mjs
