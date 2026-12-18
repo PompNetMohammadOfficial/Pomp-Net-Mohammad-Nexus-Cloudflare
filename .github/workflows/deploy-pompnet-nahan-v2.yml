@@ -136,7 +136,15 @@ jobs:
           compatibility_date = "2026-12-01"
           workers_dev = true
           EOF
-            if [ "$MODE" = "flags-only" ] || [ "$MODE" = "flags-and-d1" ]; then
+            if [ "$MODE" = "nodejs-only" ]; then
+              cat >> "wrangler.${MODE}.toml" <<'EOF'
+          compatibility_flags = ["nodejs_compat"]
+          EOF
+            elif [ "$MODE" = "eval-only" ]; then
+              cat >> "wrangler.${MODE}.toml" <<'EOF'
+          compatibility_flags = ["allow_eval_during_startup"]
+          EOF
+            elif [ "$MODE" = "flags-only" ] || [ "$MODE" = "flags-and-d1" ]; then
               cat >> "wrangler.${MODE}.toml" <<'EOF'
           compatibility_flags = ["nodejs_compat", "allow_eval_during_startup"]
           EOF
