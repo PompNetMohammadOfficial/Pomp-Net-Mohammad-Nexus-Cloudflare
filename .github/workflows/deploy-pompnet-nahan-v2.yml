@@ -285,7 +285,7 @@ jobs:
           grep -q 'id="admin-username"' /tmp/root.html || { echo "::error::Administrator login form missing at panel root"; exit 1; }
           grep -q 'id="pomp-net-cinematic-glass-v2"' /tmp/root.html || { echo "::error::Cinematic glass theme missing"; exit 1; }
           grep -q "pomp-login-scene.webp" /tmp/root.html || { echo "::error::POMP background asset reference missing"; exit 1; }
-          grep -q 'type="button" onclick="doLogin()"' /tmp/root.html || { echo "::error::Admin login button must be a real button"; exit 1; }
+          grep -q 'id="admin-login-button"' /tmp/root.html || { echo "::error::Admin login button missing stable event-binding target"; exit 1; }
           SCENE_STATUS="$(curl -sS -D /tmp/pomp-scene-headers.txt -o /tmp/pomp-login-scene.webp -w '%{http_code}' "$BASE/pomp-login-scene.webp")"
           echo "POMP_SCENE_ASSET_HTTP=$SCENE_STATUS"
           test "$SCENE_STATUS" = "200" || { echo "::error::POMP background asset did not load"; exit 1; }
