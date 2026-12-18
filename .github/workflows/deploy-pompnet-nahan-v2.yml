@@ -262,6 +262,26 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
 
+      - name: Isolate POMP scene asset import from Nahan core
+        run: |
+          set -euo pipefail
+          npx --yes wrangler@4 deploy --config wrangler.scene-import-probe.toml
+          BASE="https://pomp-net-mohammad-scene-import-probe.mobailebartar-app179.workers.dev"
+          HEALTH_STATUS="$(curl --retry 10 --retry-delay 2 --retry-all-errors -sS -o /tmp/scene-probe-health.json -w '%{http_code}' "$BASE/health")"
+          echo "SCENE_IMPORT_HEALTH_HTTP=$HEALTH_STATUS"
+          cat /tmp/scene-probe-health.json
+          test "$HEALTH_STATUS" = "200"
+          jq -e '.ok == true and .assetType == "string" and .assetLength > 4000 and (.assetPrefix | startswith("UklGR"))' /tmp/scene-probe-health.json >/dev/null
+          ASSET_STATUS="$(curl --retry 5 --retry-delay 2 --retry-all-errors -sS -o /tmp/scene-probe.webp -w '%{http_code}' "$BASE/asset")"
+          echo "SCENE_IMPORT_ASSET_HTTP=$ASSET_STATUS"
+          test "$ASSET_STATUS" = "200"
+          test "$(wc -c < /tmp/scene-probe.webp)" -gt 4000
+          file /tmp/scene-probe.webp
+          echo "POMP_SCENE_ASSET_IMPORT=PASS"
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+
       - name: Test fresh production-named Nahan Worker with D1 and admin secrets
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
