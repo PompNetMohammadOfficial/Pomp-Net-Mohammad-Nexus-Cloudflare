@@ -1,5 +1,5 @@
 import { connect } from "cloudflare:sockets";
-console.error("POMP_NAHAN_INIT_1_AFTER_SOCKETS_IMPORT");
+// Startup marker removed after Cloudflare isolate crash isolation.
 
 /* 
  * POMP NET MOHAMMAD — native Cloudflare gateway runtime
@@ -95,7 +95,7 @@ let sysConfigCacheTime = 0;
 let sysUsageCacheTime = 0;
 let backupIpCache = null;
 let backupIpCacheTime = 0;
-console.error("POMP_NAHAN_INIT_2_AFTER_GLOBAL_STATE");
+// Startup marker removed after Cloudflare isolate crash isolation.
 
 async function deployWorkerToCloudflare(accountId, apiToken, workerName, code) {
 
@@ -381,7 +381,7 @@ async function trackUsage(uuid, bytes, env, ctx) {
     return !reason && !(user && user.isPaused);
 }
 
-console.error("POMP_NAHAN_INIT_3_BEFORE_DEFAULT_EXPORT");
+// Startup marker removed after Cloudflare isolate crash isolation.
 
 export default {
     async fetch(request, env, ctx) {
