@@ -53,6 +53,42 @@ jobs:
           node --input-type=module -e 'import assert from "node:assert/strict"; import scene from "./nahan/pompnet-scene-data.js"; const b=Buffer.from(scene,"base64"); assert.equal(b.toString("ascii",0,4),"RIFF"); assert.equal(b.toString("ascii",8,12),"WEBP"); assert.ok(b.length > 4000); console.log("POMP_SCENE_WEBP_BYTES="+b.length);'
           node scripts/production-readiness-check.mjs
 
+      - name: Reproduce Nahan startup and routes in local Workers runtime
+        run: |
+          set -uo pipefail
+          LOG=/tmp/nahan-local-runtime.log
+          npx --yes wrangler@4 dev --local --config wrangler.nahan-core-v2.toml --ip 127.0.0.1 --port 8787 --log-level debug > "$LOG" 2>&1 &
+          DEV_PID=$!
+          cleanup() {
+            kill "$DEV_PID" 2>/dev/null || true
+            wait "$DEV_PID" 2>/dev/null || true
+          }
+          trap cleanup EXIT
+          READY=0
+          for attempt in $(seq 1 30); do
+            if curl --max-time 2 -sS http://127.0.0.1:8787/health -o /tmp/nahan-local-health.json; then READY=1; break; fi
+            if ! kill -0 "$DEV_PID" 2>/dev/null; then break; fi
+            sleep 1
+          done
+          echo "NAHAN_LOCAL_SERVER_READY=$READY"
+          if [ "$READY" = "1" ]; then
+            echo "=== Local Nahan health ==="
+            cat /tmp/nahan-local-health.json
+            echo
+            for ROUTE in /sync/dash /portal /sync/api/account?action=me; do
+              STATUS="$(curl --max-time 8 -sS -o /tmp/nahan-local-route.txt -w '%{http_code}' "http://127.0.0.1:8787$ROUTE" || true)"
+              echo "NAHAN_LOCAL_ROUTE=$ROUTE HTTP=$STATUS"
+              head -c 1000 /tmp/nahan-local-route.txt || true
+              echo
+            done
+          fi
+          sleep 1
+          echo "=== Local workerd/Wrangler startup and exception log ==="
+          cat "$LOG"
+          # This is diagnostic only; preserve the later production gate and never
+          # convert a local reproduction failure into a successful release.
+          if [ "$READY" != "1" ]; then exit 1; fi
+
       - name: Validate Cloudflare credentials
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
